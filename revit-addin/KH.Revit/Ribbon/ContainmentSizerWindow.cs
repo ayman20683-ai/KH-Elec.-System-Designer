@@ -21,29 +21,37 @@ namespace KH.Revit.Ribbon
     }
 
     /// <summary>
-    /// KH Tray Sizer window (built in code, no XAML): cables grid, options,
-    /// live result, and Apply to the selected trays.
+    /// KH Containment Sizer window (built in code, no XAML): cables grid,
+    /// system and options, live result, and Apply to the selected elements.
     /// </summary>
-    public sealed class TraySizerWindow : Window
+    public sealed class ContainmentSizerWindow : Window
     {
         readonly ObservableCollection<CableRow> _rows = new ObservableCollection<CableRow>();
+        readonly ComboBox _system;
         readonly ComboBox _formation = Combo("touching", "spaced");
         readonly ComboBox _method = Combo("fill_ratio", "single_layer");
         readonly TextBox _fill = new TextBox { Text = "40", Width = 50 };
         readonly TextBox _spare = new TextBox { Text = "25", Width = 50 };
         readonly TextBlock _result = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 14, Margin = new Thickness(0, 8, 0, 8) };
         readonly Button _apply;
-        TrayResult _last;
+        readonly List<UIElement> _trayOnly = new List<UIElement>();
+        readonly List<UIElement> _notConduit = new List<UIElement>();
+        SizeResult _last;
 
         public List<CableEntry> Entries { get; private set; }
+        public string SelectedSystem => (string)_system.SelectedItem;
         public string Formation => (string)_formation.SelectedItem;
         public string Method => (string)_method.SelectedItem;
         public double FillLimit => Percent(_fill) ?? 40;
         public double Spare => Percent(_spare) ?? 25;
 
-        public TraySizerWindow(int trayCount, string currentSizes, string prefill)
+        /// <param name="system">tray, trunking or conduit (detected from the selection)</param>
+        public ContainmentSizerWindow(int count, string system, string currentSizes, string prefill)
         {
-            Title = "KH Tray Sizer";
+            Title = "KH Containment Sizer";
+            _system = system == Systems.Conduit ? Combo(Systems.Conduit) : Combo(Systems.Tray, Systems.Trunking);
+            _system.SelectedItem = system;
+            _system.IsEnabled = system != Systems.Conduit;
             Width = 600;
             Height = 640;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -55,7 +63,7 @@ namespace KH.Revit.Ribbon
             var header = new StackPanel();
             header.Children.Add(new TextBlock
             {
-                Text = trayCount + " cable tray(s) selected" + (string.IsNullOrEmpty(currentSizes) ? "" : "   (now: " + currentSizes + ")"),
+ Text = count + (system == Systems.Conduit ? " conduit(s)" : " cable tray(s)") + " selected" + (string.IsNullOrEmpty(currentSizes) ? "" : "   (now: " + currentSizes + ")"),
                 FontWeight = FontWeights.Bold,
             });
             if (Catalog.Source == "sample")
@@ -77,18 +85,27 @@ namespace KH.Revit.Ribbon
             bottom.Children.Add(gridButtons);
 
             var options = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
-            options.Children.Add(MakeLabel("Formation")); options.Children.Add(_formation);
-            options.Children.Add(MakeLabel("Method")); options.Children.Add(_method);
-            options.Children.Add(MakeLabel("Fill limit %")); options.Children.Add(_fill);
-            options.Children.Add(MakeLabel("Spare %")); options.Children.Add(_spare);
+            options.Children.Add(MakeLabel("System")); options.Children.Add(_system);
+            AddOption(options, "Formation", _formation, _trayOnly);
+            AddOption(options, "Method", _method, _trayOnly);
+            AddOption(options, "Fill limit %", _fill, _notConduit);
+            AddOption(options, "Spare %", _spare, _notConduit);
             bottom.Children.Add(options);
+            var conduitNote = new TextBlock
+            {
+                Text = "Conduit fill: 53% for 1 cable, 31% for 2, 40% for 3 or more.",
+                Foreground = Brushes.Gray, Margin = new Thickness(0, 4, 0, 0),
+            };
+            bottom.Children.Add(conduitNote);
+            _system.SelectionChanged += (s, e) => OnSystemChanged(conduitNote);
+            OnSystemChanged(conduitNote);
 
             bottom.Children.Add(_result);
 
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             buttons.Children.Add(MakeButton("Calculate", (s, e) => Calculate()));
-            _apply = MakeButton("Apply to " + trayCount + " tray(s)", (s, e) => { if (Calculate()) DialogResult = true; });
-            _apply.IsEnabled = trayCount > 0;
+            _apply = MakeButton("Apply to " + count + " element(s)", (s, e) => { if (Calculate()) DialogResult = true; });
+            _apply.IsEnabled = count > 0;
             _apply.FontWeight = FontWeights.Bold;
             buttons.Children.Add(_apply);
             buttons.Children.Add(MakeButton("Close", (s, e) => DialogResult = false));
@@ -114,7 +131,7 @@ namespace KH.Revit.Ribbon
             try
             {
                 if (!string.IsNullOrWhiteSpace(prefill))
-                    foreach (var c in TraySizer.Parse(prefill))
+                    foreach (var c in ContainmentSizer.Parse(prefill))
                         _rows.Add(new CableRow
                         {
                             Code = c.Code ?? "",
@@ -131,11 +148,16 @@ namespace KH.Revit.Ribbon
             try
             {
                 Entries = ReadEntries();
-                _last = TraySizer.Size(Entries, Formation, Method, FillLimit / 100, Spare / 100);
+                switch (SelectedSystem)
+                {
+                    case Systems.Conduit: _last = ContainmentSizer.SizeConduit(Entries); break;
+                    case Systems.Trunking: _last = ContainmentSizer.SizeTrunking(Entries, FillLimit / 100, Spare / 100); break;
+                    default: _last = ContainmentSizer.SizeTray(Entries, Formation, Method, FillLimit / 100, Spare / 100); break;
+                }
                 _result.Foreground = Brushes.DarkGreen;
-                _result.Text = "Recommended tray: " + _last.Summary +
+                _result.Text = "Recommended " + SelectedSystem + ": " + _last.Summary +
                                "\n" + _last.CableCount + " cables, total area " + _last.TotalCableAreaMm2 + " mm², largest OD " + _last.MaxOdMm + " mm" +
-                               (_last.Method == "fill_ratio" ? ", spare " + _last.SparePct + "%" : "");
+                               (_last.Method == "fill_ratio" || _last.System == Systems.Trunking ? ", spare " + _last.SparePct + "%" : "");
                 return true;
             }
             catch (CommandException ex)
@@ -170,6 +192,26 @@ namespace KH.Revit.Ribbon
         }
 
         // ------------------------------------------------------------- helpers
+
+        void OnSystemChanged(TextBlock conduitNote)
+        {
+            var sys = SelectedSystem;
+            foreach (var el in _trayOnly) el.Visibility = sys == Systems.Tray ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var el in _notConduit) el.Visibility = sys == Systems.Conduit ? Visibility.Collapsed : Visibility.Visible;
+            conduitNote.Visibility = sys == Systems.Conduit ? Visibility.Visible : Visibility.Collapsed;
+            // Defaults like the desktop app: trays keep 25% spare, trunking 0%.
+            if (sys == Systems.Trunking && _spare.Text == "25") _spare.Text = "0";
+            if (sys == Systems.Tray && _spare.Text == "0") _spare.Text = "25";
+        }
+
+        static void AddOption(Panel panel, string label, UIElement control, List<UIElement> group)
+        {
+            var l = MakeLabel(label);
+            panel.Children.Add(l);
+            panel.Children.Add(control);
+            group.Add(l);
+            group.Add(control);
+        }
 
         static DataGridTemplateColumn TemplateColumn(string header, string path, bool editableCombo, double width)
         {

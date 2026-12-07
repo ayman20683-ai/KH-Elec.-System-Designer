@@ -15,27 +15,41 @@
 |---|---|---|
 | Model | **Quick Sync** | Sync with Central بضغطة واحدة: بيكتب comment، وبيعمل relinquish لكل حاجة، وبيعمل save local |
 | Model | **Model Health** | Warnings مجمّعة حسب نوعها، In-place families، CAD imports، Links مش متحمّلة، Views مش على شيتات |
-| Containment | **Tray Sizer** | تختار Trays، وتكتب الكابلات (أو البرنامج يقرأها من KH_Cables)، فيحسب المقاس ويطبّقه |
-| Containment | **Size All Trays** | يراجع كل الـ Trays اللي فيها KH_Cables، ويكبّر اللي صغيرة بضغطة واحدة، أو يطلّع تقرير Excel |
+| Containment | **Containment Sizer** | تختار Trays أو Trunking أو Conduits، وتكتب الكابلات (أو البرنامج يقرأها من KH_Cables)، فيحسب المقاس ويطبّقه |
+| Containment | **Size All** | يراجع كل الـ Trays والـ Trunking والـ Conduits اللي فيها KH_Cables، ويكبّر اللي صغيرة بضغطة واحدة، أو يطلّع تقرير Excel |
 | Data | **View Takeoff** | حصر كميات كل اللي ظاهر في الـ View الحالي، على Excel على طول |
 | Data | **Model Takeoff** | حصر الموديل كله ومعاه الـ Links، على Excel |
 | AI | **Claude Connection** | يوضّح لك هل الـ AI يقدر يوصل لـ Revit دلوقتي ولا لأ |
 | My Tools | **Manage** + أزرارك | الأزرار اللي انت عملتها (التفاصيل تحت) |
 
-## KH Tray Sizer
+## KH Containment Sizer: Trays و Trunking و Conduits
 
 <div dir="rtl">
 
+| النظام | بيتعرف إزاي في Revit | قاعدة الحساب |
+|---|---|---|
+| **Cable Tray** | category اسمها Cable Trays | Fill ‏40% و Spare ‏25%، Touching أو Spaced، ومقاس العرض × العمق |
+| **Trunking** | Cable Tray اسم الـ family أو الـ type بتاعها فيه كلمة **trunk** | Fill ‏40% و Spare ‏0% (بتقدر تغيّرهم)، والعرض × الارتفاع |
+| **Conduit** | category اسمها Conduits | Fill ‏53% لكابل، و31% لكابلين، و40% لـ 3 أو أكتر، والقطر Ø |
+
+Revit مافيهوش category مخصوصة للـ Trunking، فأغلب الناس بيرسموه كـ Cable Tray وبيسمّوا الـ type مثلاً "Trunking 100x50". علشان كده البرنامج بيتعرف عليه من الاسم. ولو اسم الـ type مختلف، تقدر تختار "trunking" بنفسك من القائمة في الشباك.
+
 **بطريقتين:**
 
-1. **Tray Sizer** (لـ Trays معيّنة): حدّد الـ Trays واضغط الزرار. هيفتح لك شباك تكتب فيه الكابلات: الكود من الكتالوج أو الـ OD، والعدد. تختار Touching/Spaced ونسبة الـ Fill والـ Spare، تضغط **Calculate** تشوف النتيجة، وبعدين **Apply**.
-2. **Size All Trays** (للموديل كله): كل Tray بتكتب الكابلات بتاعتها في parameter اسمه **KH_Cables**، مثلاً:
+1. **Containment Sizer** (لعناصر معيّنة): حدّد Trays أو Conduits واضغط الزرار.
+   - هيفتح لك شباك تكتب فيه الكابلات: الكود من الكتالوج أو الـ OD، والعدد.
+   - النظام بيتحدد لوحده حسب اللي اخترته، والاختيارات اللي ملهاش لازمة بتختفي، زي الـ Formation في الـ Conduit.
+   - تضغط **Calculate** تشوف المقاس، وبعدين **Apply**.
+   - لازم تختار نوع واحد بس كل مرة: يا Conduits يا Trays.
+2. **Size All** (للموديل كله): كل عنصر بتكتب الكابلات بتاعته في parameter اسمه **KH_Cables**، مثلاً:
    `CU-XLPE-4C-95 x6; CU-XLPE-1C-240 x12; OD26.5 x3`
-   الزرار بيراجعهم كلهم ويقولك قد إيه صغيرة وقد إيه كبيرة زيادة، وتختار: تكبّر الصغيرة بس، أو تظبط الكل، أو تطلّع تقرير Excel.
-   لو الـ parameters مش موجودة في المشروع، الزرار نفسه بيعرض إنه يضيفها (KH_Cables و KH_Fill).
+   - الزرار بيراجع الكل ويعرض النتيجة مقسّمة على Trays و Trunking و Conduits: كام صغير، وكام كبير زيادة، وكام مظبوط.
+   - وبعدين تختار: تكبّر الصغير بس، أو تظبط الكل، أو تطلّع تقرير Excel.
+   - لو الـ parameters مش موجودة في المشروع، الزرار نفسه بيعرض إنه يضيفها.
 
-- النتيجة بتتكتب في **KH_Fill**، مثلاً `31.5% / 40% (300x150, 18 cables)`.
-- الحسابات هي هي اللي في الـ MCP server وبتستخدم نفس ملفات الكتالوج. علشان تحط كتالوج السويدي الرسمي، حط `cables.json` في `%LOCALAPPDATA%\KH-Elec\data\`، وبياخد أولوية على الكتالوج اللي جاي مع البرنامج.
+- النتيجة بتتكتب في **KH_Fill**، مثلاً `31.5% / 40% (300x150, 18 cables)` أو `27.0% / 40% (Ø50, 4 cables)`.
+- **الـ Conduit:** لو المقاس المقترح مش موجود في قائمة المقاسات بتاعة الـ conduit type في Revit، البرنامج مش بيغيّر العنصر ده، وبيقولك السبب.
+- الحسابات هي هي اللي في الـ MCP server وبتستخدم نفس ملفات الكتالوج. علشان تحط كتالوج السويدي الرسمي أو مقاسات المورّد بتاعك، حط `cables.json` و/أو `containment.json` في `%LOCALAPPDATA%\KH-Elec\data\`.
 - الأرقام العربية (٦، ٢٦٫٥) مقبولة.
 
 </div>
@@ -106,6 +120,6 @@ KH.Revit/
 ├── Commands/                 # every action, by name (shared by AI, ribbon, My Tools)
 ├── Ribbon/                   # ribbon buttons and result dialogs
 ├── MyTools/                  # user-made buttons (JSON → ribbon)
-├── Sizing/                   # KH Tray Sizer engine (C# port of calculations.py) + catalog
+├── Sizing/                   # KH Containment Sizer engine (C# port of calculations.py) + catalog
 └── Util/                     # paths, logging, Excel, icons, Revit helpers
 ```

@@ -27,12 +27,18 @@ namespace KH.Revit.Sizing
     {
         static Dictionary<string, CatalogCable> _cables;
         static List<(double W, double D)> _traySizes;
+        static List<(double W, double H)> _trunkingSizes;
+        static List<(double Size, double Id)> _conduitSizes;
         static string _source;
 
         public static string UserDataFolder => Path.Combine(Paths.Root, "data");
 
         public static IReadOnlyDictionary<string, CatalogCable> Cables { get { Load(); return _cables; } }
         public static IReadOnlyList<(double W, double D)> TraySizes { get { Load(); return _traySizes; } }
+        public static IReadOnlyList<(double W, double H)> TrunkingSizes { get { Load(); return _trunkingSizes; } }
+
+        /// <summary>Conduit trade sizes, smallest first: nominal size and inside diameter (mm).</summary>
+        public static IReadOnlyList<(double Size, double Id)> ConduitSizes { get { Load(); return _conduitSizes; } }
 
         /// <summary>"sample" means the approximate placeholder catalog.</summary>
         public static string Source { get { Load(); return _source; } }
@@ -59,10 +65,16 @@ namespace KH.Revit.Sizing
                 _cables[cable.Code] = cable;
             }
 
-            var tray = Read("containment.json")["tray"];
+            var containment = Read("containment.json");
+            var tray = containment["tray"];
             var widths = tray["widths_mm"].Values<double>().ToList();
             var depths = tray["depths_mm"].Values<double>().ToList();
             _traySizes = widths.SelectMany(w => depths.Select(d => (w, d))).ToList();
+            _trunkingSizes = ((JArray)containment["trunking"]["sizes_mm"])
+                .Select(p => (p[0].Value<double>(), p[1].Value<double>())).ToList();
+            _conduitSizes = ((JArray)containment["conduit"]["trade_sizes"])
+                .Select(t => (t["size_mm"].Value<double>(), t["id_mm"].Value<double>()))
+                .OrderBy(t => t.Item1).ToList();
         }
 
         static JObject Read(string name)

@@ -11,14 +11,21 @@ using Newtonsoft.Json.Linq;
 namespace KH.Revit.Commands
 {
     /// <summary>
-    /// KH Tray Sizer inside Revit. The cables of each tray are written in its
-    /// KH_Cables parameter, e.g. "CU-XLPE-4C-95 x6; CU-XLPE-1C-240 x12; OD26.5 x3",
-    /// or passed in the call. KH_Fill receives the result.
+    /// KH Containment Sizer inside Revit: cable trays, trunking and conduits.
+    ///
+    /// The cables of each element are written in its KH_Cables parameter, e.g.
+    /// "CU-XLPE-4C-95 x6; CU-XLPE-1C-240 x12; OD26.5 x3", or passed in the call.
+    /// KH_Fill receives the result.
+    ///
+    /// Revit has no trunking category: trunking is modelled as a cable tray
+    /// whose family or type name contains "trunk" (change with trunking_keyword).
     /// </summary>
     public static class SizingCommands
     {
         public const string CablesParam = "KH_Cables";
         public const string FillParam = "KH_Fill";
+        const string ArgsHelp = "args: element_ids? | all?, system? (auto|tray|trunking|conduit), cables? (text or list; " +
+                                "omit to use each element's KH_Cables), formation, method, fill_limit, spare, trunking_keyword?";
 
         // Fixed GUIDs: every project gets the very same shared parameters.
         static readonly Guid CablesGuid = new Guid("5B2C6E1A-7D44-4E0B-9C1F-0A6E2F3B8D11");
@@ -36,26 +43,28 @@ namespace KH.Revit.Commands
             });
             CommandRegistry.Add(new BridgeCommand
             {
-                Name = "size_trays",
-                Description = "Preview tray sizes (args: element_ids? | all?, cables? text or list, formation, method, fill_limit, spare). Uses each tray's KH_Cables when cables is omitted. Changes nothing.",
+                Name = "size_containment",
+                Description = "Preview sizes of cable trays, trunking and conduits. Changes nothing. " + ArgsHelp,
                 Run = ctx => new { catalog = Catalog.Source, rows = Evaluate(ctx).Select(r => r.ToJson()).ToList() },
             });
             CommandRegistry.Add(new BridgeCommand
             {
-                Name = "apply_tray_sizes",
-                Description = "Size the trays and apply the result (same args as size_trays, plus only_too_small?). Writes width/height, KH_Fill, and KH_Cables when cables are given.",
+                Name = "apply_containment_sizes",
+                Description = "Size and apply: width/height (trays, trunking) or diameter (conduits), KH_Fill, and KH_Cables when cables are given. " +
+                              ArgsHelp + ", only_too_small?",
                 Modifies = true,
                 Describe = c =>
                 {
                     var rows = Evaluate(c);
-                    return "Resize " + rows.Count(r => ShouldResize(r, c.Bool("only_too_small"))) + " of " + rows.Count + " cable tray(s) with the KH Tray Sizer";
+                    return "Resize " + rows.Count(r => ShouldResize(r, c.Bool("only_too_small"))) + " of " + rows.Count +
+                           " element(s) with the KH Containment Sizer";
                 },
                 Run = Apply,
             });
             CommandRegistry.Add(new BridgeCommand
             {
-                Name = "export_tray_sizes",
-                Description = "Tray sizing report to Excel (same args as size_trays, plus file_name?).",
+                Name = "export_containment_sizes",
+                Description = "Containment sizing report to Excel. " + ArgsHelp + ", file_name?",
                 Run = Export,
             });
         }
@@ -65,23 +74,32 @@ namespace KH.Revit.Commands
         internal sealed class Row
         {
             public long Id;
+            public string System;
+            public string TypeName;
             public string Level;
-            public double? CurrentW, CurrentH;
+            public double? CurrentW, CurrentH, CurrentD;
             public string Cables;
-            public TrayResult Result;
+            public SizeResult Result;
             public string Status;   // ok | too small | larger than needed | no cables | error
             public string Message;
 
             public bool NeedsChange => Result != null && Status != "ok";
 
+            public string CurrentText => System == Systems.Conduit
+                ? (CurrentD == null ? null : "Ø" + CurrentD)
+                : (CurrentW == null ? null : CurrentW + " x " + CurrentH);
+
             public object ToJson() => new
             {
                 id = Id,
+                system = System,
+                type = TypeName,
                 level = Level,
-                current = CurrentW == null ? null : CurrentW + " x " + CurrentH,
+                current = CurrentText,
                 cables = Cables,
-                recommended = Result == null ? null : Result.WidthMm + " x " + Result.DepthMm,
+                recommended = Result?.SizeText,
                 fill_pct = Result?.FillPct,
+                fill_limit_pct = Result?.FillLimitPct,
                 width_utilisation_pct = Result?.WidthUtilisationPct,
                 cable_count = Result?.CableCount,
                 status = Status,
@@ -89,30 +107,59 @@ namespace KH.Revit.Commands
             };
         }
 
-        static List<Element> Trays(CommandContext ctx)
+        static (ElementId Tray, ElementId Conduit) Categories(Document doc) =>
+            (Category.GetCategory(doc, BuiltInCategory.OST_CableTray)?.Id,
+             Category.GetCategory(doc, BuiltInCategory.OST_Conduit)?.Id);
+
+        /// <summary>tray, trunking, conduit, or null when the element is none of them.</summary>
+        internal static string SystemOf(Document doc, Element e, string keyword = "trunk")
+        {
+            if (e?.Category == null) return null;
+            var (tray, conduit) = Categories(doc);
+            if (conduit != null && e.Category.Id == conduit) return Systems.Conduit;
+            if (tray == null || e.Category.Id != tray) return null;
+            var names = (RevitUtil.FamilyName(doc, e) + " " + RevitUtil.TypeName(doc, e)).ToLowerInvariant();
+            return names.Contains((keyword ?? "trunk").ToLowerInvariant()) ? Systems.Trunking : Systems.Tray;
+        }
+
+        static List<(Element Element, string System)> Targets(CommandContext ctx)
         {
             var doc = ctx.Doc;
-            var trayCat = Category.GetCategory(doc, BuiltInCategory.OST_CableTray)?.Id;
+            var wanted = (ctx.Str("system", "auto") ?? "auto").ToLowerInvariant();
+            if (wanted != "auto" && wanted != Systems.Tray && wanted != Systems.Trunking && wanted != Systems.Conduit)
+                throw new CommandException("system must be auto, tray, trunking or conduit.");
+            var keyword = ctx.Str("trunking_keyword", "trunk");
+
             IEnumerable<Element> candidates;
             if (ctx.Args["element_ids"] is JArray)
                 candidates = ctx.Ids().Select(id => doc.GetElement(RevitUtil.ToId(id)));
             else if (ctx.Bool("all"))
-                candidates = new FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_CableTray).WhereElementIsNotElementType();
+                candidates = new FilteredElementCollector(doc)
+                    .WherePasses(new ElementMulticategoryFilter(new List<BuiltInCategory> { BuiltInCategory.OST_CableTray, BuiltInCategory.OST_Conduit }))
+                    .WhereElementIsNotElementType();
             else
                 candidates = ctx.UiDoc.Selection.GetElementIds().Select(id => doc.GetElement(id));
 
-            var trays = candidates.Where(e => e?.Category != null && e.Category.Id == trayCat).ToList();
-            if (trays.Count == 0)
-                throw new CommandException("No cable trays: select some trays first (fittings are skipped), or use all = true.");
-            return trays;
+            var targets = new List<(Element, string)>();
+            foreach (var e in candidates)
+            {
+                var detected = SystemOf(doc, e, keyword);
+                if (detected == null) continue;               // fittings, other categories
+                if (wanted == "auto") targets.Add((e, detected));
+                else if (wanted == Systems.Conduit) { if (detected == Systems.Conduit) targets.Add((e, detected)); }
+                else if (detected != Systems.Conduit) targets.Add((e, wanted)); // tray/trunking override
+            }
+            if (targets.Count == 0)
+                throw new CommandException("No cable trays or conduits: select some first (fittings are skipped), or use all = true.");
+            return targets;
         }
 
-        /// <summary>Cables from the call (text or list), or null to read each tray's KH_Cables.</summary>
+        /// <summary>Cables from the call (text or list), or null to read each element's KH_Cables.</summary>
         static List<CableEntry> CablesFromArgs(CommandContext ctx)
         {
             var token = ctx.Args["cables"];
             if (token == null || token.Type == JTokenType.Null) return null;
-            if (token.Type == JTokenType.String) return TraySizer.Parse(token.ToString());
+            if (token.Type == JTokenType.String) return ContainmentSizer.Parse(token.ToString());
             return ((JArray)token).Select(t => new CableEntry
             {
                 Code = t["code"]?.Type == JTokenType.String ? t["code"].ToString() : null,
@@ -128,42 +175,54 @@ namespace KH.Revit.Commands
             var formation = ctx.Str("formation", "touching");
             var method = ctx.Str("method", "fill_ratio");
             var fill = ctx.Double("fill_limit") ?? 0.40;
-            var spare = ctx.Double("spare") ?? 0.25;
+            var spare = ctx.Double("spare");
 
             var rows = new List<Row>();
-            foreach (var tray in Trays(ctx))
+            foreach (var (e, system) in Targets(ctx))
             {
                 var row = new Row
                 {
-                    Id = tray.Id.Id(),
-                    Level = (tray as MEPCurve)?.ReferenceLevel?.Name,
-                    CurrentW = RevitUtil.Metric(tray, BuiltInParameter.RBS_CABLETRAY_WIDTH_PARAM, UnitTypeId.Millimeters),
-                    CurrentH = RevitUtil.Metric(tray, BuiltInParameter.RBS_CABLETRAY_HEIGHT_PARAM, UnitTypeId.Millimeters),
+                    Id = e.Id.Id(),
+                    System = system,
+                    TypeName = RevitUtil.TypeName(doc, e),
+                    Level = (e as MEPCurve)?.ReferenceLevel?.Name,
                 };
+                if (system == Systems.Conduit)
+                    row.CurrentD = RevitUtil.Metric(e, BuiltInParameter.RBS_CONDUIT_DIAMETER_PARAM, UnitTypeId.Millimeters);
+                else
+                {
+                    row.CurrentW = RevitUtil.Metric(e, BuiltInParameter.RBS_CABLETRAY_WIDTH_PARAM, UnitTypeId.Millimeters);
+                    row.CurrentH = RevitUtil.Metric(e, BuiltInParameter.RBS_CABLETRAY_HEIGHT_PARAM, UnitTypeId.Millimeters);
+                }
                 rows.Add(row);
                 try
                 {
-                    List<CableEntry> cables = given;
+                    var cables = given;
                     if (cables == null)
                     {
-                        row.Cables = tray.LookupParameter(CablesParam)?.AsString();
+                        row.Cables = e.LookupParameter(CablesParam)?.AsString();
                         if (string.IsNullOrWhiteSpace(row.Cables))
                         {
                             row.Status = "no cables";
                             row.Message = "KH_Cables is empty";
                             continue;
                         }
-                        cables = TraySizer.Parse(row.Cables);
+                        cables = ContainmentSizer.Parse(row.Cables);
                     }
-                    else row.Cables = TraySizer.Format(cables);
+                    else row.Cables = ContainmentSizer.Format(cables);
 
-                    row.Result = TraySizer.Size(cables, formation, method, fill, spare);
+                    switch (system)
+                    {
+                        case Systems.Conduit: row.Result = ContainmentSizer.SizeConduit(cables); break;
+                        case Systems.Trunking: row.Result = ContainmentSizer.SizeTrunking(cables, fill, spare ?? 0.0); break;
+                        default: row.Result = ContainmentSizer.SizeTray(cables, formation, method, fill, spare ?? 0.25); break;
+                    }
                     row.Status = StatusOf(row);
                 }
-                catch (CommandException e)
+                catch (CommandException ex)
                 {
                     row.Status = "error";
-                    row.Message = e.Message;
+                    row.Message = ex.Message;
                 }
             }
             return rows;
@@ -171,13 +230,28 @@ namespace KH.Revit.Commands
 
         static string StatusOf(Row row)
         {
+            var r = row.Result;
+            if (row.System == Systems.Conduit)
+            {
+                if (row.CurrentD == null) return "too small";
+                var d = row.CurrentD.Value;
+                if (Math.Abs(d - r.SizeMm) < 0.5) return "ok";
+                return d < r.SizeMm ? "too small" : "larger than needed";
+            }
+
             if (row.CurrentW == null || row.CurrentH == null) return "too small";
             var w = row.CurrentW.Value; var h = row.CurrentH.Value;
-            var r = row.Result;
             if (Math.Abs(w - r.WidthMm) < 0.5 && Math.Abs(h - r.DepthMm) < 0.5) return "ok";
-            var tooSmall = h < r.MaxOdMm - 0.01 || (r.Method == "single_layer" ? w < r.WidthMm : w * h < r.WidthMm * r.DepthMm);
+            bool tooSmall;
+            if (row.System == Systems.Trunking)
+                tooSmall = Math.Min(w, h) < r.MaxOdMm - 0.01 || w * h < r.WidthMm * r.DepthMm;
+            else
+                tooSmall = h < r.MaxOdMm - 0.01 || (r.Method == "single_layer" ? w < r.WidthMm : w * h < r.WidthMm * r.DepthMm);
             return tooSmall ? "too small" : "larger than needed";
         }
+
+        internal static bool ShouldResize(Row r, bool onlyTooSmall) =>
+            onlyTooSmall ? r.Result != null && r.Status == "too small" : r.NeedsChange;
 
         // --------------------------------------------------------------- apply
 
@@ -192,32 +266,43 @@ namespace KH.Revit.Commands
             var resized = 0;
             var missingParams = false;
             var failed = new List<object>();
-            EditCommands.InTransaction(doc, "KH Tray Sizer", () =>
+            EditCommands.InTransaction(doc, "KH Containment Sizer", () =>
             {
                 foreach (var row in rows.Where(r => r.Result != null))
                 {
-                    var tray = doc.GetElement(RevitUtil.ToId(row.Id));
+                    var e = doc.GetElement(RevitUtil.ToId(row.Id));
                     try
                     {
                         if (ShouldResize(row, onlyTooSmall))
                         {
-                            tray.get_Parameter(BuiltInParameter.RBS_CABLETRAY_WIDTH_PARAM).Set(Ft(row.Result.WidthMm));
-                            tray.get_Parameter(BuiltInParameter.RBS_CABLETRAY_HEIGHT_PARAM).Set(Ft(row.Result.DepthMm));
+                            if (row.System == Systems.Conduit)
+                            {
+                                var p = e.get_Parameter(BuiltInParameter.RBS_CONDUIT_DIAMETER_PARAM);
+                                p.Set(Ft(row.Result.SizeMm));
+                                var now = UnitUtils.ConvertFromInternalUnits(p.AsDouble(), UnitTypeId.Millimeters);
+                                if (Math.Abs(now - row.Result.SizeMm) > 0.5)
+                                    throw new InvalidOperationException("Ø" + row.Result.SizeMm + " is not in this conduit type's size list (Revit kept Ø" + Math.Round(now, 1) + ")");
+                            }
+                            else
+                            {
+                                e.get_Parameter(BuiltInParameter.RBS_CABLETRAY_WIDTH_PARAM).Set(Ft(row.Result.WidthMm));
+                                e.get_Parameter(BuiltInParameter.RBS_CABLETRAY_HEIGHT_PARAM).Set(Ft(row.Result.DepthMm));
+                            }
                             resized++;
                         }
-                        var fillParam = tray.LookupParameter(FillParam);
+                        var fillParam = e.LookupParameter(FillParam);
                         if (fillParam != null && !fillParam.IsReadOnly) fillParam.Set(FillText(row.Result));
                         else missingParams = true;
                         if (writeCables)
                         {
-                            var cablesParam = tray.LookupParameter(CablesParam);
+                            var cablesParam = e.LookupParameter(CablesParam);
                             if (cablesParam != null && !cablesParam.IsReadOnly) cablesParam.Set(row.Cables);
                             else missingParams = true;
                         }
                     }
-                    catch (Exception e)
+                    catch (Exception ex)
                     {
-                        failed.Add(new { id = row.Id, reason = e.Message });
+                        failed.Add(new { id = row.Id, reason = ex.Message });
                     }
                 }
                 return 0;
@@ -228,36 +313,33 @@ namespace KH.Revit.Commands
                 already_ok = rows.Count(r => r.Status == "ok"),
                 skipped = rows.Where(r => r.Result == null).Select(r => new { id = r.Id, status = r.Status, message = r.Message }).ToList(),
                 failed,
-                note = missingParams ? "Some trays have no KH_Fill / KH_Cables parameter: run ensure_kh_parameters to add them." : null,
+                note = missingParams ? "Some elements have no KH_Fill / KH_Cables parameter: run ensure_kh_parameters to add them." : null,
             };
         }
 
-        internal static bool ShouldResize(Row r, bool onlyTooSmall) =>
-            onlyTooSmall ? r.Result != null && r.Status == "too small" : r.NeedsChange;
-
-        public static string FillText(TrayResult r) =>
+        public static string FillText(SizeResult r) =>
             (r.FillPct != null
                 ? r.FillPct.Value.ToString("0.0", CultureInfo.InvariantCulture) + "% / " + r.FillLimitPct + "%"
                 : "width " + r.WidthUtilisationPct.Value.ToString("0.0", CultureInfo.InvariantCulture) + "%")
-            + " (" + r.WidthMm + "x" + r.DepthMm + ", " + r.CableCount + " cables)";
+            + " (" + r.SizeText.Replace(" ", "") + ", " + r.CableCount + " cables)";
 
         // -------------------------------------------------------------- export
 
         internal static object Export(CommandContext ctx)
         {
             var rows = Evaluate(ctx);
-            var title = "KH Tray Sizer - " + ctx.Doc.Title;
+            var title = "KH Containment Sizer - " + ctx.Doc.Title;
             var path = ExcelWriter.WriteTable(
-                ctx.Str("file_name") ?? "Tray sizes " + ctx.Doc.Title + " " + DateTime.Now.ToString("yyyyMMdd-HHmm"),
+                ctx.Str("file_name") ?? "Containment sizes " + ctx.Doc.Title + " " + DateTime.Now.ToString("yyyyMMdd-HHmm"),
                 title,
-                new[] { "Element Id", "Level", "Current (mm)", "Cables", "Recommended (mm)", "Fill %", "Width used %", "Cables count", "Status", "Note" },
+                new[] { "Element Id", "System", "Type", "Level", "Current (mm)", "Cables", "Recommended (mm)",
+                        "Fill %", "Limit %", "Width used %", "Cables count", "Status", "Note" },
                 rows.Select(r => (IList<object>)new object[]
                 {
-                    r.Id, r.Level, r.CurrentW == null ? null : r.CurrentW + " x " + r.CurrentH, r.Cables,
-                    r.Result == null ? null : r.Result.WidthMm + " x " + r.Result.DepthMm,
-                    r.Result?.FillPct, r.Result?.WidthUtilisationPct, r.Result?.CableCount, r.Status, r.Message,
+                    r.Id, r.System, r.TypeName, r.Level, r.CurrentText, r.Cables, r.Result?.SizeText,
+                    r.Result?.FillPct, r.Result?.FillLimitPct, r.Result?.WidthUtilisationPct, r.Result?.CableCount, r.Status, r.Message,
                 }));
-            return new { path, trays = rows.Count, catalog = Catalog.Source };
+            return new { path, elements = rows.Count, catalog = Catalog.Source };
         }
 
         // ---------------------------------------------------------- parameters

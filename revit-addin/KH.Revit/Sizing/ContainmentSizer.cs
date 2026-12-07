@@ -22,14 +22,24 @@ namespace KH.Revit.Sizing
         public double AreaMm2 => Math.PI * OdMm * OdMm / 4 * Qty;
     }
 
-    public sealed class TrayResult
+    public static class Systems
     {
-        public double WidthMm;
-        public double DepthMm;
-        public string Formation;
-        public string Method;
-        public double? FillPct;            // fill_ratio method
-        public double? WidthUtilisationPct; // single_layer method
+        public const string Tray = "tray";
+        public const string Trunking = "trunking";
+        public const string Conduit = "conduit";
+    }
+
+    public sealed class SizeResult
+    {
+        public string System;               // tray | trunking | conduit
+        public double WidthMm;              // tray / trunking
+        public double DepthMm;              // tray depth or trunking height
+        public double SizeMm;               // conduit trade size (nominal Ø)
+        public double InsideDiameterMm;     // conduit
+        public string Formation;            // tray only
+        public string Method;               // tray only
+        public double? FillPct;             // fill_ratio method, trunking, conduit
+        public double? WidthUtilisationPct; // tray single_layer method
         public double FillLimitPct;
         public double SparePct;
         public int CableCount;
@@ -37,17 +47,22 @@ namespace KH.Revit.Sizing
         public double SumOfDiametersMm;
         public double MaxOdMm;
 
+        public string SizeText => System == Systems.Conduit
+            ? "Ø" + SizeMm
+            : WidthMm + " x " + DepthMm;
+
         public string Summary =>
-            WidthMm + " x " + DepthMm + " mm, " + (FillPct != null
+            SizeText + " mm, " + (FillPct != null
                 ? "fill " + FillPct.Value.ToString("0.0", CultureInfo.InvariantCulture) + "% (limit " + FillLimitPct + "%)"
                 : "width used " + WidthUtilisationPct.Value.ToString("0.0", CultureInfo.InvariantCulture) + "%");
     }
 
     /// <summary>
-    /// C# port of mcp-server/src/kh_elec_mcp/calculations.py (size_tray and
-    /// parse_cable_list). Keep the two in step: the Python side has the tests.
+    /// C# port of mcp-server/src/kh_elec_mcp/calculations.py (size_tray,
+    /// size_trunking, size_conduit, parse_cable_list). Keep the two in step:
+    /// the Python side has the tests.
     /// </summary>
-    public static class TraySizer
+    public static class ContainmentSizer
     {
         static readonly Regex QtyPrefix = new Regex(@"^\s*(?<qty>\d+)\s*[x×*]\s*(?<what>.+?)\s*$", RegexOptions.IgnoreCase);
         static readonly Regex QtySuffix = new Regex(@"^\s*(?<what>.+?)\s*(?:[x×*]\s*(?<qty>\d+))?\s*$", RegexOptions.IgnoreCase);
@@ -120,7 +135,7 @@ namespace KH.Revit.Sizing
         /// <param name="method">fill_ratio or single_layer</param>
         /// <param name="fillLimit">fraction, e.g. 0.40</param>
         /// <param name="spare">fraction, e.g. 0.25</param>
-        public static TrayResult Size(IEnumerable<CableEntry> items, string formation = "touching",
+        public static SizeResult SizeTray(IEnumerable<CableEntry> items, string formation = "touching",
                                       string method = "fill_ratio", double fillLimit = 0.40, double spare = 0.25)
         {
             if (!(fillLimit > 0 && fillLimit <= 1)) throw new CommandException("Fill limit must be between 0 and 1 (0.4 = 40%).");
@@ -131,16 +146,10 @@ namespace KH.Revit.Sizing
             if (method != "fill_ratio" && method != "single_layer") throw new CommandException("Method must be 'fill_ratio' or 'single_layer'.");
             if (formation == "spaced") method = "single_layer";
 
-            var lines = Resolve(items);
-            // Rounded like the Python version so both give identical answers.
-            var area = Math.Round(lines.Sum(l => l.AreaMm2), 1);
-            var sumOd = Math.Round(lines.Sum(l => l.OdMm * l.Qty), 1);
-            var maxOd = lines.Max(l => l.OdMm);
-            var result = new TrayResult
-            {
-                Formation = formation, Method = method, FillLimitPct = fillLimit * 100, SparePct = spare * 100,
-                CableCount = lines.Sum(l => l.Qty), TotalCableAreaMm2 = area, SumOfDiametersMm = sumOd, MaxOdMm = maxOd,
-            };
+            var result = Summarise(items, Systems.Tray);
+            result.Formation = formation; result.Method = method;
+            result.FillLimitPct = fillLimit * 100; result.SparePct = spare * 100;
+            var area = result.TotalCableAreaMm2; var sumOd = result.SumOfDiametersMm; var maxOd = result.MaxOdMm;
 
             if (method == "single_layer")
             {
@@ -168,6 +177,61 @@ namespace KH.Revit.Sizing
                 }
             }
             throw new CommandException("No standard tray is large enough. Split the cables over several trays.");
+        }
+
+        /// <summary>Rounded like the Python version so both give identical answers.</summary>
+        static SizeResult Summarise(IEnumerable<CableEntry> items, string system)
+        {
+            var lines = Resolve(items);
+            return new SizeResult
+            {
+                System = system,
+                CableCount = lines.Sum(l => l.Qty),
+                TotalCableAreaMm2 = Math.Round(lines.Sum(l => l.AreaMm2), 1),
+                SumOfDiametersMm = Math.Round(lines.Sum(l => l.OdMm * l.Qty), 1),
+                MaxOdMm = lines.Max(l => l.OdMm),
+            };
+        }
+
+        /// <summary>Smallest standard trunking: cable area * (1+spare) &lt;= fillLimit * W * H.</summary>
+        public static SizeResult SizeTrunking(IEnumerable<CableEntry> items, double fillLimit = 0.40, double spare = 0.0)
+        {
+            if (!(fillLimit > 0 && fillLimit <= 1)) throw new CommandException("Fill limit must be between 0 and 1 (0.4 = 40%).");
+            if (!(spare >= 0 && spare <= 1)) throw new CommandException("Spare must be between 0 and 1 (0.25 = 25%).");
+            var r = Summarise(items, Systems.Trunking);
+            r.FillLimitPct = fillLimit * 100; r.SparePct = spare * 100;
+            var req = r.TotalCableAreaMm2 * (1 + spare);
+            foreach (var (w, h) in Catalog.TrunkingSizes.OrderBy(s => s.W * s.H).ThenBy(s => s.W))
+            {
+                if (Math.Min(w, h) >= r.MaxOdMm && req <= fillLimit * w * h)
+                {
+                    r.WidthMm = w; r.DepthMm = h;
+                    r.FillPct = Math.Round(r.TotalCableAreaMm2 / (w * h) * 100, 1);
+                    return r;
+                }
+            }
+            throw new CommandException("No standard trunking is large enough.");
+        }
+
+        /// <summary>Conduit fill limit by cable count: 53% / 31% / 40% for 1 / 2 / 3+ cables.</summary>
+        public static double ConduitFillLimit(int cableCount) => cableCount == 1 ? 0.53 : cableCount == 2 ? 0.31 : 0.40;
+
+        public static SizeResult SizeConduit(IEnumerable<CableEntry> items)
+        {
+            var r = Summarise(items, Systems.Conduit);
+            var limit = ConduitFillLimit(r.CableCount);
+            r.FillLimitPct = limit * 100;
+            foreach (var (size, id) in Catalog.ConduitSizes)
+            {
+                var inner = Math.PI * id * id / 4;
+                if (id > r.MaxOdMm && r.TotalCableAreaMm2 <= limit * inner)
+                {
+                    r.SizeMm = size; r.InsideDiameterMm = id;
+                    r.FillPct = Math.Round(r.TotalCableAreaMm2 / inner * 100, 1);
+                    return r;
+                }
+            }
+            throw new CommandException("No standard conduit is large enough. Use several conduits or trunking.");
         }
     }
 }

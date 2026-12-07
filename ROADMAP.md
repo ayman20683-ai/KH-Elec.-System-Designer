@@ -38,8 +38,8 @@
 - MCP server فيه حسابات KH (Tray و Trunking و Conduit)
 
 ### المرحلة 2: Revit (التوسعة)
-- [x] **KH Tray Sizer جوه Revit:** Tray Sizer و Size All Trays و KH_Cables/KH_Fill وتقرير Excel وأدوات AI
-- [ ] Trunking و Conduit Sizer جوه Revit (بنفس الطريقة)
+- [x] **KH Containment Sizer جوه Revit** للـ Trays والـ Trunking والـ Conduits: Containment Sizer و Size All و KH_Cables/KH_Fill وتقرير Excel وأدوات AI
+- [ ] قراءة الكابلات أوتوماتيك من الـ Electrical Circuits بدل ما تكتبها في KH_Cables
 - [ ] **Purge & Audit** للموديل والـ Links
 - [ ] **Link Manager:** تحميل Links على worksets، وreload/unload
 - [ ] **Clash Detection** بين الموديل والـ Links حسب الـ category، مع Excel وعلامات في الموديل، و**Clash Navigator**

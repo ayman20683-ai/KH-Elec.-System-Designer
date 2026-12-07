@@ -18,10 +18,10 @@ namespace KH.Revit.Ribbon
                 "Warnings, in-place families, CAD imports, unloaded links and views not on sheets.");
 
             var sizing = app.CreateRibbonPanel(tab, "Containment");
-            Add<TraySizerCommand>(sizing, "Tray\nSizer", "TS", Icons.Orange,
-                "Select cable trays, enter the cables (or read KH_Cables), get the right size and apply it.");
-            Add<SizeAllTraysCommand>(sizing, "Size All\nTrays", "ALL", Icons.Orange,
-                "Check every tray that has KH_Cables filled in and fix the ones that are too small, in one go.");
+            Add<ContainmentSizerCommand>(sizing, "Containment\nSizer", "CS", Icons.Orange,
+                "Select cable trays, trunking or conduits, enter the cables (or read KH_Cables), get the right size and apply it.");
+            Add<SizeAllCommand>(sizing, "Size\nAll", "ALL", Icons.Orange,
+                "Check every tray, trunking and conduit that has KH_Cables filled in, and fix the ones that are too small, in one go.");
 
             var data = app.CreateRibbonPanel(tab, "Data");
             Add<ViewTakeoffCommand>(data, "View\nTakeoff", "QT", Icons.Blue,
