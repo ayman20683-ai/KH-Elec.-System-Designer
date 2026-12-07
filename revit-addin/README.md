@@ -15,10 +15,30 @@
 |---|---|---|
 | Model | **Quick Sync** | Sync with Central بضغطة واحدة: بيكتب comment، وبيعمل relinquish لكل حاجة، وبيعمل save local |
 | Model | **Model Health** | Warnings مجمّعة حسب نوعها، In-place families، CAD imports، Links مش متحمّلة، Views مش على شيتات |
+| Containment | **Tray Sizer** | تختار Trays، وتكتب الكابلات (أو البرنامج يقرأها من KH_Cables)، فيحسب المقاس ويطبّقه |
+| Containment | **Size All Trays** | يراجع كل الـ Trays اللي فيها KH_Cables، ويكبّر اللي صغيرة بضغطة واحدة، أو يطلّع تقرير Excel |
 | Data | **View Takeoff** | حصر كميات كل اللي ظاهر في الـ View الحالي، على Excel على طول |
 | Data | **Model Takeoff** | حصر الموديل كله ومعاه الـ Links، على Excel |
 | AI | **Claude Connection** | يوضّح لك هل الـ AI يقدر يوصل لـ Revit دلوقتي ولا لأ |
 | My Tools | **Manage** + أزرارك | الأزرار اللي انت عملتها (التفاصيل تحت) |
+
+## KH Tray Sizer
+
+<div dir="rtl">
+
+**بطريقتين:**
+
+1. **Tray Sizer** (لـ Trays معيّنة): حدّد الـ Trays واضغط الزرار. هيفتح لك شباك تكتب فيه الكابلات: الكود من الكتالوج أو الـ OD، والعدد. تختار Touching/Spaced ونسبة الـ Fill والـ Spare، تضغط **Calculate** تشوف النتيجة، وبعدين **Apply**.
+2. **Size All Trays** (للموديل كله): كل Tray بتكتب الكابلات بتاعتها في parameter اسمه **KH_Cables**، مثلاً:
+   `CU-XLPE-4C-95 x6; CU-XLPE-1C-240 x12; OD26.5 x3`
+   الزرار بيراجعهم كلهم ويقولك قد إيه صغيرة وقد إيه كبيرة زيادة، وتختار: تكبّر الصغيرة بس، أو تظبط الكل، أو تطلّع تقرير Excel.
+   لو الـ parameters مش موجودة في المشروع، الزرار نفسه بيعرض إنه يضيفها (KH_Cables و KH_Fill).
+
+- النتيجة بتتكتب في **KH_Fill**، مثلاً `31.5% / 40% (300x150, 18 cables)`.
+- الحسابات هي هي اللي في الـ MCP server وبتستخدم نفس ملفات الكتالوج. علشان تحط كتالوج السويدي الرسمي، حط `cables.json` في `%LOCALAPPDATA%\KH-Elec\data\`، وبياخد أولوية على الكتالوج اللي جاي مع البرنامج.
+- الأرقام العربية (٦، ٢٦٫٥) مقبولة.
+
+</div>
 
 ## My Tools: زراير بتعملها بنفسك
 
@@ -86,5 +106,6 @@ KH.Revit/
 ├── Commands/                 # every action, by name (shared by AI, ribbon, My Tools)
 ├── Ribbon/                   # ribbon buttons and result dialogs
 ├── MyTools/                  # user-made buttons (JSON → ribbon)
+├── Sizing/                   # KH Tray Sizer engine (C# port of calculations.py) + catalog
 └── Util/                     # paths, logging, Excel, icons, Revit helpers
 ```

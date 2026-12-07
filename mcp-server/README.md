@@ -38,6 +38,10 @@
 | `revit_set_parameter` ⚠️ | كتابة قيمة parameter (بيعدّل الموديل) |
 | `revit_set_containment_size` ⚠️ | تغيير مقاس Cable Tray أو Conduit (بيعدّل الموديل) |
 | `revit_sync_with_central` ⚠️ | Sync with Central |
+| `revit_size_trays` | KH Tray Sizer جوه Revit: معاينة المقاس المناسب لكل Tray (من الكابلات اللي تديهاله أو من KH_Cables) |
+| `revit_apply_tray_sizes` ⚠️ | تطبيق المقاسات وكتابة KH_Fill، وفيه اختيار إنه يكبّر الصغيرة بس |
+| `revit_export_tray_sizes` | تقرير الـ Trays على Excel |
+| `revit_add_kh_parameters` ⚠️ | إضافة الـ parameters اللي اسمها KH_Cables و KH_Fill للمشروع |
 | `revit_add_my_tool` / `revit_list_my_tools` / `revit_remove_my_tool` | حفظ شغلانة بتكررها كزرار دايم في My Tools |
 
 الأدوات اللي عليها ⚠️ **بتظهر للمستخدم رسالة تأكيد جوه Revit** قبل ما تتنفذ، وتقدر ترجع فيها بـ Ctrl+Z.

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from importlib import resources
@@ -261,3 +262,40 @@ def _check_ratio(v: float, name: str) -> None:
 def _check_spare(v: float) -> None:
     if not 0 <= v <= 1:
         raise CalcError("spare must be between 0 and 1 (e.g. 0.25 for 25%)")
+
+
+# ------------------------------------------------------- cable list text format
+# The same format is parsed by the Revit add-in (KH_Cables parameter):
+#   "CU-XLPE-4C-95 x6; CU-XLPE-1C-240 x12; OD26.5 x3"
+# Entries are separated by ';' ',' or new lines. Each entry is a catalog code
+# or an outside diameter ("OD26.5", "26.5mm", "26.5"), with an optional
+# quantity written "x6", "×6" or "*6" after it, or "6x" before it.
+
+_QTY_PREFIX = re.compile(r"^\s*(?P<qty>\d+)\s*[x×*]\s*(?P<what>.+?)\s*$", re.IGNORECASE)
+_QTY_SUFFIX = re.compile(r"^\s*(?P<what>.+?)\s*(?:[x×*]\s*(?P<qty>\d+))?\s*$", re.IGNORECASE)
+_OD = re.compile(r"^(?:OD\s*)?(?P<od>\d+(?:\.\d+)?)\s*(?:mm)?$", re.IGNORECASE)
+
+
+_ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫", "01234567890123456789.")
+
+
+def parse_cable_list(text: str) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for raw in re.split(r"[;,\n\r]+", (text or "").translate(_ARABIC_DIGITS)):
+        if not raw.strip():
+            continue
+        m = _QTY_PREFIX.match(raw) or _QTY_SUFFIX.match(raw)
+        what, qty = m.group("what").strip(), int(m.group("qty") or 1)
+        od = _OD.match(what)
+        items.append({"od_mm": float(od.group("od")), "qty": qty} if od else {"code": what, "qty": qty})
+    if not items:
+        raise CalcError("the cable list is empty")
+    return items
+
+
+def format_cable_list(items: Iterable[dict[str, Any]]) -> str:
+    parts = []
+    for it in items:
+        what = it.get("code") or f"OD{float(it['od_mm']):g}"
+        parts.append(f"{what} x{int(it.get('qty', 1))}")
+    return "; ".join(parts)

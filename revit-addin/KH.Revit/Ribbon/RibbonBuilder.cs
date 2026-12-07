@@ -17,6 +17,12 @@ namespace KH.Revit.Ribbon
             Add<ModelHealthCommand>(model, "Model\nHealth", "MH", Icons.Red,
                 "Warnings, in-place families, CAD imports, unloaded links and views not on sheets.");
 
+            var sizing = app.CreateRibbonPanel(tab, "Containment");
+            Add<TraySizerCommand>(sizing, "Tray\nSizer", "TS", Icons.Orange,
+                "Select cable trays, enter the cables (or read KH_Cables), get the right size and apply it.");
+            Add<SizeAllTraysCommand>(sizing, "Size All\nTrays", "ALL", Icons.Orange,
+                "Check every tray that has KH_Cables filled in and fix the ones that are too small, in one go.");
+
             var data = app.CreateRibbonPanel(tab, "Data");
             Add<ViewTakeoffCommand>(data, "View\nTakeoff", "QT", Icons.Blue,
                 "Quantity takeoff of everything visible in the active view, straight to Excel.");

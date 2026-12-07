@@ -79,3 +79,22 @@ async def test_stale_instance_is_skipped(fake_revit, tmp_path):
     async with Client(mcp) as client:
         res = await client.call_tool("revit_status", {})
     assert not res.is_error
+
+
+async def test_tray_sizer_args(fake_revit):
+    async with Client(mcp) as client:
+        res = await client.call_tool("revit_apply_tray_sizes", {
+            "all_trays": True, "cables": "CU-XLPE-4C-95 x6", "only_too_small": True})
+        assert not res.is_error, res.content
+        assert fake_revit.calls[-1] == {"command": "apply_tray_sizes", "args": {
+            "all": True, "cables": "CU-XLPE-4C-95 x6", "formation": "touching", "method": "fill_ratio",
+            "fill_limit": 0.4, "spare": 0.25, "only_too_small": True}}
+
+        res = await client.call_tool("revit_size_trays", {"element_ids": [5, 6]})
+        assert fake_revit.calls[-1]["args"]["element_ids"] == [5, 6]
+        assert "all" not in fake_revit.calls[-1]["args"]
+
+        n = len(fake_revit.calls)
+        res = await client.call_tool("revit_size_trays", {"cables": " ; "})
+        assert res.is_error and len(fake_revit.calls) == n  # rejected before reaching Revit
+        assert "empty" in res.content[0].text

@@ -282,6 +282,75 @@ async def revit_sync_with_central(comment: str | None = None, compact: bool = Fa
     return await _revit(revit.call("sync_with_central", _args(comment=comment, compact=compact)))
 
 
+TrayCables = Annotated[
+    str | None,
+    Field(description="Cables for ALL the chosen trays, e.g. 'CU-XLPE-4C-95 x6; CU-XLPE-1C-240 x12; OD26.5 x3'. "
+                      "Omit to use each tray's own KH_Cables parameter."),
+]
+TrayIds = Annotated[list[int] | None, Field(description="Cable tray ids; omit to use the trays selected in Revit")]
+
+
+def _tray_args(element_ids, all_trays, cables, formation, method, fill_limit, spare, **extra) -> dict[str, Any]:
+    if cables is not None:
+        _run(calc.parse_cable_list, cables)  # fail early, with the same message Revit would give
+    return _args(element_ids=element_ids, all=all_trays or None, cables=cables, formation=formation,
+                 method=method, fill_limit=fill_limit, spare=spare, **extra)
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_size_trays(
+    element_ids: TrayIds = None,
+    all_trays: Annotated[bool, Field(description="Every cable tray in the model")] = False,
+    cables: TrayCables = None,
+    formation: Literal["touching", "spaced"] = "touching",
+    method: Literal["fill_ratio", "single_layer"] = "fill_ratio",
+    fill_limit: float = 0.40,
+    spare: float = 0.25,
+) -> Any:
+    """KH Tray Sizer in Revit, PREVIEW: for each tray, current size, cables, recommended size, fill
+    and status (ok / too small / larger than needed / no cables / error). Changes nothing."""
+    return await _revit(revit.call("size_trays", _tray_args(element_ids, all_trays, cables, formation, method, fill_limit, spare)))
+
+
+@mcp.tool(annotations=MODIFIES)
+async def revit_apply_tray_sizes(
+    element_ids: TrayIds = None,
+    all_trays: bool = False,
+    cables: TrayCables = None,
+    formation: Literal["touching", "spaced"] = "touching",
+    method: Literal["fill_ratio", "single_layer"] = "fill_ratio",
+    fill_limit: float = 0.40,
+    spare: float = 0.25,
+    only_too_small: Annotated[bool, Field(description="Only enlarge trays that are too small; never shrink")] = False,
+) -> Any:
+    """KH Tray Sizer in Revit, APPLY: resize the trays, write KH_Fill (and KH_Cables when cables is given).
+    Run revit_size_trays first and tell the user what will change. CHANGES THE MODEL (confirmed in Revit, one undo)."""
+    return await _revit(revit.call("apply_tray_sizes", _tray_args(
+        element_ids, all_trays, cables, formation, method, fill_limit, spare, only_too_small=only_too_small or None)))
+
+
+@mcp.tool(annotations=WRITES_FILE)
+async def revit_export_tray_sizes(
+    element_ids: TrayIds = None,
+    all_trays: bool = True,
+    formation: Literal["touching", "spaced"] = "touching",
+    method: Literal["fill_ratio", "single_layer"] = "fill_ratio",
+    fill_limit: float = 0.40,
+    spare: float = 0.25,
+    file_name: str | None = None,
+) -> Any:
+    """Tray sizing report (from each tray's KH_Cables) to Excel. Returns the path."""
+    return await _revit(revit.call("export_tray_sizes", _tray_args(
+        element_ids, all_trays, None, formation, method, fill_limit, spare, file_name=file_name)))
+
+
+@mcp.tool(annotations=MODIFIES)
+async def revit_add_kh_parameters() -> Any:
+    """Add the KH_Cables and KH_Fill text parameters to Cable Trays and Conduits (once per project).
+    Afterwards cables can be written per tray with revit_set_parameter(name='KH_Cables')."""
+    return await _revit(revit.call("ensure_kh_parameters"))
+
+
 class ToolStep(BaseModel):
     command: str = Field(description="An add-in command name, e.g. export_takeoff, model_health, set_parameter")
     args: dict[str, Any] = Field(default_factory=dict, description="Fixed arguments for the command")

@@ -38,7 +38,8 @@
 - MCP server فيه حسابات KH (Tray و Trunking و Conduit)
 
 ### المرحلة 2: Revit (التوسعة)
-- [ ] **KH Tray Sizer جوه Revit:** تختار Trays، والبرنامج يقرأ الكابلات ويحسب المقاس ويطبّقه (يعني ننقل `calculations.py` لـ C#)
+- [x] **KH Tray Sizer جوه Revit:** Tray Sizer و Size All Trays و KH_Cables/KH_Fill وتقرير Excel وأدوات AI
+- [ ] Trunking و Conduit Sizer جوه Revit (بنفس الطريقة)
 - [ ] **Purge & Audit** للموديل والـ Links
 - [ ] **Link Manager:** تحميل Links على worksets، وreload/unload
 - [ ] **Clash Detection** بين الموديل والـ Links حسب الـ category، مع Excel وعلامات في الموديل، و**Clash Navigator**

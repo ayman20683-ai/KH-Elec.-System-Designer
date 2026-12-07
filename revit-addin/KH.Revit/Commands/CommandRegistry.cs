@@ -23,6 +23,7 @@ namespace KH.Revit.Commands
             DataCommands.Register();
             EditCommands.Register();
             MyToolsCommands.Register();
+            SizingCommands.Register();
         }
 
         public static void Add(BridgeCommand command) => Commands[command.Name] = command;

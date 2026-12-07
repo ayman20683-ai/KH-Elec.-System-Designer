@@ -54,3 +54,27 @@ def test_check_fill_manual():
 def test_too_big():
     with pytest.raises(calc.CalcError):
         calc.size_conduit([{"od_mm": 60, "qty": 4}])
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("CU-XLPE-4C-95 x6", [{"code": "CU-XLPE-4C-95", "qty": 6}]),
+    ("CU-XLPE-4C-95", [{"code": "CU-XLPE-4C-95", "qty": 1}]),
+    ("6 x CU-XLPE-1C-240", [{"code": "CU-XLPE-1C-240", "qty": 6}]),
+    ("OD26.5 x3; 18mm*2\n12", [{"od_mm": 26.5, "qty": 3}, {"od_mm": 18.0, "qty": 2}, {"od_mm": 12.0, "qty": 1}]),
+    ("OD٢٦٫٥ x٦", [{"od_mm": 26.5, "qty": 6}]),
+    ("26.5 × 4, cat6-utp x 10", [{"od_mm": 26.5, "qty": 4}, {"code": "cat6-utp", "qty": 10}]),
+])
+def test_parse_cable_list(text, expected):
+    assert calc.parse_cable_list(text) == expected
+
+
+def test_parse_roundtrip_and_size():
+    items = calc.parse_cable_list("CU-XLPE-4C-95 x6; CU-XLPE-1C-240 x12")
+    assert calc.parse_cable_list(calc.format_cable_list(items)) == items
+    r = calc.size_tray(items)
+    assert (r["width_mm"], r["depth_mm"], r["fill_pct"]) == (300, 150, 31.5)
+
+
+def test_parse_empty():
+    with pytest.raises(calc.CalcError):
+        calc.parse_cable_list(" ; ")
