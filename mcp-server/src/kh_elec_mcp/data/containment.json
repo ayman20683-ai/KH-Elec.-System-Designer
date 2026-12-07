@@ -1,0 +1,25 @@
+{
+  "_note": "Standard sizes used for auto-sizing. Edit to match your supplier's range. Conduit inside diameters are approximate for IEC 61386 rigid PVC heavy gauge.",
+  "tray": {
+    "widths_mm": [50, 100, 150, 200, 300, 400, 450, 500, 600, 750, 800, 900, 1000],
+    "depths_mm": [50, 75, 100, 150]
+  },
+  "trunking": {
+    "sizes_mm": [
+      [25, 16], [25, 25], [40, 25], [40, 40], [50, 50], [75, 50], [75, 75],
+      [100, 50], [100, 75], [100, 100], [150, 50], [150, 75], [150, 100],
+      [150, 150], [200, 100], [200, 150], [300, 100], [300, 150]
+    ]
+  },
+  "conduit": {
+    "trade_sizes": [
+      {"size_mm": 16, "id_mm": 13.0},
+      {"size_mm": 20, "id_mm": 16.9},
+      {"size_mm": 25, "id_mm": 21.4},
+      {"size_mm": 32, "id_mm": 27.8},
+      {"size_mm": 40, "id_mm": 35.4},
+      {"size_mm": 50, "id_mm": 44.3},
+      {"size_mm": 63, "id_mm": 56.5}
+    ]
+  }
+}

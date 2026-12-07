@@ -64,3 +64,8 @@ This project is for professional engineering use. Please contact the author for 
 
 ---
 *Developed with ❤️ to empower the MEP Engineering Community.*
+
+---
+
+## 🤖 AI Integration (MCP Server)
+The [`mcp-server/`](mcp-server/) folder contains an MCP server that exposes the sizing engine and a live Revit bridge to any AI model (Claude, ChatGPT, Gemini, Ollama, …). See [`mcp-server/README.md`](mcp-server/README.md).
