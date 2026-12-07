@@ -10,8 +10,8 @@
 
 ```
  ┌───────────────┐   MCP    ┌──────────────────┐   HTTP    ┌──────────────────────┐
- │ Claude        │◄────────►│                  │◄─────────►│ Revit + pyRevit       │
- │ ChatGPT       │          │  kh-elec-mcp     │           │ (KHElec.extension)    │
+ │ Claude        │◄────────►│                  │◄─────────►│ Revit add-in (C#)     │
+ │ ChatGPT       │          │  kh-elec-mcp     │           │ ribbon + My Tools     │
  │ Gemini CLI    │          │  (Python)        │           └──────────────────────┘
  │ Cursor/VSCode │          │                  │──► Excel reports (.xlsx)
  │ Ollama (local)│          │  calculations.py │──► Cable catalog (JSON)
@@ -28,10 +28,19 @@
 | `size_conduit` | **AUTO**: اختيار مقاس Conduit (Fill ‏53% / 31% / 40% لكابل / كابلين / 3 أو أكتر) |
 | `check_fill` | **MANUAL**: مراجعة مقاس انت اخترته بنفسك (Pass/Fail + المساحة المتبقية) |
 | `export_excel_report` | تصدير النتائج لتقرير Excel |
-| `revit_status` | التأكد من الاتصال بـ Revit |
-| `revit_list_containment` | قراءة الـ Cable Trays أو الـ Conduits من الموديل |
-| `revit_set_size` ⚠️ | تغيير مقاس عناصر في Revit (بيعدّل الموديل) |
-| `revit_set_parameter` ⚠️ | كتابة قيمة parameter على عناصر في Revit (بيعدّل الموديل) |
+| `revit_status` / `revit_list_links` | الاتصال بـ Revit والموديل المفتوح والـ Links |
+| `revit_count_elements` | عدّ عناصر category في الموديل وفي كل Link، مع الإجمالي |
+| `revit_list_elements` | قائمة العناصر (id، Family، Type، Level) والـ parameters اللي تختارها |
+| `revit_takeoff` / `revit_export_takeoff` | حصر كميات (عدد، طول، مساحة، حجم)، أو تصديره لـ Excel |
+| `revit_export_elements` | تصدير عناصر بالـ parameters بتاعتها لـ Excel |
+| `revit_model_health` | فحص حالة الموديل قبل ما تبعته |
+| `revit_select_elements` | تحديد عناصر في Revit وعمل zoom عليها |
+| `revit_set_parameter` ⚠️ | كتابة قيمة parameter (بيعدّل الموديل) |
+| `revit_set_containment_size` ⚠️ | تغيير مقاس Cable Tray أو Conduit (بيعدّل الموديل) |
+| `revit_sync_with_central` ⚠️ | Sync with Central |
+| `revit_add_my_tool` / `revit_list_my_tools` / `revit_remove_my_tool` | حفظ شغلانة بتكررها كزرار دايم في My Tools |
+
+الأدوات اللي عليها ⚠️ **بتظهر للمستخدم رسالة تأكيد جوه Revit** قبل ما تتنفذ، وتقدر ترجع فيها بـ Ctrl+Z.
 
 وفيه كمان Resources (`kh-elec://catalog/cables` و `kh-elec://catalog/containment`)، وPrompt اسمه `design_route`.
 
@@ -114,16 +123,11 @@ python examples/any_model_chat.py
 
 ---
 
-## 3) ربط Revit (اختياري)
+## 3) ربط Revit
 
-1. ثبّت [pyRevit](https://github.com/pyrevitlabs/pyRevit).
-2. في Revit: `pyRevit → Settings → Custom Extension Directories`، وضيف مسار فولدر `mcp-server/revit-bridge` (اللي جواه `KHElec.extension`).
-3. في نفس الإعدادات فعّل **Routes Server**، ثم اعمل Save واعمل Reload لـ pyRevit.
-4. اتأكد إنه شغال: افتح `http://127.0.0.1:48884/kh-elec/status` في المتصفح، أو اطلب من الموديل يستخدم `revit_status`.
+ده بيتعمل من خلال الـ add-in اللي في `revit-addin/`، وأسهل طريقة إنك تستخدم الـ installer اللي في فولدر `installer/`. التفاصيل في [`revit-addin/README.md`](../revit-addin/README.md).
 
-لو Revit على جهاز تاني أو بورت مختلف: `KH_REVIT_URL=http://IP:PORT/kh-elec`.
-
-كل التعديلات على الموديل بتتعمل جوه Transaction واحدة، فتقدر ترجع فيها بـ Undo من Revit. ولو حصل أي خطأ، مفيش أي حاجة بتتغيّر.
+مش محتاج تعمل أي إعدادات: الـ add-in أول ما يفتح بيكتب ملف فيه رقم البورت ومفتاح سري (token) في `%LOCALAPPDATA%\KH-Elec\instances\`، والسيرفر بيقرأه لوحده.
 
 ---
 
@@ -149,8 +153,7 @@ mcp-server/
 │   ├── server.py          # MCP tools / resources / prompts
 │   ├── calculations.py    # engineering logic (no MCP code, unit-tested)
 │   ├── data/              # cables.json, containment.json
-│   └── bridges/           # revit.py (HTTP client), excel.py
-├── revit-bridge/KHElec.extension/startup.py   # runs inside Revit (pyRevit Routes)
+│   └── bridges/           # revit.py (client for the Revit add-in), excel.py
 ├── examples/any_model_chat.py                 # any OpenAI-compatible model
 └── tests/
 ```

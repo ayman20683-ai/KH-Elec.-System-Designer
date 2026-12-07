@@ -1,57 +1,82 @@
-"""HTTP client for the KH Elec. Revit bridge (pyRevit Routes).
+"""Client for the KH Elec. Revit add-in (revit-addin/KH.Revit).
 
-Revit's API can only be called from inside Revit, so a small pyRevit
-extension (see ../../../revit-bridge) exposes a local HTTP API and this
-module talks to it. Default: http://127.0.0.1:48884/kh-elec
+Each running Revit writes %LOCALAPPDATA%/KH-Elec/instances/revit-<pid>.json
+with its localhost URL and a random token. This client reads those files, so
+there is nothing to configure: open Revit and the AI can reach it.
 """
 
 from __future__ import annotations
 
+import json
 import os
+from pathlib import Path
 from typing import Any
 
 import httpx
-
-DEFAULT_URL = "http://127.0.0.1:48884/kh-elec"
 
 
 class RevitBridgeError(RuntimeError):
     pass
 
 
-class RevitBridge:
-    def __init__(self, base_url: str | None = None, timeout: float = 30.0):
-        self.base_url = (base_url or os.environ.get("KH_REVIT_URL") or DEFAULT_URL).rstrip("/")
-        self.timeout = timeout
+NOT_RUNNING = (
+    "Cannot reach Revit. Make sure Revit is open with the KH Elec. add-in "
+    "(the 'KH Elec.' tab is on the ribbon). Check 'AI > Claude Connection' there."
+)
 
-    async def _request(self, method: str, path: str, **kw: Any) -> Any:
-        url = f"{self.base_url}/{path.lstrip('/')}"
+
+def instances_dir() -> Path:
+    if os.environ.get("KH_INSTANCES_DIR"):
+        return Path(os.environ["KH_INSTANCES_DIR"])
+    base = os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local"
+    return Path(base) / "KH-Elec" / "instances"
+
+
+def find_instances(product: str = "revit") -> list[dict[str, Any]]:
+    """Instance files, newest first."""
+    folder = instances_dir()
+    if not folder.is_dir():
+        return []
+    found = []
+    for f in sorted(folder.glob(f"{product}-*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
         try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                resp = await client.request(method, url, **kw)
-        except httpx.HTTPError as e:
-            raise RevitBridgeError(
-                f"Cannot reach Revit at {self.base_url}. Is Revit open with the KH Elec. "
-                f"pyRevit extension loaded and Routes enabled? ({e.__class__.__name__})"
-            ) from e
-        if resp.status_code >= 400:
-            raise RevitBridgeError(f"Revit returned {resp.status_code}: {resp.text[:500]}")
-        return resp.json()
+            info = json.loads(f.read_text("utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        if info.get("url") and info.get("token"):
+            found.append(info)
+    return found
 
-    async def status(self) -> Any:
-        return await self._request("GET", "/status")
 
-    async def list_containment(self, category: str, level: str | None = None) -> Any:
-        params = {"level": level} if level else {}
-        return await self._request("GET", f"/containment/{category}", params=params)
+class RevitBridge:
+    def __init__(self, timeout: float = 900.0):
+        # Long read timeout: the user may be reading a confirmation dialog,
+        # or a sync with central may take minutes.
+        self.timeout = httpx.Timeout(timeout, connect=3.0)
 
-    async def set_parameter(self, element_ids: list[int], name: str, value: Any) -> Any:
-        return await self._request(
-            "POST", "/parameters", json={"element_ids": element_ids, "name": name, "value": value}
-        )
-
-    async def set_size(self, element_ids: list[int], width_mm: float, height_mm: float | None) -> Any:
-        return await self._request(
-            "POST", "/size",
-            json={"element_ids": element_ids, "width_mm": width_mm, "height_mm": height_mm},
-        )
+    async def call(self, command: str, args: dict[str, Any] | None = None) -> Any:
+        instances = find_instances()
+        if not instances:
+            raise RevitBridgeError(NOT_RUNNING)
+        last_error: Exception | None = None
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            for inst in instances:  # stale files from a crashed Revit are skipped
+                try:
+                    resp = await client.post(
+                        f"{inst['url'].rstrip('/')}/call",
+                        json={"command": command, "args": args or {}},
+                        headers={"X-KH-Token": inst["token"]},
+                    )
+                except httpx.ConnectError as e:
+                    last_error = e
+                    continue
+                except httpx.HTTPError as e:
+                    raise RevitBridgeError(f"Revit did not answer: {e.__class__.__name__}") from e
+                try:
+                    body = resp.json()
+                except ValueError:
+                    raise RevitBridgeError(f"Unexpected reply from Revit ({resp.status_code}).")
+                if not body.get("ok"):
+                    raise RevitBridgeError(body.get("error") or f"Revit returned {resp.status_code}")
+                return body.get("result")
+        raise RevitBridgeError(NOT_RUNNING) from last_error

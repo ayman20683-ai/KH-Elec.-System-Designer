@@ -1,0 +1,37 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "KH.Revit", "KH.Revit\KH.Revit.csproj", "{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug R24|Any CPU = Debug R24|Any CPU
+		Release R24|Any CPU = Release R24|Any CPU
+		Debug R25|Any CPU = Debug R25|Any CPU
+		Release R25|Any CPU = Release R25|Any CPU
+		Debug R26|Any CPU = Debug R26|Any CPU
+		Release R26|Any CPU = Release R26|Any CPU
+		Debug R27|Any CPU = Debug R27|Any CPU
+		Release R27|Any CPU = Release R27|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}.Debug R24|Any CPU.ActiveCfg = Debug R24|Any CPU
+		{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}.Debug R24|Any CPU.Build.0 = Debug R24|Any CPU
+		{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}.Release R24|Any CPU.ActiveCfg = Release R24|Any CPU
+		{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}.Release R24|Any CPU.Build.0 = Release R24|Any CPU
+		{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}.Debug R25|Any CPU.ActiveCfg = Debug R25|Any CPU
+		{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}.Debug R25|Any CPU.Build.0 = Debug R25|Any CPU
+		{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}.Release R25|Any CPU.ActiveCfg = Release R25|Any CPU
+		{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}.Release R25|Any CPU.Build.0 = Release R25|Any CPU
+		{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}.Debug R26|Any CPU.ActiveCfg = Debug R26|Any CPU
+		{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}.Debug R26|Any CPU.Build.0 = Debug R26|Any CPU
+		{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}.Release R26|Any CPU.ActiveCfg = Release R26|Any CPU
+		{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}.Release R26|Any CPU.Build.0 = Release R26|Any CPU
+		{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}.Debug R27|Any CPU.ActiveCfg = Debug R27|Any CPU
+		{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}.Debug R27|Any CPU.Build.0 = Debug R27|Any CPU
+		{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}.Release R27|Any CPU.ActiveCfg = Release R27|Any CPU
+		{6F1B5C3E-6D2A-4C55-9B8E-1D2A7B3C4E01}.Release R27|Any CPU.Build.0 = Release R27|Any CPU
+	EndGlobalSection
+EndGlobal

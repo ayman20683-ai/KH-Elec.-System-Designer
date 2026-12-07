@@ -14,7 +14,7 @@ def anyio_backend():
 async def test_tools_listed():
     async with Client(mcp) as client:
         names = {t.name for t in (await client.list_tools()).tools}
-    assert {"search_cables", "size_cable_tray", "size_conduit", "revit_set_size"} <= names
+    assert {"search_cables", "size_cable_tray", "size_conduit", "revit_set_containment_size", "revit_add_my_tool"} <= names
 
 
 async def test_size_tray_call():
@@ -43,10 +43,39 @@ async def test_excel_export(tmp_path, monkeypatch):
     assert (tmp_path / "x.xlsx").exists()
 
 
-async def test_revit_offline_is_clear_error(monkeypatch):
-    from kh_elec_mcp import server
-    monkeypatch.setattr(server.revit, "base_url", "http://127.0.0.1:9")
+async def test_revit_not_running(tmp_path, monkeypatch):
+    monkeypatch.setenv("KH_INSTANCES_DIR", str(tmp_path))
     async with Client(mcp) as client:
         res = await client.call_tool("revit_status", {})
     assert res.is_error
     assert "Cannot reach Revit" in res.content[0].text
+
+
+async def test_revit_bridge_roundtrip(fake_revit):
+    async with Client(mcp) as client:
+        res = await client.call_tool("revit_count_elements", {"category": "Walls", "include_links": True})
+        assert not res.is_error, res.content
+        assert fake_revit.calls[-1] == {"command": "count_elements", "args": {"category": "Walls", "include_links": True, "view_only": False}}
+        assert fake_revit.tokens[-1] == "secret-token"
+
+        res = await client.call_tool("revit_add_my_tool", {
+            "name": "Door Takeoff",
+            "steps": [{"command": "export_takeoff", "args": {"category": "Doors"}}],
+        })
+        assert not res.is_error
+        assert fake_revit.calls[-1]["args"]["steps"] == [{"command": "export_takeoff", "args": {"category": "Doors"}}]
+
+        fake_revit.reply = {"ok": False, "error": "The user declined the change in Revit. Nothing was modified."}
+        res = await client.call_tool("revit_set_parameter", {"element_ids": [1], "name": "Comments", "value": "x"})
+        assert res.is_error and "declined" in res.content[0].text
+
+
+async def test_stale_instance_is_skipped(fake_revit, tmp_path):
+    import json, os, time
+    stale = tmp_path / "revit-99999.json"
+    stale.write_text(json.dumps({"url": "http://127.0.0.1:9", "token": "x"}))
+    future = time.time() + 60
+    os.utime(stale, (future, future))  # newest file, but dead
+    async with Client(mcp) as client:
+        res = await client.call_tool("revit_status", {})
+    assert not res.is_error

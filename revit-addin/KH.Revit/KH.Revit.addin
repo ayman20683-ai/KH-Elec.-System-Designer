@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The installer writes this file to %APPDATA%\Autodesk\Revit\Addins\<version>\ with the real path. -->
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>KH Elec.</Name>
+    <Assembly>__ASSEMBLY_PATH__</Assembly>
+    <AddInId>8C3E2F6A-4B1D-4E7A-9F2C-5D6E7A8B9C01</AddInId>
+    <FullClassName>KH.Revit.App</FullClassName>
+    <VendorId>KHEL</VendorId>
+    <VendorDescription>KH Elec. System Designer</VendorDescription>
+  </AddIn>
+</RevitAddIns>

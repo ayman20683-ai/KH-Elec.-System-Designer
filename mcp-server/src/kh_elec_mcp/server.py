@@ -33,8 +33,10 @@ KH Elec. System Designer, plus a live bridge to Autodesk Revit.
 Workflow: look cables up with search_cables (or take OD from the user), size
 with size_cable_tray / size_trunking / size_conduit (AUTO) or check_fill
 (MANUAL), then export_excel_report. revit_* tools need Revit open with the
-KH Elec. pyRevit extension. Always confirm with the user before any revit_set_*
-tool, because it changes the model. Catalog data marked source=sample is
+KH Elec. add-in; for federated models ask whether links should be included.
+Tools that change the model ask the user in Revit too, but say what you are
+about to change first. When the user repeats a request, offer revit_add_my_tool.
+Catalog data marked source=sample is
 approximate and must be replaced with the supplier catalog before a submittal.
 """
 
@@ -163,34 +165,160 @@ def export_excel_report(
 
 
 # ------------------------------------------------------------------ revit
+# These talk to the KH Elec. Revit add-in. Anything that changes the model is
+# also confirmed by the user in a Revit dialog before it runs.
+
+MODIFIES = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
+WRITES_FILE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
+
+Category = Annotated[str, Field(description="Revit category name, e.g. 'Walls', 'Cable Trays', 'Pipes', 'Doors'")]
+IncludeLinks = Annotated[bool, Field(description="Also count elements in every loaded Revit link")]
+ViewOnly = Annotated[bool, Field(description="Only elements visible in the active view (host model)")]
+
+
+def _args(**kw: Any) -> dict[str, Any]:
+    return {k: v for k, v in kw.items() if v is not None}
 
 
 @mcp.tool(annotations=READ_ONLY)
 async def revit_status() -> Any:
-    """Check the connection to Revit and return the open document name and units."""
-    return await _revit(revit.status())
+    """Check the connection to Revit: version, open model, active view, workshared or not."""
+    return await _revit(revit.call("status"))
 
 
 @mcp.tool(annotations=READ_ONLY)
-async def revit_list_containment(
-    category: Literal["cable_trays", "conduits"], level: str | None = None
+async def revit_list_links() -> Any:
+    """Revit links in the open model: name, loaded or not, number of instances."""
+    return await _revit(revit.call("list_links"))
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_count_elements(category: Category, include_links: IncludeLinks = False, view_only: ViewOnly = False) -> Any:
+    """Count elements of a category in the host model and, optionally, each link, with a total."""
+    return await _revit(revit.call("count_elements", _args(category=category, include_links=include_links, view_only=view_only)))
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_list_elements(
+    category: Category,
+    parameters: Annotated[list[str], Field(description="Parameter names to read, e.g. ['Mark', 'Comments', 'Width']")] = [],
+    include_links: IncludeLinks = False,
+    view_only: ViewOnly = False,
+    limit: int = 200,
 ) -> Any:
-    """List cable trays or conduits in the active Revit model (id, type, size, length, level)."""
-    return await _revit(revit.list_containment(category, level))
+    """List elements (id, family, type, level + chosen parameters). Use the ids with other revit_* tools."""
+    return await _revit(revit.call("list_elements", _args(
+        category=category, parameters=parameters, include_links=include_links, view_only=view_only, limit=limit)))
 
 
-@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint=False))
-async def revit_set_size(
-    element_ids: list[int], width_mm: float, height_mm: float | None = None
+@mcp.tool(annotations=READ_ONLY)
+async def revit_takeoff(
+    category: Annotated[str | None, Field(description="Revit category; omit for every model category")] = None,
+    include_links: IncludeLinks = False,
+    view_only: ViewOnly = False,
 ) -> Any:
-    """Resize Revit cable trays (width/height) or conduits (diameter = width_mm). Changes the model."""
-    return await _revit(revit.set_size(element_ids, width_mm, height_mm))
+    """Quantity takeoff grouped by category/family/type: count, length (m), area (m²), volume (m³)."""
+    return await _revit(revit.call("takeoff", _args(category=category, include_links=include_links, view_only=view_only)))
 
 
-@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint=False))
-async def revit_set_parameter(element_ids: list[int], name: str, value: str | float | int) -> Any:
-    """Set an instance parameter (e.g. 'Comments', 'Fill Ratio') on Revit elements. Changes the model."""
-    return await _revit(revit.set_parameter(element_ids, name, value))
+@mcp.tool(annotations=WRITES_FILE)
+async def revit_export_takeoff(
+    category: Annotated[str | None, Field(description="Revit category; omit for every model category")] = None,
+    include_links: IncludeLinks = False,
+    view_only: ViewOnly = False,
+    file_name: str | None = None,
+) -> Any:
+    """Quantity takeoff straight to an Excel file (Documents/KH-Elec/Exports). Returns the path."""
+    return await _revit(revit.call("export_takeoff", _args(
+        category=category, include_links=include_links, view_only=view_only, file_name=file_name)))
+
+
+@mcp.tool(annotations=WRITES_FILE)
+async def revit_export_elements(
+    category: Category,
+    parameters: list[str] = [],
+    include_links: IncludeLinks = False,
+    view_only: ViewOnly = False,
+    file_name: str | None = None,
+) -> Any:
+    """Export elements of a category with chosen parameters to Excel. Returns the path."""
+    return await _revit(revit.call("export_elements", _args(
+        category=category, parameters=parameters, include_links=include_links, view_only=view_only, file_name=file_name)))
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_model_health() -> Any:
+    """Model health check before sharing: warnings (grouped), file size, in-place families,
+    CAD imports, unloaded links, views not on sheets, groups."""
+    return await _revit(revit.call("model_health"))
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False))
+async def revit_select_elements(element_ids: list[int]) -> Any:
+    """Select elements in Revit and zoom to them, so the user can see them."""
+    return await _revit(revit.call("select_elements", {"element_ids": element_ids}))
+
+
+@mcp.tool(annotations=MODIFIES)
+async def revit_set_parameter(
+    element_ids: list[int],
+    name: str,
+    value: Annotated[str, Field(description="New value as text; numbers use project display units, e.g. '150'")],
+) -> Any:
+    """Set an instance parameter on elements. CHANGES THE MODEL (the user confirms in Revit; one undo)."""
+    return await _revit(revit.call("set_parameter", {"element_ids": element_ids, "name": name, "value": value}))
+
+
+@mcp.tool(annotations=MODIFIES)
+async def revit_set_containment_size(element_ids: list[int], width_mm: float, height_mm: float | None = None) -> Any:
+    """Resize cable trays (width/height) or conduits (diameter = width_mm), e.g. after size_cable_tray.
+    CHANGES THE MODEL (the user confirms in Revit; one undo)."""
+    return await _revit(revit.call("set_containment_size", _args(element_ids=element_ids, width_mm=width_mm, height_mm=height_mm)))
+
+
+@mcp.tool(annotations=MODIFIES)
+async def revit_sync_with_central(comment: str | None = None, compact: bool = False) -> Any:
+    """Synchronize with Central: add the comment, relinquish everything, save local, optional compact."""
+    return await _revit(revit.call("sync_with_central", _args(comment=comment, compact=compact)))
+
+
+class ToolStep(BaseModel):
+    command: str = Field(description="An add-in command name, e.g. export_takeoff, model_health, set_parameter")
+    args: dict[str, Any] = Field(default_factory=dict, description="Fixed arguments for the command")
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_list_commands() -> Any:
+    """Command names the Revit add-in understands (used as My Tools steps)."""
+    return await _revit(revit.call("list_commands"))
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_list_my_tools() -> Any:
+    """The user's own buttons on the KH Elec. > My Tools panel."""
+    return await _revit(revit.call("list_my_tools"))
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False))
+async def revit_add_my_tool(
+    name: Annotated[str, Field(description="Short button label, e.g. 'Door Takeoff'")],
+    steps: Annotated[list[ToolStep], Field(min_length=1)],
+    description: str = "",
+    icon_text: Annotated[str | None, Field(description="1-3 letters drawn on the icon")] = None,
+    color: Literal["blue", "green", "orange", "purple", "red", "teal"] = "blue",
+) -> Any:
+    """Save a job the user repeats as a permanent one-click button in Revit (My Tools panel).
+    It then runs without the AI. Offer this when the user asks for the same thing twice.
+    The same name replaces an existing button. The user confirms in Revit."""
+    return await _revit(revit.call("add_my_tool", _args(
+        name=name, description=description, icon_text=icon_text, color=color,
+        steps=[s.model_dump() for s in steps])))
+
+
+@mcp.tool(annotations=MODIFIES)
+async def revit_remove_my_tool(name: str) -> Any:
+    """Remove one of the user's My Tools buttons."""
+    return await _revit(revit.call("remove_my_tool", {"name": name}))
 
 
 # ------------------------------------------------------------------ resources & prompts

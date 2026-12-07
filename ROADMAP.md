@@ -1,0 +1,63 @@
+# KH Elec. BIM Tools: خطة المشروع
+
+<div dir="rtl">
+
+الهدف: مجموعة أدوات جوه برامج Autodesk. فيها أزرار على الريبون، وفيها كمان ذكاء اصطناعي يقدر يشتغل على الموديل المفتوح عن طريق MCP، والمستخدم يقدر يحوّل أي شغلانة بيكررها لزرار دايم.
+
+## الشكل العام
+
+</div>
+
+```
+ AI (Claude / ChatGPT / Gemini / Ollama)
+        │  MCP
+ ┌──────▼───────────┐
+ │  kh-elec-mcp     │  Python: tools + KH sizing engine + Excel
+ └──────┬───────────┘
+        │  localhost HTTP + token (one instance file per running program)
+ ┌──────▼──────┬──────────────┬──────────────┐
+ │ Revit add-in│ AutoCAD /    │ Navisworks   │
+ │ (done)      │ Civil 3D     │ (phase 4)    │
+ │             │ (phase 3)    │              │
+ └─────────────┴──────────────┴──────────────┘
+   each one: ribbon tab + command registry + My Tools + confirm-before-change
+```
+
+<div dir="rtl">
+
+البرامج كلها هتمشي على نفس الطريقة: كل برنامج له add-in بيفتح `POST /call` على `localhost`، وبيكتب ملف في `%LOCALAPPDATA%\KH-Elec\instances\<product>-<pid>.json`. يعني لما نضيف برنامج جديد، بنكتب الأوامر بتاعته بس.
+
+## المراحل
+
+### المرحلة 1: Revit (اتعملت ✅)
+- تاب KH Elec. فيه Quick Sync و Model Health و View/Model Takeoff و Claude Connection
+- اتصال AI آمن: localhost بس، وtoken، وتأكيد قبل أي تعديل، وUndo واحد يرجّع الأمر
+- الأوامر: عدّ وقوائم مع الـ Links، وحصر كميات، وExcel، وparameters، ومقاسات Trays/Conduits، وSync
+- **My Tools:** الـ AI يحفظ شغلانة كزرار دايم، والزرار يشتغل من غير AI
+- installer للمستخدم الحالي من غير صلاحيات Admin، وبيربط Claude Desktop و Claude Code لوحده
+- MCP server فيه حسابات KH (Tray و Trunking و Conduit)
+
+### المرحلة 2: Revit (التوسعة)
+- [ ] **KH Tray Sizer جوه Revit:** تختار Trays، والبرنامج يقرأ الكابلات ويحسب المقاس ويطبّقه (يعني ننقل `calculations.py` لـ C#)
+- [ ] **Purge & Audit** للموديل والـ Links
+- [ ] **Link Manager:** تحميل Links على worksets، وreload/unload
+- [ ] **Clash Detection** بين الموديل والـ Links حسب الـ category، مع Excel وعلامات في الموديل، و**Clash Navigator**
+- [ ] **Place from CSV:** وضع families من شيت إحداثيات (E/N/Z/rotation)
+- [ ] **Excel Sync:** تصدّر، وتعدّل في Excel، وترجّع القيم للموديل
+- [ ] **Builders Work:** فتحات وsleeves في أماكن اختراق MEP للحوائط والبلاطات
+- [ ] **Supports / Hangers** للـ Trays والـ Conduits
+
+### المرحلة 3: AutoCAD و Civil 3D
+- [ ] add-in بالـ AutoCAD .NET API (`DocumentManager.ExecuteInCommandContextAsync` بيقوم بنفس دور ExternalEvent)
+- [ ] أوامر: عدّ واستخراج blocks/attributes، وإدراج blocks من CSV، وطبقات، وتصدير Excel
+
+### المرحلة 4: Navisworks
+- [ ] Clash Detective: تشغيل الـ tests وتقارير
+- [ ] Viewpoints → صور / Flythrough / 360 (MP4 باستخدام ffmpeg)
+
+### المرحلة 5: تحويله لمنتج
+- [ ] installer `.exe` موقّع (Inno Setup + شهادة Code Signing)، علشان رسالة Windows SmartScreen متظهرش
+- [ ] تحويل الـ MCP server لـ exe واحد (PyInstaller)، فالمستخدم مش هيحتاج Python
+- [ ] تحديثات تلقائية وترخيص (لو هتبيعه)
+
+</div>

@@ -67,5 +67,8 @@ This project is for professional engineering use. Please contact the author for 
 
 ---
 
-## 🤖 AI Integration (MCP Server)
-The [`mcp-server/`](mcp-server/) folder contains an MCP server that exposes the sizing engine and a live Revit bridge to any AI model (Claude, ChatGPT, Gemini, Ollama, …). See [`mcp-server/README.md`](mcp-server/README.md).
+## 🤖 AI Integration
+- [`revit-addin/`](revit-addin/): Revit add-in with a **KH Elec.** ribbon tab (Quick Sync, Model Health, Takeoff to Excel, My Tools) and a secure local bridge for AI.
+- [`mcp-server/`](mcp-server/): MCP server that gives any AI model (Claude, ChatGPT, Gemini, Ollama, …) the sizing engine and the live Revit model.
+- [`installer/`](installer/): per-user install, no admin rights; connects Claude automatically.
+- [`ROADMAP.md`](ROADMAP.md): what's next (clash detection, AutoCAD / Civil 3D, Navisworks).
