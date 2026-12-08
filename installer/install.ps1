@@ -5,7 +5,8 @@
 # Run with install.cmd, or:  powershell -ExecutionPolicy Bypass -File install.ps1
 param(
     [string]$AddinBuild = (Join-Path $PSScriptRoot '..\revit-addin\KH.Revit\bin'),
-    [string]$McpSource  = (Join-Path $PSScriptRoot '..\mcp-server')
+    [string]$McpSource  = (Join-Path $PSScriptRoot '..\mcp-server'),
+    [string]$ClashBuild = (Join-Path $PSScriptRoot '..\clash-connector\KH.ClashManager.AiConnector\bin')
 )
 $ErrorActionPreference = 'Stop'
 $Utf8 = New-Object System.Text.UTF8Encoding $false
@@ -38,6 +39,26 @@ foreach ($pair in @(@('2024','R24'), @('2025','R25'), @('2026','R26'), @('2027',
     [IO.File]::WriteAllText((Join-Path $addinDir 'KH.Revit.addin'), $manifest, $Utf8)
     Write-Host "  Revit $year  ->  $target"
     $installedAny = $true
+
+    # KH Clash Manager AI connector: only when KH Clash Manager is installed for this Revit.
+    # It lives in our own folder; KH Clash Manager's files are never touched.
+    $connManifest = Join-Path $addinDir 'KH.ClashManager.AiConnector.addin'
+    $clashInstalled = Test-Path (Join-Path $addinDir 'KH.ClashManager\KH.ClashManager.Core.dll')
+    $connBuilt = Join-Path $ClashBuild "Release $cfg"
+    if ($clashInstalled -and (Test-Path (Join-Path $connBuilt 'KH.ClashManager.AiConnector.dll'))) {
+        $connTarget = Join-Path $target 'clash'
+        New-Item -ItemType Directory -Force -Path $connTarget | Out-Null
+        Get-ChildItem $connBuilt -File | Where-Object { $_.Name -like 'KH.ClashManager.AiConnector.*' } |
+            Copy-Item -Destination $connTarget -Force
+        Get-ChildItem $connTarget | Unblock-File
+        $m = Get-Content (Join-Path $PSScriptRoot '..\clash-connector\KH.ClashManager.AiConnector\KH.ClashManager.AiConnector.addin') -Raw
+        $m = $m.Replace('__ASSEMBLY_PATH__', (Join-Path $connTarget 'KH.ClashManager.AiConnector.dll'))
+        [IO.File]::WriteAllText($connManifest, $m, $Utf8)
+        Write-Host "  Revit $year  ->  KH Clash Manager connected to the AI"
+    } else {
+        Remove-Item $connManifest -ErrorAction SilentlyContinue
+        if ($clashInstalled) { Write-Warning "KH Clash Manager found for Revit $year, but the connector is not built. Run build.ps1 on this PC." }
+    }
 }
 if (-not $installedAny) { Write-Warning 'No Revit add-in was installed (no Revit 2024-2027 found, or no build).' }
 
@@ -102,6 +123,6 @@ if (Get-Command claude -ErrorAction SilentlyContinue) {
 }
 
 Step 'Done'
-Write-Host 'Open Revit: the "KH Elec." tab is on the ribbon.'
+Write-Host 'Open Revit: the "KH BIM Tools" tab is on the ribbon.'
 Write-Host 'Restart Claude Desktop once so it picks up KH Elec.'
 Write-Host "Other AI apps (Cursor, VS Code, Gemini CLI, ChatGPT): see mcp-server\README.md, command = $server"

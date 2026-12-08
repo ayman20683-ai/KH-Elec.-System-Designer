@@ -85,6 +85,13 @@ namespace KH.Revit.Commands
         /// <summary>One line for the confirmation dialog, e.g. "Set 'Comments' on 12 elements".</summary>
         public Func<CommandContext, string> Describe { get; set; }
 
+        /// <summary>
+        /// Returns the result, or a Task&lt;object&gt; for work that finishes later (e.g. an extension
+        /// that runs its own ExternalEvent). The AI bridge awaits such tasks off the main thread.
+        /// </summary>
         public Func<CommandContext, object> Run { get; set; }
+
+        /// <summary>Registered by another add-in through KH.Revit.Extensions.ExternalCommands.</summary>
+        public bool IsExternal { get; set; }
     }
 }

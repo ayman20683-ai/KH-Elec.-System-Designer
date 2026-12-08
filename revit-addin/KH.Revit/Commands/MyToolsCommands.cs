@@ -53,7 +53,7 @@ namespace KH.Revit.Commands
                     throw new CommandException("The user declined to add the button.");
             }
             var saved = MyToolsManager.Add(def ?? new MyToolDefinition());
-            return new { added = saved.Name, id = saved.Id, panel = "KH Elec. > My Tools" };
+            return new { added = saved.Name, id = saved.Id, panel = "KH BIM Tools > My Tools" };
         }
     }
 }

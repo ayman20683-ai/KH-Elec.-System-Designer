@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by the KH BIM Tools installer to %APPDATA%\Autodesk\Revit\Addins\<version>\ with the real path. -->
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>KH Clash Manager - AI connector</Name>
+    <Assembly>__ASSEMBLY_PATH__</Assembly>
+    <AddInId>3F6A1C2E-9B4D-4C7E-8A15-2D7E9F0B6C33</AddInId>
+    <FullClassName>KH.ClashManager.AiConnector.ConnectorApplication</FullClassName>
+    <VendorId>KHEL</VendorId>
+    <VendorDescription>KH BIM Tools</VendorDescription>
+  </AddIn>
+</RevitAddIns>

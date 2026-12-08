@@ -47,7 +47,9 @@ namespace KH.Revit.MyTools
         {
             if (string.IsNullOrWhiteSpace(def.Name)) throw new CommandException("A tool needs a name.");
             if (def.Steps == null || def.Steps.Count == 0) throw new CommandException("A tool needs at least one step.");
-            foreach (var step in def.Steps) CommandRegistry.Get(step.Command); // throws for unknown commands
+            foreach (var step in def.Steps)
+                if (CommandRegistry.Get(step.Command).IsExternal) // Get throws for unknown commands
+                    throw new CommandException("'" + step.Command + "' comes from another add-in and cannot be a My Tools step yet.");
             if (def.Steps.Any(s => s.Command.Equals("add_my_tool", StringComparison.OrdinalIgnoreCase)
                                    || s.Command.Equals("remove_my_tool", StringComparison.OrdinalIgnoreCase)))
                 throw new CommandException("A tool cannot create or remove other tools.");

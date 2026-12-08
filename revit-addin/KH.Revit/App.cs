@@ -7,10 +7,11 @@ using KH.Revit.Util;
 
 namespace KH.Revit
 {
-    /// <summary>Revit entry point: builds the "KH Elec." tab and starts the AI bridge.</summary>
+    /// <summary>Revit entry point: builds the "KH BIM Tools" tab and starts the AI bridge.</summary>
     public sealed class App : IExternalApplication
     {
-        public const string TabName = "KH Elec.";
+        // KH Clash Manager (and other KH add-ins) put their panels on this tab when it exists.
+        public const string TabName = "KH BIM Tools";
 
         public static BridgeServer Bridge { get; private set; }
 

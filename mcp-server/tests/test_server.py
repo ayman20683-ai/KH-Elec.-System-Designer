@@ -101,3 +101,34 @@ async def test_containment_sizer_args(fake_revit):
 
         res = await client.call_tool("revit_size_containment", {"system": "duct"})
         assert res.is_error and len(fake_revit.calls) == n
+
+
+async def test_clash_tools(fake_revit):
+    async with Client(mcp) as client:
+        await client.call_tool("revit_clash_run", {
+            "name": "Ducts vs Beams", "type": "clearance", "clearance_mm": 50,
+            "a": {"categories": ["Ducts"]},
+            "b": {"sources": ["host", "STR"], "categories": ["Structural Framing"]}})
+        assert fake_revit.calls[-1] == {"command": "clash_run", "args": {
+            "name": "Ducts vs Beams", "type": "clearance", "clearance_mm": 50.0,
+            "a": {"sources": ["host"], "categories": ["Ducts"]},
+            "b": {"sources": ["host", "STR"], "categories": ["Structural Framing"]}}}
+
+        await client.call_tool("revit_clash_list", {"source": "run", "status": "New"})
+        assert fake_revit.calls[-1] == {"command": "clash_list", "args": {
+            "source": "run", "status": "New", "limit": 50, "offset": 0}}
+
+        n = len(fake_revit.calls)
+        res = await client.call_tool("revit_clash_run", {"type": "clearance", "a": {"categories": ["Ducts"]}, "b": {"categories": ["Walls"]}})
+        assert res.is_error and len(fake_revit.calls) == n  # clearance without a distance
+        res = await client.call_tool("revit_clash_show", {"action": "zoom"})
+        assert res.is_error and len(fake_revit.calls) == n  # no id
+        await client.call_tool("revit_clash_show", {"action": "reset"})
+        assert fake_revit.calls[-1] == {"command": "clash_show", "args": {"source": "model", "action": "reset"}}
+
+
+async def test_clash_manager_missing(fake_revit):
+    fake_revit.reply = {"ok": False, "error": "Unknown command 'clash_summary'. Call list_commands to see what is available."}
+    async with Client(mcp) as client:
+        res = await client.call_tool("revit_clash_summary", {})
+        assert res.is_error and "KH Clash Manager is not connected" in res.content[0].text

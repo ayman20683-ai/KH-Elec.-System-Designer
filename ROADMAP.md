@@ -30,7 +30,7 @@
 ## المراحل
 
 ### المرحلة 1: Revit (اتعملت ✅)
-- تاب KH Elec. فيه Quick Sync و Model Health و View/Model Takeoff و Claude Connection
+- تاب KH BIM Tools فيه Quick Sync و Model Health و View/Model Takeoff و Claude Connection
 - اتصال AI آمن: localhost بس، وtoken، وتأكيد قبل أي تعديل، وUndo واحد يرجّع الأمر
 - الأوامر: عدّ وقوائم مع الـ Links، وحصر كميات، وExcel، وparameters، ومقاسات Trays/Conduits، وSync
 - **My Tools:** الـ AI يحفظ شغلانة كزرار دايم، والزرار يشتغل من غير AI
@@ -42,7 +42,8 @@
 - [ ] قراءة الكابلات أوتوماتيك من الـ Electrical Circuits بدل ما تكتبها في KH_Cables
 - [ ] **Purge & Audit** للموديل والـ Links
 - [ ] **Link Manager:** تحميل Links على worksets، وreload/unload
-- [ ] **Clash Detection** بين الموديل والـ Links حسب الـ category، مع Excel وعلامات في الموديل، و**Clash Navigator**
+- [x] **ربط KH Clash Manager بالـ AI** (`clash-connector/`): تشغيل clash tests، ومراجعة الـ clashes المحفوظة وتقارير Navisworks، و zoom/isolate، و snapshots. Clash Manager نفسه متعدّلش، وزرار Clash Manager بيظهر في تاب KH BIM Tools
+- [ ] Clash: الـ AI يغيّر الـ status والـ assignee ويحفظ الـ runs (عن طريق خدمات الحفظ بتاعة Clash Manager، وبتأكيد من المستخدم)
 - [ ] **Place from CSV:** وضع families من شيت إحداثيات (E/N/Z/rotation)
 - [ ] **Excel Sync:** تصدّر، وتعدّل في Excel، وترجّع القيم للموديل
 - [ ] **Builders Work:** فتحات وsleeves في أماكن اختراق MEP للحوائط والبلاطات

@@ -21,7 +21,7 @@ class RevitBridgeError(RuntimeError):
 
 NOT_RUNNING = (
     "Cannot reach Revit. Make sure Revit is open with the KH Elec. add-in "
-    "(the 'KH Elec.' tab is on the ribbon). Check 'AI > Claude Connection' there."
+    "(the 'KH BIM Tools' tab is on the ribbon). Check 'AI > Claude Connection' there."
 )
 
 

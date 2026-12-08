@@ -1,0 +1,84 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Autodesk.Revit.UI;
+using KH.Revit.Commands;
+using KH.Revit.Util;
+using Newtonsoft.Json.Linq;
+
+namespace KH.Revit.Extensions
+{
+    /// <summary>
+    /// Public extension point: other add-ins (e.g. KH Clash Manager) add their own commands to the AI
+    /// bridge without a compile-time reference to KH.Revit. They find this type by reflection after
+    /// ApplicationInitialized and call <see cref="Register"/>. Only BCL and Revit types cross the
+    /// boundary, so the two add-ins never share JSON libraries or each other's types.
+    ///
+    /// The handler runs on Revit's main thread (API context). It must call exactly one of the two
+    /// callbacks, now or later (e.g. from its own ExternalEvent): onResult with plain data
+    /// (strings, numbers, bools, lists, dictionaries, or simple objects), or onError with a message
+    /// for the user.
+    /// </summary>
+    public static class ExternalCommands
+    {
+        public const int ApiVersion = 1;
+
+        static readonly HashSet<string> External = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        public static bool Register(string name, string description, bool modifiesModel, string source,
+                                    Action<UIApplication, IDictionary<string, object>, Action<object>, Action<string>> handler)
+        {
+            if (string.IsNullOrWhiteSpace(name) || handler == null) return false;
+            if (CommandRegistry.All.Any(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) && !External.Contains(name))
+            {
+                Log.Error("Extension '" + source + "' tried to replace the built-in command '" + name + "'.");
+                return false;
+            }
+            External.Add(name);
+            CommandRegistry.Add(new BridgeCommand
+            {
+                Name = name,
+                Description = description + " [" + source + "]",
+                Modifies = modifiesModel,
+                IsExternal = true,
+                Run = ctx =>
+                {
+                    var tcs = new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    try
+                    {
+                        handler(ctx.UiApp, ToPlain(ctx.Args) as IDictionary<string, object> ?? new Dictionary<string, object>(),
+                            result => tcs.TrySetResult(result),
+                            error => tcs.TrySetException(new CommandException(error ?? "The command failed.")));
+                    }
+                    catch (Exception e)
+                    {
+                        Log.Error("Extension command " + name + " failed", e);
+                        tcs.TrySetException(new CommandException(source + ": " + e.Message));
+                    }
+                    return tcs.Task;
+                },
+            });
+            Log.Info("Extension command registered: " + name + " (" + source + ")");
+            return true;
+        }
+
+        /// <summary>JSON → plain .NET values (Dictionary, List, string, long, double, bool, null).</summary>
+        static object ToPlain(JToken token)
+        {
+            switch (token?.Type)
+            {
+                case null:
+                case JTokenType.Null:
+                case JTokenType.Undefined: return null;
+                case JTokenType.Object:
+                    return ((JObject)token).Properties().ToDictionary(p => p.Name, p => ToPlain(p.Value), StringComparer.OrdinalIgnoreCase);
+                case JTokenType.Array: return ((JArray)token).Select(ToPlain).ToList();
+                case JTokenType.Integer: return token.Value<long>();
+                case JTokenType.Float: return token.Value<double>();
+                case JTokenType.Boolean: return token.Value<bool>();
+                default: return token.ToString();
+            }
+        }
+    }
+}

@@ -22,7 +22,7 @@ namespace KH.Revit.Commands
             {
                 Name = "list_commands",
                 Description = "All commands this add-in understands.",
-                Run = _ => CommandRegistry.All.Select(c => new { name = c.Name, description = c.Description, modifies_model = c.Modifies }),
+                Run = _ => CommandRegistry.All.Select(c => new { name = c.Name, description = c.Description, modifies_model = c.Modifies, extension = c.IsExternal }).ToList(),
             });
             CommandRegistry.Add(new BridgeCommand
             {

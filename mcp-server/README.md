@@ -43,8 +43,13 @@
 | `revit_export_containment_sizes` | تقرير على Excel |
 | `revit_add_kh_parameters` ⚠️ | إضافة الـ parameters اللي اسمها KH_Cables و KH_Fill للمشروع |
 | `revit_add_my_tool` / `revit_list_my_tools` / `revit_remove_my_tool` | حفظ شغلانة بتكررها كزرار دايم في My Tools |
+| `revit_clash_sources` / `revit_clash_run` | **KH Clash Manager:** المصادر (الموديل والـ Links) وتشغيل clash test بنوع Hard أو Clearance (بيتعمل في الذاكرة ومش بيتحفظ) |
+| `revit_clash_summary` / `revit_clash_list` | ملخص وقائمة للـ clashes المحفوظة في الموديل، أو آخر run، أو تقرير Navisworks |
+| `revit_clash_import_navisworks` | قراءة تقرير Navisworks (XML) |
+| `revit_clash_show` / `revit_clash_snapshot` | إظهار الـ clash في الـ view (select / zoom / isolate)، أو حفظ صورة PNG ليها |
 
 الأدوات اللي عليها ⚠️ **بتظهر للمستخدم رسالة تأكيد جوه Revit** قبل ما تتنفذ، وتقدر ترجع فيها بـ Ctrl+Z.
+أدوات `revit_clash_*` محتاجة KH Clash Manager متسطّب ومعاه الـ connector (التفاصيل في [`clash-connector/README.md`](../clash-connector/README.md)).
 
 وفيه كمان Resources (`kh-elec://catalog/cables` و `kh-elec://catalog/containment`)، وPrompt اسمه `design_route`.
 

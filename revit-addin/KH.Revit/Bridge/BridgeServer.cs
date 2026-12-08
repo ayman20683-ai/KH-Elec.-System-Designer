@@ -28,6 +28,8 @@ namespace KH.Revit.Bridge
         const int FirstPort = 48990;
         const int LastPort = 49009;
         static readonly TimeSpan QueueTimeout = TimeSpan.FromSeconds(60);
+        /// <summary>Longest wait for a command that finishes later (e.g. a clash detection run).</summary>
+        static readonly TimeSpan AsyncTimeout = TimeSpan.FromMinutes(14);
 
         readonly RevitDispatcher _dispatcher;
         readonly string _revitVersion;
@@ -131,8 +133,17 @@ namespace KH.Revit.Bridge
                 var result = await _dispatcher.InvokeAsync(uiapp =>
                 {
                     var value = CommandRegistry.Run(uiapp, command, args, Origin.Ai);
-                    return value == null ? JValue.CreateNull() : JToken.FromObject(value);
+                    return value is Task<object> later ? (object)later : Serialise(value);
                 }, QueueTimeout).ConfigureAwait(false);
+
+                // Commands that finish later (extensions with their own ExternalEvent) return plain data.
+                if (result is Task<object> pending)
+                {
+                    var finished = await Task.WhenAny(pending, Task.Delay(AsyncTimeout)).ConfigureAwait(false);
+                    if (finished != pending)
+                        throw new TimeoutException("The command is still running in Revit after " + AsyncTimeout.TotalMinutes + " minutes. Check Revit, then ask again.");
+                    result = Serialise(await pending.ConfigureAwait(false));
+                }
 
                 await Reply(http, 200, new JObject { ["ok"] = true, ["result"] = (JToken)result }).ConfigureAwait(false);
             }
@@ -146,6 +157,8 @@ namespace KH.Revit.Bridge
                 catch { /* client went away */ }
             }
         }
+
+        static JToken Serialise(object value) => value == null ? JValue.CreateNull() : JToken.FromObject(value);
 
         static JObject Error(string message) => new JObject { ["ok"] = false, ["error"] = message };
 

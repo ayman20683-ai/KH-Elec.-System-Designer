@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Continue'
 $Utf8 = New-Object System.Text.UTF8Encoding $false
 foreach ($year in 2024..2027) {
     Remove-Item (Join-Path $env:APPDATA "Autodesk\Revit\Addins\$year\KH.Revit.addin") -ErrorAction SilentlyContinue
+    Remove-Item (Join-Path $env:APPDATA "Autodesk\Revit\Addins\$year\KH.ClashManager.AiConnector.addin") -ErrorAction SilentlyContinue
 }
 Remove-Item (Join-Path $env:LOCALAPPDATA 'KH-Elec\app') -Recurse -Force -ErrorAction SilentlyContinue
 
@@ -18,4 +19,4 @@ foreach ($c in $configs) {
     }
 }
 if (Get-Command claude -ErrorAction SilentlyContinue) { claude mcp remove --scope user kh-elec 2>$null | Out-Null }
-Write-Host 'KH Elec. removed. (My Tools and exports were kept in %LOCALAPPDATA%\KH-Elec and Documents\KH-Elec.)'
+Write-Host 'KH Elec. removed (KH Clash Manager itself was not touched). (My Tools and exports were kept in %LOCALAPPDATA%\KH-Elec and Documents\KH-Elec.)'

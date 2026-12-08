@@ -36,6 +36,8 @@ with size_cable_tray / size_trunking / size_conduit (AUTO) or check_fill
 KH Elec. add-in; for federated models ask whether links should be included.
 Tools that change the model ask the user in Revit too, but say what you are
 about to change first. When the user repeats a request, offer revit_add_my_tool.
+revit_clash_* tools use KH Clash Manager (if installed): sources -> run -> summary
+-> list -> show; for saved clashes use source='model'.
 Catalog data marked source=sample is
 approximate and must be replaced with the supplier catalog before a submittal.
 """
@@ -376,7 +378,7 @@ async def revit_list_commands() -> Any:
 
 @mcp.tool(annotations=READ_ONLY)
 async def revit_list_my_tools() -> Any:
-    """The user's own buttons on the KH Elec. > My Tools panel."""
+    """The user's own buttons on the KH BIM Tools > My Tools panel."""
     return await _revit(revit.call("list_my_tools"))
 
 
@@ -400,6 +402,110 @@ async def revit_add_my_tool(
 async def revit_remove_my_tool(name: str) -> Any:
     """Remove one of the user's My Tools buttons."""
     return await _revit(revit.call("remove_my_tool", {"name": name}))
+
+
+# ------------------------------------------------------------------ KH Clash Manager
+
+ClashSource = Annotated[
+    Literal["model", "run", "navisworks"],
+    Field(description="'model' = clash records saved in the Revit model by KH Clash Manager, "
+                      "'run' = the last clash_run in this session, 'navisworks' = the last imported report"),
+]
+ClashId = Annotated[str, Field(description="Clash id from revit_clash_list (e.g. M-0003) or its clash key")]
+
+
+class ClashSet(BaseModel):
+    sources: list[str] = Field(default_factory=lambda: ["host"], description="'host' and/or link names from revit_clash_sources")
+    categories: list[str] = Field(min_length=1, description="Category names, e.g. 'Ducts', 'Cable Trays', 'Structural Framing'")
+
+
+async def _clash(command: str, args: dict[str, Any] | None = None) -> Any:
+    try:
+        return await revit.call(command, args or {})
+    except RevitBridgeError as e:
+        if "Unknown command" in str(e):
+            raise ToolError(
+                "KH Clash Manager is not connected to the AI bridge in this Revit. Install KH Clash Manager, "
+                "then re-run the KH BIM Tools installer (it adds the AI connector), and restart Revit.") from e
+        raise ToolError(str(e)) from e
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_clash_sources() -> Any:
+    """KH Clash Manager: the host model and links that can be clash-checked, with the
+    clash categories found in each. Call before revit_clash_run."""
+    return await _clash("clash_sources")
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_clash_run(
+    a: ClashSet,
+    b: ClashSet,
+    name: Annotated[str, Field(description="Test name, e.g. 'Ducts vs Beams L02'")] = "AI clash test",
+    type: Literal["hard", "clearance"] = "hard",
+    clearance_mm: Annotated[float | None, Field(gt=0, le=10000, description="Required for clearance tests")] = None,
+) -> Any:
+    """KH Clash Manager: run a clash detection test between set A and set B (host and/or links).
+    Results stay in memory (nothing is saved to the model); review them with
+    revit_clash_summary / revit_clash_list using source='run'. Large models can take minutes.
+    An incomplete run never means the unchecked pairs are clash-free: say so if 'complete' is false."""
+    if type == "clearance" and clearance_mm is None:
+        raise ToolError("clearance_mm is required for a clearance test.")
+    return await _clash("clash_run", _args(
+        name=name, type=type, clearance_mm=clearance_mm if type == "clearance" else None,
+        a=a.model_dump(), b=b.model_dump()))
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_clash_import_navisworks(
+    path: Annotated[str, Field(description="Full path of the Navisworks clash report (.xml) on the user's PC")],
+) -> Any:
+    """KH Clash Manager: read a Navisworks clash report for review (source='navisworks')."""
+    return await _clash("clash_import_navisworks", {"path": path})
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_clash_summary(source: ClashSource = "model", refresh: bool = False) -> Any:
+    """KH Clash Manager: clash counts by status, test, type, discipline pair and category pair.
+    refresh=True re-reads the records saved in the model."""
+    return await _clash("clash_summary", {"source": source, "refresh": refresh})
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_clash_list(
+    source: ClashSource = "model",
+    status: Annotated[str | None, Field(description="New, Active, Reviewed, Approved or Resolved")] = None,
+    test: Annotated[str | None, Field(description="Part of the test name")] = None,
+    discipline: str | None = None,
+    category: Annotated[str | None, Field(description="Part of an element category, e.g. 'Duct'")] = None,
+    search: Annotated[str | None, Field(description="Text in element names, description, comments or assignee")] = None,
+    limit: Annotated[int, Field(ge=1, le=500)] = 50,
+    offset: Annotated[int, Field(ge=0)] = 0,
+) -> Any:
+    """KH Clash Manager: list clashes (id, status, test, both elements with category,
+    discipline and element id, distance, assignee, priority, comments). Page with offset."""
+    return await _clash("clash_list", _args(source=source, status=status, test=test, discipline=discipline,
+                                             category=category, search=search, limit=limit, offset=offset))
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False))
+async def revit_clash_show(
+    id: ClashId | None = None,
+    source: ClashSource = "model",
+    action: Literal["select", "zoom", "isolate", "hide", "reset"] = "zoom",
+) -> Any:
+    """KH Clash Manager: show a clash to the user in the active Revit view. isolate/hide are
+    temporary view modes (no model data changes); 'reset' (no id) ends them."""
+    if action != "reset" and not id:
+        raise ToolError("id is required (from revit_clash_list).")
+    return await _clash("clash_show", _args(id=id, source=source, action=action))
+
+
+@mcp.tool(annotations=WRITES_FILE)
+async def revit_clash_snapshot(id: ClashId, source: ClashSource = "model") -> Any:
+    """KH Clash Manager: save a PNG of the active view framed on a clash (clashes saved in the
+    model only). Returns the file path."""
+    return await _clash("clash_snapshot", {"id": id, "source": source})
 
 
 # ------------------------------------------------------------------ resources & prompts

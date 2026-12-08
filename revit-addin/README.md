@@ -4,7 +4,7 @@
 
 ده add-in لـ Revit بيعمل حاجتين:
 
-1. **تاب "KH Elec." على الريبون** فيه أزرار، كل زرار بيعمل شغلانة كاملة بضغطة واحدة.
+1. **تاب "KH BIM Tools" على الريبون** فيه أزرار، كل زرار بيعمل شغلانة كاملة بضغطة واحدة.
 2. **اتصال آمن بالذكاء الاصطناعي.** Claude وغيره يقدروا يشتغلوا على الموديل المفتوح قدامك عن طريق الـ MCP server.
 
 </div>
@@ -67,6 +67,17 @@ Revit مافيهوش category مخصوصة للـ Trunking، فأغلب النا
 
 </div>
 
+## KH Clash Manager
+
+<div dir="rtl">
+
+لو KH Clash Manager متسطّب، الزرار بتاعه بيظهر لوحده في تاب **KH BIM Tools**، والـ installer بيضيف الـ connector اللي بيخلّي الـ AI يستخدمه:
+تشغيل الـ clash tests، ومراجعة الـ clashes المحفوظة أو تقارير Navisworks، والـ zoom عليها. التفاصيل في [`clash-connector/README.md`](../clash-connector/README.md).
+
+أي add-in تاني يقدر يضيف أوامر للـ AI عن طريق `KH.Revit.Extensions.ExternalCommands.Register` (بالـ reflection، من غير reference لـ KH.Revit).
+
+</div>
+
 ## الأمان
 
 - الاتصال **من نفس الجهاز بس** (`localhost`)، وكل طلب لازم يكون معاه مفتاح عشوائي (token) بيتعمل جديد كل مرة Revit يفتح. المفتاح ده متخزن في فولدر المستخدم.
@@ -121,5 +132,6 @@ KH.Revit/
 ├── Ribbon/                   # ribbon buttons and result dialogs
 ├── MyTools/                  # user-made buttons (JSON → ribbon)
 ├── Sizing/                   # KH Containment Sizer engine (C# port of calculations.py) + catalog
+├── Extensions/               # public extension point for other add-ins (KH Clash Manager connector)
 └── Util/                     # paths, logging, Excel, icons, Revit helpers
 ```
