@@ -28,6 +28,15 @@ namespace KH.Revit.Extensions
 
         public static bool Register(string name, string description, bool modifiesModel, string source,
                                     Action<UIApplication, IDictionary<string, object>, Action<object>, Action<string>> handler)
+            => Register(name, description, modifiesModel, source, null, handler);
+
+        /// <summary>
+        /// Same, plus <paramref name="describe"/>: for commands that change the model, the exact change in one or two
+        /// lines (from the call's arguments), shown in the Revit confirmation dialog. Called on Revit's main thread.
+        /// </summary>
+        public static bool Register(string name, string description, bool modifiesModel, string source,
+                                    Func<IDictionary<string, object>, string> describe,
+                                    Action<UIApplication, IDictionary<string, object>, Action<object>, Action<string>> handler)
         {
             if (string.IsNullOrWhiteSpace(name) || handler == null) return false;
             if (CommandRegistry.All.Any(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) && !External.Contains(name))
@@ -42,6 +51,8 @@ namespace KH.Revit.Extensions
                 Description = description + " [" + source + "]",
                 Modifies = modifiesModel,
                 IsExternal = true,
+                Describe = describe == null ? null : (Func<CommandContext, string>)(ctx =>
+                    describe(ToPlain(ctx.Args) as IDictionary<string, object> ?? new Dictionary<string, object>()) + " [" + source + "]"),
                 Run = ctx =>
                 {
                     var tcs = new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);

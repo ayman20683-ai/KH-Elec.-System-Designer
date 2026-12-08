@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using Autodesk.Revit.DB.Events;
 using Autodesk.Revit.UI;
+using HandlerType = System.Action<Autodesk.Revit.UI.UIApplication, System.Collections.Generic.IDictionary<string, object>, System.Action<object>, System.Action<string>>;
 
 namespace KH.ClashManager.AiConnector
 {
@@ -48,8 +49,10 @@ namespace KH.ClashManager.AiConnector
                 var version = bridge.GetField("ApiVersion")?.GetRawConstantValue();
                 if (!(version is int v) || v != 1) { Status = "unsupported KH BIM Tools extension API " + version; return; }
 
-                var register = bridge.GetMethod("Register");
-                Status = "registered " + RegisterAll(register) + " commands";
+                var withDescribe = bridge.GetMethod("Register", new[] { typeof(string), typeof(string), typeof(bool), typeof(string), typeof(Func<IDictionary<string, object>, string>), typeof(HandlerType) });
+                var plain = bridge.GetMethod("Register", new[] { typeof(string), typeof(string), typeof(bool), typeof(string), typeof(HandlerType) });
+                if (plain == null && withDescribe == null) { Status = "KH BIM Tools has no Register method"; return; }
+                Status = "registered " + RegisterAll(withDescribe, plain) + " commands";
             }
             catch (Exception ex)
             {
@@ -63,12 +66,16 @@ namespace KH.ClashManager.AiConnector
 
         /// <summary>Separate method: Clash Manager types are only loaded once we know it is there.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        static int RegisterAll(MethodInfo register)
+        static int RegisterAll(MethodInfo withDescribe, MethodInfo plain)
         {
             var count = 0;
             foreach (var c in ClashCommands.All())
             {
-                var ok = register.Invoke(null, new object[] { c.Name, c.Description, false, "KH Clash Manager", c.Handler });
+                // A command that changes the model is only offered when the dialog can say exactly what changes.
+                if (c.Modifies && withDescribe == null) continue;
+                var ok = withDescribe != null
+                    ? withDescribe.Invoke(null, new object[] { c.Name, c.Description, c.Modifies, "KH Clash Manager", c.Describe, c.Handler })
+                    : plain.Invoke(null, new object[] { c.Name, c.Description, false, "KH Clash Manager", c.Handler });
                 if (ok is bool b && b) count++;
             }
             return count;
@@ -92,6 +99,9 @@ namespace KH.ClashManager.AiConnector
     {
         public string Name;
         public string Description;
+        /// <summary>True: writes to the model. KH BIM Tools asks the user first, showing <see cref="Describe"/>.</summary>
+        public bool Modifies;
+        public Func<IDictionary<string, object>, string> Describe;
         public Action<UIApplication, IDictionary<string, object>, Action<object>, Action<string>> Handler;
     }
 }

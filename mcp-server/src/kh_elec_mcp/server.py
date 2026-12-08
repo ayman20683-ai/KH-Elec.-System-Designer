@@ -37,7 +37,8 @@ KH Elec. add-in; for federated models ask whether links should be included.
 Tools that change the model ask the user in Revit too, but say what you are
 about to change first. When the user repeats a request, offer revit_add_my_tool.
 revit_clash_* tools use KH Clash Manager (if installed): sources -> run -> summary
--> list -> show; for saved clashes use source='model'.
+-> list -> show; for saved clashes use source='model'. To keep a run: save_preview,
+tell the user the summary, then save_run. Writes need KH Clash Manager's saving switch on.
 Catalog data marked source=sample is
 approximate and must be replaced with the supplier catalog before a submittal.
 """
@@ -506,6 +507,48 @@ async def revit_clash_snapshot(id: ClashId, source: ClashSource = "model") -> An
     """KH Clash Manager: save a PNG of the active view framed on a clash (clashes saved in the
     model only). Returns the file path."""
     return await _clash("clash_snapshot", {"id": id, "source": source})
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_clash_saving_status() -> Any:
+    """KH Clash Manager: can clashes be saved to this model? (its 'Enable saving' switch,
+    model set up or not, number of stored clashes). Check before updating or saving."""
+    return await _clash("clash_saving_status")
+
+
+@mcp.tool(annotations=MODIFIES)
+async def revit_clash_update(
+    ids: Annotated[list[str], Field(min_length=1, max_length=500, description="Ids from revit_clash_list with source='model'")],
+    status: Literal["Active", "Reviewed", "Approved", "Resolved"] | None = None,
+    assigned_to: str | None = None,
+    priority: Literal["none", "low", "medium", "high"] | None = None,
+    comment: Annotated[str | None, Field(description="Appended to the existing comments")] = None,
+) -> Any:
+    """KH Clash Manager: change clashes saved in the model (status, assignee, priority, add a comment)
+    in one transaction. The user confirms in Revit; KH Clash Manager records the Revit user and time
+    and refuses edits if someone else changed the clash meanwhile."""
+    if status is None and assigned_to is None and priority is None and comment is None:
+        raise ToolError("Nothing to change: give status, assigned_to, priority or comment.")
+    return await _clash("clash_update", _args(ids=ids, status=status, assigned_to=assigned_to, priority=priority, comment=comment))
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_clash_save_preview(
+    rebaseline: Annotated[bool, Field(description="Move matching clashes of other tests to this test (status unchanged)")] = False,
+    resolve_deleted: Annotated[bool, Field(description="Resolve clashes whose element was deleted")] = False,
+) -> Any:
+    """KH Clash Manager: what saving the last revit_clash_run would do (new clashes, updates,
+    clashes needing the user's decision). Show the summary to the user before revit_clash_save_run."""
+    return await _clash("clash_save_preview", {"rebaseline": rebaseline, "resolve_deleted": resolve_deleted})
+
+
+@mcp.tool(annotations=MODIFIES)
+async def revit_clash_save_run(
+    preview_hash: Annotated[str, Field(description="preview_hash from revit_clash_save_preview")],
+) -> Any:
+    """KH Clash Manager: save the last clash run to the model exactly as previewed. Refused if the
+    model changed since the preview. The user confirms in Revit."""
+    return await _clash("clash_save_run", {"preview_hash": preview_hash})
 
 
 # ------------------------------------------------------------------ resources & prompts

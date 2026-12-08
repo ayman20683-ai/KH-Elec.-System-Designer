@@ -43,7 +43,8 @@
 - [ ] **Purge & Audit** للموديل والـ Links
 - [ ] **Link Manager:** تحميل Links على worksets، وreload/unload
 - [x] **ربط KH Clash Manager بالـ AI** (`clash-connector/`): تشغيل clash tests، ومراجعة الـ clashes المحفوظة وتقارير Navisworks، و zoom/isolate، و snapshots. Clash Manager نفسه متعدّلش، وزرار Clash Manager بيظهر في تاب KH BIM Tools
-- [ ] Clash: الـ AI يغيّر الـ status والـ assignee ويحفظ الـ runs (عن طريق خدمات الحفظ بتاعة Clash Manager، وبتأكيد من المستخدم)
+- [x] Clash: الـ AI يغيّر الـ status والـ assignee والـ priority والـ comments، ويحفظ الـ runs (عن طريق SaveService بتاع Clash Manager، وبتأكيد من المستخدم)
+- [ ] Clash: تقرير Excel للـ clashes، وحفظ الـ clash tests وتشغيلها تاني (Saved Tests)
 - [ ] **Place from CSV:** وضع families من شيت إحداثيات (E/N/Z/rotation)
 - [ ] **Excel Sync:** تصدّر، وتعدّل في Excel، وترجّع القيم للموديل
 - [ ] **Builders Work:** فتحات وsleeves في أماكن اختراق MEP للحوائط والبلاطات

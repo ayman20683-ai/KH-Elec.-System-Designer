@@ -47,6 +47,9 @@
 | `revit_clash_summary` / `revit_clash_list` | ملخص وقائمة للـ clashes المحفوظة في الموديل، أو آخر run، أو تقرير Navisworks |
 | `revit_clash_import_navisworks` | قراءة تقرير Navisworks (XML) |
 | `revit_clash_show` / `revit_clash_snapshot` | إظهار الـ clash في الـ view (select / zoom / isolate)، أو حفظ صورة PNG ليها |
+| `revit_clash_saving_status` | هل KH Clash Manager يقدر يحفظ في الموديل ده ولا لأ |
+| `revit_clash_update` ⚠️ | تغيير الـ status والـ assignee والـ priority، أو إضافة comment للـ clashes المحفوظة |
+| `revit_clash_save_preview` / `revit_clash_save_run` ⚠️ | معاينة حفظ آخر run، وبعدين حفظه بنفس المعاينة بالظبط |
 
 الأدوات اللي عليها ⚠️ **بتظهر للمستخدم رسالة تأكيد جوه Revit** قبل ما تتنفذ، وتقدر ترجع فيها بـ Ctrl+Z.
 أدوات `revit_clash_*` محتاجة KH Clash Manager متسطّب ومعاه الـ connector (التفاصيل في [`clash-connector/README.md`](../clash-connector/README.md)).

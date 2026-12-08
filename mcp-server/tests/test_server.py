@@ -132,3 +132,16 @@ async def test_clash_manager_missing(fake_revit):
     async with Client(mcp) as client:
         res = await client.call_tool("revit_clash_summary", {})
         assert res.is_error and "KH Clash Manager is not connected" in res.content[0].text
+
+
+async def test_clash_saving_tools(fake_revit):
+    async with Client(mcp) as client:
+        await client.call_tool("revit_clash_update", {"ids": ["M-0001", "M-0002"], "status": "Reviewed", "assigned_to": "Ahmed"})
+        assert fake_revit.calls[-1] == {"command": "clash_update", "args": {
+            "ids": ["M-0001", "M-0002"], "status": "Reviewed", "assigned_to": "Ahmed"}}
+        n = len(fake_revit.calls)
+        assert (await client.call_tool("revit_clash_update", {"ids": ["M-0001"]})).is_error
+        assert (await client.call_tool("revit_clash_update", {"ids": ["M-0001"], "status": "New"})).is_error
+        assert len(fake_revit.calls) == n
+        await client.call_tool("revit_clash_save_run", {"preview_hash": "abc"})
+        assert fake_revit.calls[-1] == {"command": "clash_save_run", "args": {"preview_hash": "abc"}}

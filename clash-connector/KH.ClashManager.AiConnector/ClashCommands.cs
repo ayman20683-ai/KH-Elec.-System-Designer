@@ -10,11 +10,14 @@ using Autodesk.Revit.UI;
 using KH.ClashManager.Core.Detection;
 using KH.ClashManager.Core.DetectionRun;
 using KH.ClashManager.Core.Navigation;
+using KH.ClashManager.Core.Persistence.Production;
+using KH.ClashManager.Core.Saving;
 using KH.ClashManager.Import.Navisworks;
 using KH.ClashManager.Revit2022;
 using KH.ClashManager.Revit2022.Detection;
 using KH.ClashManager.Revit2022.Navigation;
 using KH.ClashManager.Revit2022.Persistence.Production;
+using KH.ClashManager.Revit2022.Saving;
 using KH.ClashManager.Revit2022.UI;
 using KH.ClashManager.UI.Models;
 using KH.ClashManager.UI.ViewModels;
@@ -23,8 +26,9 @@ namespace KH.ClashManager.AiConnector
 {
     /// <summary>
     /// The clash commands the AI can call. Everything goes through KH Clash Manager's own public services, so results are exactly
-    /// what its window shows. Nothing here writes clash records or model data: the stored records are only read, detection runs
-    /// are in memory, Navisworks reports are only read, and show/isolate only change the active view (temporary view mode).
+    /// what its window shows and its own rules apply. Reading, detection runs (in memory), Navisworks import and show/isolate never
+    /// write model data. Only clash_update and clash_save_run write, through Clash Manager's SaveService: KH BIM Tools asks the user
+    /// first (showing exactly what changes), Clash Manager's own "Enable saving" switch must be on, and it checks for conflicts.
     /// Every handler is called on Revit's main thread (API context); answers may come later, from Clash Manager's own events.
     /// </summary>
     internal static class ClashCommands
@@ -40,13 +44,24 @@ namespace KH.ClashManager.AiConnector
             yield return Cmd("clash_list", "List clashes with filters. Args: " + SourceArg + ", status, test, discipline, category, search, limit (50), offset.", ListClashes);
             yield return Cmd("clash_show", "Show a clash in the active view. Args: id, source, action select|zoom|isolate|hide|reset (isolate/hide are temporary view modes).", Show);
             yield return Cmd("clash_snapshot", "Save a PNG of the active view framed on a clash (needs a clash saved in the model). Args: id, source.", Snapshot);
+            yield return Cmd("clash_saving_status", "Whether KH Clash Manager can save to this model: saving switch, model identity, stored records.", SavingStatus);
+            yield return Cmd("clash_update", "Change saved clashes (source model): status Active|Reviewed|Approved|Resolved, assigned_to, priority none|low|medium|high, comment (appended). Args: ids[].", Update, DescribeUpdate);
+            yield return Cmd("clash_save_preview", "What saving the last clash_run to the model would do (creates, updates, decisions). Args: rebaseline, resolve_deleted. Returns preview_hash.", PreviewSave);
+            yield return Cmd("clash_save_run", "Save the last clash_run to the model exactly as previewed. Args: preview_hash (from clash_save_preview).", SaveRun, DescribeSaveRun);
         }
 
-        static ClashCommand Cmd(string name, string description, Action<UIApplication, IDictionary<string, object>, Action<object>, Action<string>> handler)
+        static ClashCommand Cmd(string name, string description, Action<UIApplication, IDictionary<string, object>, Action<object>, Action<string>> handler,
+                                Func<IDictionary<string, object>, string> describe = null)
             => new ClashCommand
             {
                 Name = name,
                 Description = description,
+                Modifies = describe != null,
+                Describe = describe == null ? null : (Func<IDictionary<string, object>, string>)(args =>
+                {
+                    var text = describe(args ?? new Dictionary<string, object>());
+                    return SaveSvc().SavingEnabled ? text : text + "\n(Saving is OFF in KH Clash Manager, so this will be refused. Enable saving in its window first.)";
+                }),
                 Handler = (app, args, done, fail) =>
                 {
                     try { handler(app, args ?? new Dictionary<string, object>(), done, fail); }
@@ -62,7 +77,14 @@ namespace KH.ClashManager.AiConnector
         static readonly Dictionary<string, Dictionary<string, List<ClashItem>>> Lists = new Dictionary<string, Dictionary<string, List<ClashItem>>>();
         static readonly Dictionary<string, string> Prefix = new Dictionary<string, string> { ["model"] = "M-", ["run"] = "R-", ["navisworks"] = "N-" };
 
+        /// <summary>Shared by detection and saving: SaveService saves runs it finds here (only runs with a trusted model key are kept).</summary>
+        static readonly DetectionRunStore Runs = new DetectionRunStore();
+        static readonly Dictionary<string, (string RunId, string Test)> LastRun = new Dictionary<string, (string, string)>();
+        static readonly Dictionary<string, (string RunId, string Hash, string Summary, bool Rebaseline, bool ResolveDeleted)> LastPreview =
+            new Dictionary<string, (string, string, string, bool, bool)>();
+
         static DetectionService _detection;
+        static SaveService _save;
         static ElementNavigatorService _navigator;
         static Document _navigatorDoc;
 
@@ -136,7 +158,15 @@ namespace KH.ClashManager.AiConnector
 
         // ============================================================== sources
 
-        static DetectionService DetectionSvc() => _detection ?? (_detection = DetectionService.Create(new DetectionRunStore()));
+        static DetectionService DetectionSvc() => _detection ?? (_detection = DetectionService.Create(Runs));
+
+        static SaveService SaveSvc() => _save ?? (_save = SaveService.Create(Runs));
+
+        /// <summary>After a write the stored list is out of date: the next read re-reads the model.</summary>
+        static void Invalidate(string docKey)
+        {
+            lock (Lock) if (Lists.TryGetValue(docKey, out var s)) s.Remove("model");
+        }
 
         static void Sources(UIApplication app, IDictionary<string, object> args, Action<object> done, Action<string> fail)
         {
@@ -192,6 +222,7 @@ namespace KH.ClashManager.AiConnector
                             if (outcome.Status != DetectionRunStatus.Completed) { fail("Clash run " + outcome.Status.ToString().ToLowerInvariant() + ": " + outcome.Message); return; }
                             var items = DetectionSessionAdapter.Build(outcome, DateTime.UtcNow);
                             Store(key, "run", items);
+                            lock (Lock) { LastRun[key] = (outcome.RunId, request.TestName); LastPreview.Remove(key); }
                             done(new
                             {
                                 test = request.TestName,
@@ -206,7 +237,10 @@ namespace KH.ClashManager.AiConnector
                                 notes = outcome.Notes,
                                 warning = outcome.IsComplete ? null : "The run is incomplete: pairs that were not checked are NOT clash-free.",
                                 saved = false,
-                                next = "Use clash_summary / clash_list with source 'run'. To keep these clashes, save them from the KH Clash Manager window.",
+                                can_be_saved = outcome.HostKeyTrusted,
+                                next = outcome.HostKeyTrusted
+                                    ? "Use clash_summary / clash_list with source 'run'. To keep the clashes: clash_save_preview, then clash_save_run."
+                                    : "Use clash_summary / clash_list with source 'run'. This model is not set up in KH Clash Manager, so the run cannot be saved until it is (Set up model in its window).",
                             });
                         }
                         catch (Exception ex) { fail(ex.Message); }
@@ -433,6 +467,175 @@ namespace KH.ClashManager.AiConnector
                 if (r == null) { fail("Revit did not report a result."); return; }
                 if (!r.Succeeded) { fail(r.Message); return; }
                 done(new { id = Handle(source, index), clash_key = clash.ClashKey, path = r.Path });
+            });
+        }
+
+        // =============================================================== saving
+
+        static void SavingStatus(UIApplication app, IDictionary<string, object> args, Action<object> done, Action<string> fail)
+        {
+            ActiveDocument(app);
+            var svc = SaveSvc();
+            svc.ModelStatus(m => done(new
+            {
+                document = m.DocumentTitle,
+                saving_enabled = svc.SavingEnabled,
+                model_identity = m.State,
+                model_set_up = m.Trusted,
+                detail = NullIfEmpty(m.Detail),
+                stored_clashes = m.ClashRecords,
+                note = svc.SavingEnabled ? null : SaveMessages.SavingOff,
+            }));
+        }
+
+        static readonly string[] PriorityNames = { "none", "low", "medium", "high" };
+
+        static string StatusArg(IDictionary<string, object> args)
+        {
+            var s = Str(args, "status");
+            if (s == null) return null;
+            var canonical = ClashStatus.All.FirstOrDefault(v => v.Equals(s.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (canonical == null || !ClashStatus.CanUserSet(canonical))
+                throw new ArgumentException("status must be Active, Reviewed, Approved or Resolved (New is only set when a clash is created).");
+            return canonical;
+        }
+
+        static int? PriorityArg(IDictionary<string, object> args)
+        {
+            var p = Str(args, "priority");
+            if (p == null) return null;
+            p = p.Trim().ToLowerInvariant();
+            var i = Array.IndexOf(PriorityNames, p);
+            if (i < 0 && int.TryParse(p, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n >= 0 && n <= 3) i = n;
+            if (i < 0) throw new ArgumentException("priority must be none, low, medium or high.");
+            return i;
+        }
+
+        static List<string> IdsArg(IDictionary<string, object> args)
+        {
+            var ids = StrList(args, "ids");
+            var one = Str(args, "id");
+            if (one != null) ids.Add(one);
+            ids = ids.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (ids.Count == 0) throw new ArgumentException("ids is required (from clash_list with source 'model').");
+            if (ids.Count > 500) throw new ArgumentException("At most 500 clashes per update.");
+            return ids;
+        }
+
+        static string DescribeUpdate(IDictionary<string, object> args)
+        {
+            var changes = new List<string>();
+            var status = Str(args, "status"); if (status != null) changes.Add("status → " + status);
+            var who = Str(args, "assigned_to"); if (who != null) changes.Add("assign to " + who);
+            var pr = Str(args, "priority"); if (pr != null) changes.Add("priority → " + pr);
+            var comment = Str(args, "comment"); if (comment != null) changes.Add("add comment \"" + Trim(comment, 120) + "\"");
+            var ids = StrList(args, "ids"); var one = Str(args, "id"); if (one != null) ids.Add(one);
+            var shown = string.Join(", ", ids.Take(8)) + (ids.Count > 8 ? " … (+" + (ids.Count - 8) + ")" : "");
+            return "Change " + ids.Count + " saved clash(es) " + shown + ": " + (changes.Count == 0 ? "nothing" : string.Join(", ", changes));
+        }
+
+        static void Update(UIApplication app, IDictionary<string, object> args, Action<object> done, Action<string> fail)
+        {
+            var doc = ActiveDocument(app);
+            var key = DocKey(doc);
+            var status = StatusArg(args);
+            var priority = PriorityArg(args);
+            var assigned = Str(args, "assigned_to");
+            var comment = Str(args, "comment");
+            if (status == null && priority == null && assigned == null && comment == null)
+                throw new ArgumentException("Nothing to change: give status, assigned_to, priority or comment.");
+            var svc = SaveSvc();
+            if (!svc.SavingEnabled) throw new InvalidOperationException(SaveMessages.SavingOff);
+
+            // Always edit the records as they are now, never a stale copy.
+            var refresh = new Dictionary<string, object>(args, StringComparer.OrdinalIgnoreCase) { ["source"] = "model", ["refresh"] = true };
+            var items = Items(app, refresh, out _);
+            var edits = new List<EditItem>();
+            var refused = new List<string>();
+            foreach (var id in IdsArg(args))
+            {
+                var c = Find(items, "model", id, out var index);
+                var handle = Handle("model", index);
+                if (!c.IsModelRecord || !c.IsEditable) { refused.Add(handle + " (read-only: historical, duplicate or not readable)"); continue; }
+                if (status != null && c.Status == status && priority == null && assigned == null && comment == null) { refused.Add(handle + " (already " + status + ")"); continue; }
+                edits.Add(new EditItem
+                {
+                    StorageUniqueId = c.StorageUniqueId,
+                    ClashKey = c.ClashKey,
+                    BaseUpdatedUtc = c.UpdatedRaw,
+                    NewStatus = status != null && c.Status != status ? status : null,
+                    NewAssignedTo = assigned,
+                    NewPriority = priority,
+                    NewComments = comment == null ? null : (string.IsNullOrEmpty(c.Comments) ? comment : c.Comments + Environment.NewLine + comment),
+                });
+            }
+            if (edits.Count == 0) throw new InvalidOperationException("Nothing was changed: " + string.Join("; ", refused));
+
+            svc.SaveEdits(new EditBatch { Items = edits }, o =>
+            {
+                Invalidate(key);
+                if (o.Status != SaveStatus.Saved) { fail(o.Message + (o.Details.Count > 0 ? " " + string.Join("; ", o.Details.Take(5)) : "")); return; }
+                done(new { changed = edits.Count, skipped = refused, verified = o.Verified, message = o.Message });
+            });
+        }
+
+        static void PreviewSave(UIApplication app, IDictionary<string, object> args, Action<object> done, Action<string> fail)
+        {
+            var doc = ActiveDocument(app);
+            var key = DocKey(doc);
+            (string RunId, string Test) run;
+            lock (Lock) if (!LastRun.TryGetValue(key, out run)) throw new InvalidOperationException("No clash_run in this session for this model yet.");
+            var rebaseline = Bool(args, "rebaseline");
+            var resolveDeleted = Bool(args, "resolve_deleted");
+            SaveSvc().Preview(run.RunId, rebaseline, resolveDeleted, p =>
+            {
+                if (!p.CanSave) { lock (Lock) LastPreview.Remove(key); fail(p.BlockReason.Length > 0 ? p.BlockReason : "This run cannot be saved."); return; }
+                lock (Lock) LastPreview[key] = (run.RunId, p.PreviewHash, p.SummaryText, rebaseline, resolveDeleted);
+                done(new
+                {
+                    test = run.Test,
+                    summary = p.SummaryText,
+                    creates = p.Creates, updates = p.Updates, to_active = p.ToActive, to_resolved = p.ToResolved,
+                    need_your_decision = p.NeedDecision, unchanged = p.Unchanged, skipped = p.Skipped,
+                    can_rebaseline = p.Rebaselinable, can_resolve_deleted = p.ResolvableDeleted,
+                    notes = p.Notes,
+                    changes = p.Items.Where(i => i.Kind != SavePreviewKind.Unchanged).Take(30)
+                        .Select(i => new { kind = i.Kind.ToString(), clash_key = i.ClashKey, from = NullIfEmpty(i.FromStatus), to = NullIfEmpty(i.ToStatus), reason = NullIfEmpty(i.Reason) }).ToList(),
+                    preview_hash = p.PreviewHash,
+                    next = "Tell the user the summary; if they agree call clash_save_run with this preview_hash (Revit asks them to confirm too).",
+                });
+            });
+        }
+
+        static string DescribeSaveRun(IDictionary<string, object> args)
+        {
+            var hash = Str(args, "preview_hash");
+            lock (Lock)
+            {
+                var p = LastPreview.Values.FirstOrDefault(x => x.Hash == hash);
+                var test = LastRun.Values.FirstOrDefault(x => x.RunId == p.RunId).Test;
+                return p.Hash == null ? "Save a clash run to the model (no matching preview: it will be refused)."
+                                      : "Save clash test '" + test + "' to the model: " + p.Summary;
+            }
+        }
+
+        static void SaveRun(UIApplication app, IDictionary<string, object> args, Action<object> done, Action<string> fail)
+        {
+            var doc = ActiveDocument(app);
+            var key = DocKey(doc);
+            var hash = Str(args, "preview_hash") ?? throw new ArgumentException("preview_hash is required (from clash_save_preview).");
+            (string RunId, string Hash, string Summary, bool Rebaseline, bool ResolveDeleted) p;
+            lock (Lock)
+                if (!LastPreview.TryGetValue(key, out p) || p.Hash != hash)
+                    throw new InvalidOperationException("That preview is not the latest one for this model. Call clash_save_preview again.");
+            var svc = SaveSvc();
+            if (!svc.SavingEnabled) throw new InvalidOperationException(SaveMessages.SavingOff);
+            svc.Save(p.RunId, p.Hash, p.Rebaseline, p.ResolveDeleted, o =>
+            {
+                Invalidate(key);
+                lock (Lock) LastPreview.Remove(key);
+                if (o.Status != SaveStatus.Saved && o.Status != SaveStatus.NothingToSave) { fail(o.Message + (o.Details.Count > 0 ? " " + string.Join("; ", o.Details.Take(5)) : "")); return; }
+                done(new { status = o.Status.ToString(), created = o.Created, updated = o.Updated, verified = o.Verified, message = o.Message });
             });
         }
 
