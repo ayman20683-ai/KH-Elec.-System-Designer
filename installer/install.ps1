@@ -134,6 +134,6 @@ if (Get-Command claude -ErrorAction SilentlyContinue) {
 }
 
 Step 'Done'
-Write-Host 'Open Revit: the "KH BIM Tools" tab is on the ribbon.'
+Write-Host 'Open Revit: the KH Elec. panels are on the "KH Elec." tab (or on "KH BIM Tools" if that add-in is installed).'
 Write-Host 'Restart Claude Desktop once so it picks up KH Elec.'
 Write-Host "Other AI apps (Cursor, VS Code, Gemini CLI, ChatGPT): see mcp-server\README.md, command = $server"

@@ -30,7 +30,7 @@
 ## المراحل
 
 ### المرحلة 1: Revit (اتعملت ✅)
-- تاب KH BIM Tools فيه Quick Sync و Model Health و View/Model Takeoff و Claude Connection
+- Panels الـ add-in (في تاب KH BIM Tools لو موجود، أو في تاب KH Elec.) فيها Quick Sync و Model Health و View/Model Takeoff و Claude Connection
 - اتصال AI آمن: localhost بس، وtoken، وتأكيد قبل أي تعديل، وUndo واحد يرجّع الأمر
 - الأوامر: عدّ وقوائم مع الـ Links، وحصر كميات، وExcel، وparameters، ومقاسات Trays/Conduits، وSync
 - **My Tools:** الـ AI يحفظ شغلانة كزرار دايم، والزرار يشتغل من غير AI

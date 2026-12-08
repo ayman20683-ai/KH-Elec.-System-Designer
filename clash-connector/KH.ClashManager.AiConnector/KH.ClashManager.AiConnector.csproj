@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Connects KH Clash Manager to the KH BIM Tools AI bridge (KH.Revit). Built against an INSTALLED
+    Connects KH Clash Manager to the KH Elec. AI bridge (KH.Revit). Built against an INSTALLED
     KH Clash Manager (its DLLs are referenced, never copied), one build per Revit version:
       dotnet build -c "Release R24"   (Revit 2024, .NET Framework 4.8)   ... R25, R26 (.NET 8), R27 (.NET 10)
     Other Clash Manager location:  -p:ClashManagerDir=C:\path\to\KH.ClashManager\

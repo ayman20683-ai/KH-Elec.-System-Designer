@@ -21,7 +21,7 @@ namespace KH.Revit.MyTools
             var def = MyToolsManager.ForSlot(Slot);
             if (def == null)
             {
-                TaskDialog.Show("KH BIM Tools", "This button was removed.");
+                TaskDialog.Show("KH Elec.", "This button was removed.");
                 return Result.Cancelled;
             }
             if (!MyToolRun.TryStart(def))
@@ -68,7 +68,7 @@ namespace KH.Revit.MyTools
 
                 if (result is Task<object> later)
                 {
-                    if (App.Dispatcher == null) { Fail(def, new InvalidOperationException("KH BIM Tools could not start its main-thread runner.")); return false; }
+                    if (App.Dispatcher == null) { Fail(def, new InvalidOperationException("KH Elec. could not start its main-thread runner.")); return false; }
                     var next = i + 1;
                     Task.Run(async () =>
                     {

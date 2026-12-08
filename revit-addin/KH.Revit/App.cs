@@ -10,8 +10,12 @@ namespace KH.Revit
     /// <summary>Revit entry point: builds the "KH BIM Tools" tab and starts the AI bridge.</summary>
     public sealed class App : IExternalApplication
     {
-        // KH Clash Manager (and other KH add-ins) put their panels on this tab when it exists.
-        public const string TabName = "KH BIM Tools";
+        /// <summary>The user's KH BIM Tools add-in tab (KH Clash Manager joins it too): our panels go there when it exists.</summary>
+        public const string SharedTabName = "KH BIM Tools";
+        /// <summary>Our own tab, used when KH BIM Tools is not installed (or loads after us). We never create the shared tab.</summary>
+        public const string OwnTabName = "KH Elec.";
+        /// <summary>The tab our panels are on in this Revit session.</summary>
+        public static string TabName { get; private set; } = OwnTabName;
 
         public static BridgeServer Bridge { get; private set; }
 
@@ -31,7 +35,8 @@ namespace KH.Revit
 
             try
             {
-                RibbonBuilder.Build(app, TabName);
+                TabName = RibbonBuilder.Build(app, SharedTabName, OwnTabName);
+                Log.Info("Ribbon panels on tab '" + TabName + "'");
             }
             catch (Exception e)
             {

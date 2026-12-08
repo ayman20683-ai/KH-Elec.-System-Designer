@@ -4,7 +4,7 @@
 
 ده add-in لـ Revit بيعمل حاجتين:
 
-1. **تاب "KH BIM Tools" على الريبون** فيه أزرار، كل زرار بيعمل شغلانة كاملة بضغطة واحدة.
+1. **Panels على الريبون**، وكل زرار فيهم بيعمل شغلانة كاملة بضغطة واحدة. لو الـ add-in بتاع **KH BIM Tools** متسطّب، الـ panels بتتحط جنب أزراره في نفس التاب. ولو مش متسطّب، بتتحط في تاب لوحدها اسمها **KH Elec.**. الـ add-in ده مش بيعمل تاب KH BIM Tools بنفسه أبداً، علشان مايبوّظش الـ add-in اللي التاب ده بتاعه.
 2. **اتصال آمن بالذكاء الاصطناعي.** Claude وغيره يقدروا يشتغلوا على الموديل المفتوح قدامك عن طريق الـ MCP server.
 
 </div>
@@ -74,7 +74,7 @@ Revit مافيهوش category مخصوصة للـ Trunking، فأغلب النا
 
 <div dir="rtl">
 
-لو KH Clash Manager متسطّب، الزرار بتاعه بيظهر لوحده في تاب **KH BIM Tools**، والـ installer بيضيف الـ connector اللي بيخلّي الـ AI يستخدمه:
+لو KH Clash Manager متسطّب، الـ installer بيضيف الـ connector اللي بيخلّي الـ AI يستخدمه:
 تشغيل الـ clash tests، ومراجعة الـ clashes المحفوظة أو تقارير Navisworks، والـ zoom عليها. التفاصيل في [`clash-connector/README.md`](../clash-connector/README.md).
 
 أي add-in تاني يقدر يضيف أوامر للـ AI عن طريق `KH.Revit.Extensions.ExternalCommands.Register` (بالـ reflection، من غير reference لـ KH.Revit).

@@ -27,7 +27,7 @@ namespace KH.ClashManager.AiConnector
     /// <summary>
     /// The clash commands the AI can call. Everything goes through KH Clash Manager's own public services, so results are exactly
     /// what its window shows and its own rules apply. Reading, detection runs (in memory), Navisworks import and show/isolate never
-    /// write model data. Only clash_update and clash_save_run write, through Clash Manager's SaveService: KH BIM Tools asks the user
+    /// write model data. Only clash_update and clash_save_run write, through Clash Manager's SaveService: the KH Elec. add-in asks the user
     /// first (showing exactly what changes), Clash Manager's own "Enable saving" switch must be on, and it checks for conflicts.
     /// Every handler is called on Revit's main thread (API context); answers may come later, from Clash Manager's own events.
     /// </summary>
@@ -506,7 +506,7 @@ namespace KH.ClashManager.AiConnector
 
         // ================================================================ excel
 
-        /// <summary>KH BIM Tools' Excel writer (set at registration when available): file name, title, columns, rows → path.</summary>
+        /// <summary>KH Elec.'s Excel writer (set at registration when available): file name, title, columns, rows → path.</summary>
         internal static Func<string, string, IList<string>, IEnumerable<IList<object>>, string> WriteExcel;
 
         static readonly string[] ExcelColumns =

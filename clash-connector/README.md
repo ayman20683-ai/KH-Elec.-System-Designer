@@ -2,14 +2,14 @@
 
 <div dir="rtl">
 
-حتة صغيرة بتوصّل **KH Clash Manager** بالـ AI (Claude وغيره) عن طريق الـ add-in بتاع KH BIM Tools.
+حتة صغيرة بتوصّل **KH Clash Manager** بالـ AI (Claude وغيره) عن طريق الـ add-in بتاع KH Elec.
 
 - **KH Clash Manager نفسه مفيش فيه أي تعديل.** الـ connector ده add-in لوحده، بيستخدم الـ public classes بتاعة Clash Manager زي ما هي، فالنتايج بتطلع هي هي اللي بتشوفها في شباك Clash Manager.
-- بيشتغل بس لو **الاتنين** متسطّبين: KH Clash Manager والـ KH BIM Tools add-in. لو واحد منهم مش موجود، مش بيعمل أي حاجة، ومستحيل يوقّف Revit وهو بيفتح.
+- بيشتغل بس لو **الاتنين** متسطّبين: KH Clash Manager والـ add-in بتاع KH Elec. لو واحد منهم مش موجود، مش بيعمل أي حاجة، ومستحيل يوقّف Revit وهو بيفتح.
 - **القراءة مش بتغيّر حاجة:** الـ detection runs بتفضل في الذاكرة بس، وتقارير Navisworks بيقراها وخلاص، والـ isolate والـ hide بيتعملوا في الـ view بشكل مؤقت (Temporary View Mode).
 - **الحفظ في الموديل** (status و assignee و priority و comments، وحفظ run) بيعدّي على 3 حمايات:
   1. لازم زرار **Enable saving** في شباك KH Clash Manager يكون شغّال. الـ AI مش بيقدر يشغّله.
-  2. KH BIM Tools بيطلع لك رسالة تأكيد في Revit فيها اللي هيتغيّر بالظبط.
+  2. الـ add-in بتاع KH Elec. بيطلع لك رسالة تأكيد في Revit فيها اللي هيتغيّر بالظبط.
   3. KH Clash Manager بيكتب اسم مستخدم Revit والوقت، وبيرفض التعديل لو حد تاني غيّر الـ clash في نفس الوقت.
 - حفظ الـ run بيتعمل على خطوتين: **preview** تشوف فيه هيتعمل إيه، وبعدين **save** بنفس الـ preview بالظبط. ولو الموديل اتغيّر في النص، الحفظ بيترفض.
 
@@ -49,13 +49,13 @@ Example: *"اعمل clash بين الـ Ducts والـ Structural Framing في �
 
 ```
 Revit
-├── KH.Revit (KH BIM Tools)           ── AI bridge, Extensions.ExternalCommands.Register(...)
+├── KH.Revit (KH Elec.)               ── AI bridge, Extensions.ExternalCommands.Register(...)
 ├── KH.ClashManager (unchanged)       ── detection, records, Navisworks, navigation
 └── KH.ClashManager.AiConnector       ── after ApplicationInitialized: finds both by name and
                                           registers clash_* through reflection (API version 1)
 ```
 
-- Commands that write register with a `describe` function (second `Register` overload), so the confirmation dialog states the exact change. With an older KH BIM Tools without it, the write commands are simply not offered.
+- Commands that write register with a `describe` function (second `Register` overload), so the confirmation dialog states the exact change. With an older KH Elec. add-in without it, the write commands are simply not offered.
 - Only BCL and Revit types cross between the add-ins (`Action<UIApplication, IDictionary<string, object>, Action<object>, Action<string>>`), so the two never share JSON libraries or each other's types.
 - Results that arrive later (a detection run raised by Clash Manager's own ExternalEvent, a Navisworks file read on a worker thread) complete through the callback. The bridge waits up to 14 minutes.
 

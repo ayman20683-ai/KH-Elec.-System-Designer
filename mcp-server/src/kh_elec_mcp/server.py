@@ -379,7 +379,7 @@ async def revit_list_commands() -> Any:
 
 @mcp.tool(annotations=READ_ONLY)
 async def revit_list_my_tools() -> Any:
-    """The user's own buttons on the KH BIM Tools > My Tools panel."""
+    """The user's own buttons on the My Tools panel (KH Elec. add-in)."""
     return await _revit(revit.call("list_my_tools"))
 
 
@@ -431,7 +431,7 @@ async def _clash(command: str, args: dict[str, Any] | None = None) -> Any:
         if "Unknown command" in str(e):
             raise ToolError(
                 "KH Clash Manager is not connected to the AI bridge in this Revit. Install KH Clash Manager, "
-                "then re-run the KH BIM Tools installer (it adds the AI connector), and restart Revit.") from e
+                "then re-run the KH Elec. installer (it adds the AI connector), and restart Revit.") from e
         raise ToolError(str(e)) from e
 
 

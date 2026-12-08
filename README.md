@@ -68,7 +68,7 @@ This project is for professional engineering use. Please contact the author for 
 ---
 
 ## 🤖 AI Integration
-- [`revit-addin/`](revit-addin/): Revit add-in with a **KH BIM Tools** ribbon tab (Quick Sync, Model Health, Containment Sizer, Takeoff to Excel, My Tools) and a secure local bridge for AI.
+- [`revit-addin/`](revit-addin/): Revit add-in (**KH Elec.** panels: on the KH BIM Tools tab when that add-in is installed, else their own tab) (Quick Sync, Model Health, Containment Sizer, Takeoff to Excel, My Tools) and a secure local bridge for AI.
 - [`clash-connector/`](clash-connector/): connects **KH Clash Manager** to the AI: run clash tests, review saved / Navisworks clashes, zoom to them, all by chat. KH Clash Manager itself is unchanged.
 - [`mcp-server/`](mcp-server/): MCP server that gives any AI model (Claude, ChatGPT, Gemini, Ollama, …) the sizing engine and the live Revit model.
 - [`installer/`](installer/): per-user install, no admin rights; connects Claude automatically.

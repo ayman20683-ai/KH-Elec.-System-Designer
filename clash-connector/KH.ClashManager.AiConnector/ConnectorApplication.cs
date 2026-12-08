@@ -11,8 +11,8 @@ using HandlerType = System.Action<Autodesk.Revit.UI.UIApplication, System.Collec
 namespace KH.ClashManager.AiConnector
 {
     /// <summary>
-    /// Waits until every add-in has started, then - only when BOTH KH Clash Manager and the KH BIM Tools
-    /// add-in (KH.Revit) are loaded - registers the clash commands with the KH BIM Tools AI bridge.
+    /// Waits until every add-in has started, then - only when BOTH KH Clash Manager and the KH Elec.
+    /// add-in (KH.Revit) are loaded - registers the clash commands with the KH Elec. AI bridge.
     /// Either one missing: does nothing. Never fails Revit startup and never touches the model.
     /// </summary>
     public sealed class ConnectorApplication : IExternalApplication
@@ -44,14 +44,14 @@ namespace KH.ClashManager.AiConnector
             {
                 var loaded = AppDomain.CurrentDomain.GetAssemblies();
                 var bridge = loaded.FirstOrDefault(a => a.GetName().Name == BridgeAssembly)?.GetType(BridgeType);
-                if (bridge == null) { Status = "KH BIM Tools (KH.Revit) is not loaded"; return; }
+                if (bridge == null) { Status = "KH Elec. (KH.Revit) is not loaded"; return; }
                 if (!loaded.Any(a => a.GetName().Name == ClashManagerAssembly)) { Status = "KH Clash Manager is not loaded"; return; }
                 var version = bridge.GetField("ApiVersion")?.GetRawConstantValue();
-                if (!(version is int v) || v != 1) { Status = "unsupported KH BIM Tools extension API " + version; return; }
+                if (!(version is int v) || v != 1) { Status = "unsupported KH Elec. extension API " + version; return; }
 
                 var withDescribe = bridge.GetMethod("Register", new[] { typeof(string), typeof(string), typeof(bool), typeof(string), typeof(Func<IDictionary<string, object>, string>), typeof(HandlerType) });
                 var plain = bridge.GetMethod("Register", new[] { typeof(string), typeof(string), typeof(bool), typeof(string), typeof(HandlerType) });
-                if (plain == null && withDescribe == null) { Status = "KH BIM Tools has no Register method"; return; }
+                if (plain == null && withDescribe == null) { Status = "KH Elec. has no Register method"; return; }
                 var writeExcel = bridge.GetMethod("WriteExcel", new[] { typeof(string), typeof(string), typeof(IList<string>), typeof(IEnumerable<IList<object>>) });
                 if (writeExcel != null) SetExcelWriter(writeExcel);
                 Status = "registered " + RegisterAll(withDescribe, plain) + " commands";
@@ -106,7 +106,7 @@ namespace KH.ClashManager.AiConnector
     {
         public string Name;
         public string Description;
-        /// <summary>True: writes to the model. KH BIM Tools asks the user first, showing <see cref="Describe"/>.</summary>
+        /// <summary>True: writes to the model. KH Elec. asks the user first, showing <see cref="Describe"/>.</summary>
         public bool Modifies;
         public Func<IDictionary<string, object>, string> Describe;
         public Action<UIApplication, IDictionary<string, object>, Action<object>, Action<string>> Handler;
