@@ -20,18 +20,23 @@
 | Command | MCP tool | What it does |
 |---|---|---|
 | `clash_sources` | `revit_clash_sources` | Host + links, and the clash categories present in each |
-| `clash_run` | `revit_clash_run` | Hard / clearance test between set A and set B (in memory) |
+| `clash_run` | `revit_clash_run` | Hard / clearance test between set A and set B, or a saved test by name (in memory) |
 | `clash_import_navisworks` | `revit_clash_import_navisworks` | Read a Navisworks clash report (XML) |
 | `clash_summary` | `revit_clash_summary` | Counts by status, test, type, discipline pair, category pair |
 | `clash_list` | `revit_clash_list` | Filtered, paged list (ids `M-0001` model / `R-0001` run / `N-0001` Navisworks) |
 | `clash_show` | `revit_clash_show` | Select / zoom / isolate / hide / reset in the active view |
 | `clash_snapshot` | `revit_clash_snapshot` | PNG of the view framed on a saved clash |
+| `clash_tests` | `revit_clash_tests` | Clash tests saved in the model (Clash Manager's Saved tests) |
+| `clash_save_test` ⚠️ | `revit_clash_save_test` | Save the last run's setup as a reusable test (same name replaces it) |
+| — (MCP side) | `revit_clash_export_excel` | Excel report: Summary + filterable Clashes sheet, status colours |
 | `clash_saving_status` | `revit_clash_saving_status` | Saving switch, model set up or not, stored clashes |
 | `clash_update` ⚠️ | `revit_clash_update` | Status / assignee / priority / append comment on saved clashes (one transaction) |
 | `clash_save_preview` | `revit_clash_save_preview` | What saving the last run would create / update / leave for your decision |
 | `clash_save_run` ⚠️ | `revit_clash_save_run` | Save the last run exactly as previewed |
 
 ⚠️ = writes to the model: Revit asks you first, and KH Clash Manager's "Enable saving" must be on.
+
+Example: *"شغّل التست المحفوظ Ducts vs Beams، وطلّعلي تقرير Excel بالـ clashes الجديدة بس."*
 
 Example: *"خلّي كل الـ clashes بين الـ Cable Trays والـ Beams اللي في Level 02 بـ status Reviewed، وأسندها لأحمد."*
 

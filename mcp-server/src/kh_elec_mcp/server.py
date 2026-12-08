@@ -23,7 +23,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from . import calculations as calc
-from .bridges.excel import export_report
+from .bridges.excel import export_clash_report, export_report
 from .bridges.revit import RevitBridge, RevitBridgeError
 
 INSTRUCTIONS = """\
@@ -440,16 +440,21 @@ async def revit_clash_sources() -> Any:
 
 @mcp.tool(annotations=READ_ONLY)
 async def revit_clash_run(
-    a: ClashSet,
-    b: ClashSet,
+    a: ClashSet | None = None,
+    b: ClashSet | None = None,
     name: Annotated[str, Field(description="Test name, e.g. 'Ducts vs Beams L02'")] = "AI clash test",
     type: Literal["hard", "clearance"] = "hard",
     clearance_mm: Annotated[float | None, Field(gt=0, le=10000, description="Required for clearance tests")] = None,
+    test: Annotated[str | None, Field(description="Run a test saved in the model (revit_clash_tests) instead of a, b, type")] = None,
 ) -> Any:
-    """KH Clash Manager: run a clash detection test between set A and set B (host and/or links).
-    Results stay in memory (nothing is saved to the model); review them with
+    """KH Clash Manager: run a clash detection test between set A and set B (host and/or links),
+    or a saved test by name. Results stay in memory (nothing is saved to the model); review them with
     revit_clash_summary / revit_clash_list using source='run'. Large models can take minutes.
     An incomplete run never means the unchecked pairs are clash-free: say so if 'complete' is false."""
+    if test:
+        return await _clash("clash_run", {"test": test})
+    if a is None or b is None:
+        raise ToolError("Give both a and b (sets to check), or test (a saved test name).")
     if type == "clearance" and clearance_mm is None:
         raise ToolError("clearance_mm is required for a clearance test.")
     return await _clash("clash_run", _args(
@@ -549,6 +554,55 @@ async def revit_clash_save_run(
     """KH Clash Manager: save the last clash run to the model exactly as previewed. Refused if the
     model changed since the preview. The user confirms in Revit."""
     return await _clash("clash_save_run", {"preview_hash": preview_hash})
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_clash_tests() -> Any:
+    """KH Clash Manager: clash tests saved in the model (name, type, sets A and B).
+    Run one with revit_clash_run(test=name)."""
+    return await _clash("clash_tests")
+
+
+@mcp.tool(annotations=MODIFIES)
+async def revit_clash_save_test(
+    name: Annotated[str | None, Field(max_length=100, description="Test name; default = the last run's name. Same name replaces it")] = None,
+) -> Any:
+    """KH Clash Manager: save the last revit_clash_run setup (type, sets A and B) as a reusable
+    test in the model. The user confirms in Revit."""
+    return await _clash("clash_save_test", _args(name=name))
+
+
+MAX_EXPORT_CLASHES = 20000
+
+
+@mcp.tool(annotations=WRITES_FILE)
+async def revit_clash_export_excel(
+    source: ClashSource = "model",
+    status: Annotated[str | None, Field(description="New, Active, Reviewed, Approved or Resolved")] = None,
+    test: str | None = None,
+    discipline: str | None = None,
+    category: str | None = None,
+    search: str | None = None,
+    file_name: str = "clash-report.xlsx",
+    title: str = "",
+) -> dict[str, Any]:
+    """KH Clash Manager: Excel clash report in the export folder (KH_EXPORT_DIR): a Summary sheet
+    (counts by status, test, disciplines, categories) and a filterable Clashes sheet with both
+    elements, ids, assignee, priority and comments. Same filters as revit_clash_list."""
+    filters = _args(status=status, test=test, discipline=discipline, category=category, search=search)
+    summary = await _clash("clash_summary", {"source": source})
+    clashes: list[dict[str, Any]] = []
+    while len(clashes) < MAX_EXPORT_CLASHES:
+        page = await _clash("clash_list", {"source": source, **filters, "limit": 500, "offset": len(clashes)})
+        rows = page.get("clashes") or []
+        clashes.extend(rows)
+        if not rows or len(clashes) >= page.get("matching", 0):
+            break
+    name = Path(file_name).name  # never write outside the export folder
+    if not name.lower().endswith(".xlsx"):
+        name += ".xlsx"
+    path = export_clash_report(summary, clashes, _export_dir() / name, title, filters)
+    return {"path": str(path), "clashes": len(clashes), "truncated": len(clashes) >= MAX_EXPORT_CLASHES}
 
 
 # ------------------------------------------------------------------ resources & prompts

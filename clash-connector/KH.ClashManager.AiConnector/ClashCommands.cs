@@ -38,7 +38,9 @@ namespace KH.ClashManager.AiConnector
         public static IEnumerable<ClashCommand> All()
         {
             yield return Cmd("clash_sources", "Host model and links that can be checked, with the clash categories present in each.", Sources);
-            yield return Cmd("clash_run", "Run a clash detection test (in memory, nothing saved). Args: name, type hard|clearance, clearance_mm, a {sources[], categories[]}, b {sources[], categories[]}. Sources and categories by name or id.", RunDetection);
+            yield return Cmd("clash_run", "Run a clash detection test (in memory, nothing saved). Args: test (name of a saved test) OR name, type hard|clearance, clearance_mm, a {sources[], categories[]}, b {sources[], categories[]}. Sources and categories by name or id.", RunDetection);
+            yield return Cmd("clash_tests", "Clash tests saved in the model (KH Clash Manager 'Saved tests'): name, type, sets A and B.", Tests);
+            yield return Cmd("clash_save_test", "Save the last clash_run's setup as a reusable test in the model (same name replaces it). Args: name (optional).", SaveTest, DescribeSaveTest);
             yield return Cmd("clash_import_navisworks", "Read a Navisworks clash report (XML) for review. Args: path.", ImportNavisworks);
             yield return Cmd("clash_summary", "Clash counts by status, test, type and discipline pair. Args: " + SourceArg + ", refresh.", Summary);
             yield return Cmd("clash_list", "List clashes with filters. Args: " + SourceArg + ", status, test, discipline, category, search, limit (50), offset.", ListClashes);
@@ -80,6 +82,8 @@ namespace KH.ClashManager.AiConnector
         /// <summary>Shared by detection and saving: SaveService saves runs it finds here (only runs with a trusted model key are kept).</summary>
         static readonly DetectionRunStore Runs = new DetectionRunStore();
         static readonly Dictionary<string, (string RunId, string Test)> LastRun = new Dictionary<string, (string, string)>();
+        static readonly Dictionary<string, DetectionRequest> LastRequest = new Dictionary<string, DetectionRequest>();
+        static DetectionRequest _lastRequestAnyModel;   // for the confirmation text only
         static readonly Dictionary<string, (string RunId, string Hash, string Summary, bool Rebaseline, bool ResolveDeleted)> LastPreview =
             new Dictionary<string, (string, string, string, bool, bool)>();
 
@@ -198,6 +202,30 @@ namespace KH.ClashManager.AiConnector
         {
             var doc = ActiveDocument(app);
             var key = DocKey(doc);
+            var service = DetectionSvc();
+
+            var savedName = Str(args, "test");
+            if (savedName != null)
+            {
+                SaveSvc().ListTests(saved =>
+                {
+                    try
+                    {
+                        if (saved.Error.Length > 0) { fail("Saved tests could not be read: " + saved.Error); return; }
+                        var def = saved.Tests.FirstOrDefault(t => t.Id == savedName)
+                                  ?? saved.Tests.FirstOrDefault(t => t.Name.Equals(savedName.Trim(), StringComparison.OrdinalIgnoreCase));
+                        if (def == null)
+                        {
+                            fail("No saved test '" + savedName + "'. Saved tests: " + (saved.Tests.Count == 0 ? "none" : string.Join(", ", saved.Tests.Select(t => t.Name))));
+                            return;
+                        }
+                        StartRun(service, def.ToRequest(), key, done, fail);
+                    }
+                    catch (Exception ex) { fail(ex.Message); }
+                });
+                return;
+            }
+
             var name = Str(args, "name") ?? "AI clash test";
             var typeText = (Str(args, "type") ?? "hard").Trim().ToLowerInvariant();
             if (typeText != "hard" && typeText != "clearance") throw new ArgumentException("type must be 'hard' or 'clearance'.");
@@ -205,45 +233,134 @@ namespace KH.ClashManager.AiConnector
             var clearance = type == ClashType.Clearance ? Dbl(args, "clearance_mm", 0) : 0;
             if (type == ClashType.Clearance && (clearance <= 0 || clearance > DetectionRunInfo.MaxClearanceMm))
                 throw new ArgumentException("clearance_mm must be more than 0 and at most " + DetectionRunInfo.MaxClearanceMm + " mm.");
-            var a = Obj(args, "a") ?? throw new ArgumentException("a is required: {sources: [...], categories: [...]}.");
-            var b = Obj(args, "b") ?? throw new ArgumentException("b is required: {sources: [...], categories: [...]}.");
+            var a = Obj(args, "a") ?? throw new ArgumentException("a is required: {sources: [...], categories: [...]}, or give test (a saved test name).");
+            var b = Obj(args, "b") ?? throw new ArgumentException("b is required: {sources: [...], categories: [...]}, or give test (a saved test name).");
 
-            var service = DetectionSvc();
             service.RequestSources(cat =>
             {
                 try
                 {
                     if (cat.HasError) { fail(cat.Error); return; }
-                    var request = new DetectionRequest(name, type, clearance, Set(cat, a, "a"), Set(cat, b, "b"));
-                    service.Run(request, null, outcome =>
+                    StartRun(service, new DetectionRequest(name, type, clearance, Set(cat, a, "a"), Set(cat, b, "b")), key, done, fail);
+                }
+                catch (Exception ex) { fail(ex.Message); }
+            });
+        }
+
+        static void StartRun(DetectionService service, DetectionRequest request, string key, Action<object> done, Action<string> fail)
+        {
+            service.Run(request, null, outcome =>
+            {
+                try
+                {
+                    if (outcome.Status != DetectionRunStatus.Completed) { fail("Clash run " + outcome.Status.ToString().ToLowerInvariant() + ": " + outcome.Message); return; }
+                    var items = DetectionSessionAdapter.Build(outcome, DateTime.UtcNow);
+                    Store(key, "run", items);
+                    lock (Lock)
                     {
-                        try
+                        LastRun[key] = (outcome.RunId, request.TestName);
+                        LastRequest[key] = request;
+                        _lastRequestAnyModel = request;
+                        LastPreview.Remove(key);
+                    }
+                    done(new
+                    {
+                        test = request.TestName,
+                        type = request.TypeText,
+                        complete = outcome.IsComplete,
+                        verification = outcome.Verification,
+                        verification_reasons = outcome.VerificationReasons,
+                        elements_a = outcome.ElementsA,
+                        elements_b = outcome.ElementsB,
+                        clashes = items.Count,
+                        seconds = Math.Round(outcome.Elapsed.TotalSeconds, 1),
+                        notes = outcome.Notes,
+                        warning = outcome.IsComplete ? null : "The run is incomplete: pairs that were not checked are NOT clash-free.",
+                        saved = false,
+                        can_be_saved = outcome.HostKeyTrusted,
+                        next = outcome.HostKeyTrusted
+                            ? "Use clash_summary / clash_list with source 'run'. To keep the clashes: clash_save_preview, then clash_save_run. To reuse the setup: clash_save_test."
+                            : "Use clash_summary / clash_list with source 'run'. This model is not set up in KH Clash Manager, so the run cannot be saved until it is (Set up model in its window).",
+                    });
+                }
+                catch (Exception ex) { fail(ex.Message); }
+            });
+        }
+
+        // ========================================================= saved tests
+
+        static void Tests(UIApplication app, IDictionary<string, object> args, Action<object> done, Action<string> fail)
+        {
+            ActiveDocument(app);
+            SaveSvc().ListTests(saved =>
+            {
+                if (saved.Error.Length > 0) { fail("Saved tests could not be read: " + saved.Error); return; }
+                // Show link names instead of instance ids where the link is still in the model.
+                DetectionSvc().RequestSources(cat =>
+                {
+                    string SourceName(string id) => cat.HasError ? id : cat.Sources.FirstOrDefault(x => x.Id == id)?.Name ?? (id + " (not in the model now)");
+                    object SetOf(DetectionSetSpec set) => set == null ? null : new
+                    {
+                        sources = set.SourceIds.Select(SourceName).ToList(),
+                        categories = set.Categories.Select(DetectionCategories.Label).ToList(),
+                    };
+                    done(new
+                    {
+                        tests = saved.Tests.Select(t => new
                         {
-                            if (outcome.Status != DetectionRunStatus.Completed) { fail("Clash run " + outcome.Status.ToString().ToLowerInvariant() + ": " + outcome.Message); return; }
-                            var items = DetectionSessionAdapter.Build(outcome, DateTime.UtcNow);
-                            Store(key, "run", items);
-                            lock (Lock) { LastRun[key] = (outcome.RunId, request.TestName); LastPreview.Remove(key); }
-                            done(new
-                            {
-                                test = request.TestName,
-                                type = request.TypeText,
-                                complete = outcome.IsComplete,
-                                verification = outcome.Verification,
-                                verification_reasons = outcome.VerificationReasons,
-                                elements_a = outcome.ElementsA,
-                                elements_b = outcome.ElementsB,
-                                clashes = items.Count,
-                                seconds = Math.Round(outcome.Elapsed.TotalSeconds, 1),
-                                notes = outcome.Notes,
-                                warning = outcome.IsComplete ? null : "The run is incomplete: pairs that were not checked are NOT clash-free.",
-                                saved = false,
-                                can_be_saved = outcome.HostKeyTrusted,
-                                next = outcome.HostKeyTrusted
-                                    ? "Use clash_summary / clash_list with source 'run'. To keep the clashes: clash_save_preview, then clash_save_run."
-                                    : "Use clash_summary / clash_list with source 'run'. This model is not set up in KH Clash Manager, so the run cannot be saved until it is (Set up model in its window).",
-                            });
-                        }
-                        catch (Exception ex) { fail(ex.Message); }
+                            name = t.Name,
+                            type = t.Type == ClashType.Clearance ? "Clearance " + t.ClearanceMm.ToString("0.###", CultureInfo.InvariantCulture) + " mm" : "Hard",
+                            a = SetOf(t.SetA),
+                            b = SetOf(t.SetB),
+                            created = NullIfEmpty(t.CreatedUtc),
+                            created_by = NullIfEmpty(t.CreatedBy),
+                        }).ToList(),
+                        problems = saved.Problems,
+                        next = "Run one with clash_run {test: name}.",
+                    });
+                });
+            });
+        }
+
+        static string SetText(DetectionSetSpec set) =>
+            set == null ? "?" : string.Join(", ", set.Categories.Select(DetectionCategories.Label)) + " (" + set.SourceIds.Count + " source(s))";
+
+        static string DescribeSaveTest(IDictionary<string, object> args)
+        {
+            DetectionRequest r;
+            lock (Lock) r = _lastRequestAnyModel;
+            if (r == null) return "Save a clash test in the model (there is no clash run yet: it will be refused).";
+            var name = Str(args, "name") ?? r.TestName;
+            return "Save clash test '" + name + "' in the model (" + r.TypeText + "; A: " + SetText(r.SetA) + "; B: " + SetText(r.SetB) + "). A saved test with the same name is replaced.";
+        }
+
+        static void SaveTest(UIApplication app, IDictionary<string, object> args, Action<object> done, Action<string> fail)
+        {
+            var doc = ActiveDocument(app);
+            var key = DocKey(doc);
+            DetectionRequest last;
+            lock (Lock) if (!LastRequest.TryGetValue(key, out last)) throw new InvalidOperationException("No clash_run in this session for this model yet: run the test first, then save it.");
+            var name = (Str(args, "name") ?? last.TestName).Trim();
+            if (name.Length == 0 || name.Length > 100) throw new ArgumentException("name must be 1–100 characters.");
+            var request = new DetectionRequest(name, last.Type, last.ClearanceMm, last.SetA, last.SetB);
+            var user = doc.Application.Username ?? "";
+            var svc = SaveSvc();
+            if (!svc.SavingEnabled) throw new InvalidOperationException(SaveMessages.SavingOff);
+
+            svc.ListTests(saved =>
+            {
+                try
+                {
+                    if (saved.Error.Length > 0) { fail("Saved tests could not be read: " + saved.Error); return; }
+                    var existing = saved.Tests.FirstOrDefault(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+                    var id = existing != null && Guid.TryParse(existing.Id, out var g) ? g : Guid.NewGuid();
+                    var def = TestDefinition.FromRequest(request, id, DateTime.UtcNow, user);
+                    var problems = TestDefinitionCodec.Validate(def);
+                    if (problems.Count > 0) { fail("The test cannot be saved: " + string.Join("; ", problems)); return; }
+                    svc.SaveTest(def, o =>
+                    {
+                        if (o.Status != SaveStatus.Saved && o.Status != SaveStatus.NothingToSave) { fail(o.Message + (o.Details.Count > 0 ? " " + string.Join("; ", o.Details.Take(5)) : "")); return; }
+                        done(new { test = name, replaced = existing != null, message = o.Message, next = "Run it any time with clash_run {test: '" + name + "'}." });
                     });
                 }
                 catch (Exception ex) { fail(ex.Message); }

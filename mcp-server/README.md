@@ -47,6 +47,8 @@
 | `revit_clash_summary` / `revit_clash_list` | ملخص وقائمة للـ clashes المحفوظة في الموديل، أو آخر run، أو تقرير Navisworks |
 | `revit_clash_import_navisworks` | قراءة تقرير Navisworks (XML) |
 | `revit_clash_show` / `revit_clash_snapshot` | إظهار الـ clash في الـ view (select / zoom / isolate)، أو حفظ صورة PNG ليها |
+| `revit_clash_tests` / `revit_clash_save_test` ⚠️ | الـ clash tests المحفوظة في الموديل، وحفظ setup آخر run كـ test تقدر تشغّله تاني بالاسم |
+| `revit_clash_export_excel` | تقرير Excel: شيت ملخص، وشيت بكل الـ clashes تقدر تعمل عليه filter، وكل status بلون |
 | `revit_clash_saving_status` | هل KH Clash Manager يقدر يحفظ في الموديل ده ولا لأ |
 | `revit_clash_update` ⚠️ | تغيير الـ status والـ assignee والـ priority، أو إضافة comment للـ clashes المحفوظة |
 | `revit_clash_save_preview` / `revit_clash_save_run` ⚠️ | معاينة حفظ آخر run، وبعدين حفظه بنفس المعاينة بالظبط |

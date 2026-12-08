@@ -11,6 +11,7 @@ class FakeRevit:
     def __init__(self):
         self.calls, self.tokens = [], []
         self.reply = None
+        self.queue = []  # scripted replies, used in order before `reply`
 
 
 @pytest.fixture
@@ -22,7 +23,7 @@ def fake_revit(tmp_path, monkeypatch):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             state.calls.append(body)
             state.tokens.append(self.headers.get("X-KH-Token"))
-            reply = state.reply or {"ok": True, "result": {"echo": body["command"]}}
+            reply = (state.queue.pop(0) if state.queue else None) or state.reply or {"ok": True, "result": {"echo": body["command"]}}
             data = json.dumps(reply).encode()
             self.send_response(200 if reply.get("ok") else 400)
             self.send_header("Content-Type", "application/json")

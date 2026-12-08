@@ -145,3 +145,31 @@ async def test_clash_saving_tools(fake_revit):
         assert len(fake_revit.calls) == n
         await client.call_tool("revit_clash_save_run", {"preview_hash": "abc"})
         assert fake_revit.calls[-1] == {"command": "clash_save_run", "args": {"preview_hash": "abc"}}
+
+
+async def test_clash_saved_tests_and_excel(fake_revit, tmp_path, monkeypatch):
+    async with Client(mcp) as client:
+        await client.call_tool("revit_clash_run", {"test": "Ducts vs Beams"})
+        assert fake_revit.calls[-1] == {"command": "clash_run", "args": {"test": "Ducts vs Beams"}}
+        n = len(fake_revit.calls)
+        assert (await client.call_tool("revit_clash_run", {"a": {"categories": ["Ducts"]}})).is_error
+        assert len(fake_revit.calls) == n
+
+    monkeypatch.setenv("KH_EXPORT_DIR", str(tmp_path / "out"))
+    rows = [{"id": f"M-{i:04d}", "status": "New" if i % 2 else "Reviewed", "test": "T1",
+             "a": {"category": "Ducts", "name": "Duct", "element_id": i}, "b": {"category": "Beams"}} for i in range(1, 701)]
+    fake_revit.queue = [
+        {"ok": True, "result": {"source": "model", "total": 700, "by_status": [{"name": "New", "count": 350}]}},
+        {"ok": True, "result": {"matching": 700, "clashes": rows[:500]}},
+        {"ok": True, "result": {"matching": 700, "clashes": rows[500:]}},
+    ]
+    async with Client(mcp) as client:
+        res = await client.call_tool("revit_clash_export_excel", {"file_name": "../evil"})
+    assert not res.is_error, res.content
+    out = res.structured_content
+    assert out["clashes"] == 700 and out["path"].endswith("evil.xlsx") and str(tmp_path / "out") in out["path"]
+    assert [c["args"]["offset"] for c in fake_revit.calls if c["command"] == "clash_list"] == [0, 500]
+
+    from openpyxl import load_workbook
+    wb = load_workbook(out["path"])
+    assert wb["Clashes"].max_row == 701 and wb["Clashes"]["A2"].value == "M-0001"
