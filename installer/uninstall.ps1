@@ -18,5 +18,5 @@ foreach ($c in $configs) {
         [IO.File]::WriteAllText($c, ($config | ConvertTo-Json -Depth 20), $Utf8)
     }
 }
-if (Get-Command claude -ErrorAction SilentlyContinue) { claude mcp remove --scope user kh-elec 2>$null | Out-Null }
+if (Get-Command claude -ErrorAction SilentlyContinue) { & claude mcp remove --scope user kh-elec *> $null }
 Write-Host 'KH Elec. removed (KH Clash Manager itself was not touched). (My Tools and exports were kept in %LOCALAPPDATA%\KH-Elec and Documents\KH-Elec.)'

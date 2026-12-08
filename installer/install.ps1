@@ -117,9 +117,20 @@ foreach ($c in $desktopConfigs) {
 }
 
 if (Get-Command claude -ErrorAction SilentlyContinue) {
-    claude mcp remove --scope user kh-elec 2>$null | Out-Null
-    claude mcp add --scope user kh-elec -- "$server"
-    Write-Host '  Claude Code: registered (user scope)'
+    # Windows PowerShell turns a native tool's stderr into an error, which 'Stop' would make fatal
+    # ("No MCP server named kh-elec" on a first install is expected): relax it for these two calls.
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & claude mcp remove --scope user kh-elec *> $null
+        & claude mcp add --scope user kh-elec -- "$server" *> $null
+        if ($LASTEXITCODE -eq 0) { Write-Host '  Claude Code: registered (user scope)' }
+        else { Write-Warning "Claude Code: not registered. Run: claude mcp add --scope user kh-elec -- `"$server`"" }
+    } catch {
+        Write-Warning "Claude Code: not registered ($($_.Exception.Message))"
+    } finally {
+        $ErrorActionPreference = $prev
+    }
 }
 
 Step 'Done'
