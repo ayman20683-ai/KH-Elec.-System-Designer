@@ -52,6 +52,8 @@ namespace KH.ClashManager.AiConnector
                 var withDescribe = bridge.GetMethod("Register", new[] { typeof(string), typeof(string), typeof(bool), typeof(string), typeof(Func<IDictionary<string, object>, string>), typeof(HandlerType) });
                 var plain = bridge.GetMethod("Register", new[] { typeof(string), typeof(string), typeof(bool), typeof(string), typeof(HandlerType) });
                 if (plain == null && withDescribe == null) { Status = "KH BIM Tools has no Register method"; return; }
+                var writeExcel = bridge.GetMethod("WriteExcel", new[] { typeof(string), typeof(string), typeof(IList<string>), typeof(IEnumerable<IList<object>>) });
+                if (writeExcel != null) SetExcelWriter(writeExcel);
                 Status = "registered " + RegisterAll(withDescribe, plain) + " commands";
             }
             catch (Exception ex)
@@ -80,6 +82,11 @@ namespace KH.ClashManager.AiConnector
             }
             return count;
         }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void SetExcelWriter(MethodInfo m) =>
+            ClashCommands.WriteExcel = (Func<string, string, IList<string>, IEnumerable<IList<object>>, string>)
+                Delegate.CreateDelegate(typeof(Func<string, string, IList<string>, IEnumerable<IList<object>>, string>), m);
 
         /// <summary>Clash Manager is already loaded by its own add-in; hand that copy back instead of loading a second one.</summary>
         static Assembly ResolveClashManager(object sender, ResolveEventArgs args)

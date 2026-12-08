@@ -29,12 +29,15 @@
 | `clash_tests` | `revit_clash_tests` | Clash tests saved in the model (Clash Manager's Saved tests) |
 | `clash_save_test` ⚠️ | `revit_clash_save_test` | Save the last run's setup as a reusable test (same name replaces it) |
 | — (MCP side) | `revit_clash_export_excel` | Excel report: Summary + filterable Clashes sheet, status colours |
+| `clash_export_excel` | (My Tools step) | Excel report written inside Revit, to Documents\KH-Elec\Exports, so a button works without the AI |
 | `clash_saving_status` | `revit_clash_saving_status` | Saving switch, model set up or not, stored clashes |
 | `clash_update` ⚠️ | `revit_clash_update` | Status / assignee / priority / append comment on saved clashes (one transaction) |
 | `clash_save_preview` | `revit_clash_save_preview` | What saving the last run would create / update / leave for your decision |
 | `clash_save_run` ⚠️ | `revit_clash_save_run` | Save the last run exactly as previewed |
 
 ⚠️ = writes to the model: Revit asks you first, and KH Clash Manager's "Enable saving" must be on.
+
+Example: *"اعملّي زرار في My Tools اسمه Weekly Clash، يشغّل التست Ducts vs Beams ويطلّع Excel بالـ clashes الجديدة."*
 
 Example: *"شغّل التست المحفوظ Ducts vs Beams، وطلّعلي تقرير Excel بالـ clashes الجديدة بس."*
 

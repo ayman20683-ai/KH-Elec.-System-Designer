@@ -15,8 +15,20 @@ namespace KH.Revit
 
         public static BridgeServer Bridge { get; private set; }
 
+        /// <summary>Runs work on Revit's main thread from anywhere (AI bridge, My Tools steps that finish later).</summary>
+        public static RevitDispatcher Dispatcher { get; private set; }
+
         public Result OnStartup(UIControlledApplication app)
         {
+            try
+            {
+                Dispatcher = new RevitDispatcher();
+            }
+            catch (Exception e)
+            {
+                Log.Error("Dispatcher failed", e);
+            }
+
             try
             {
                 RibbonBuilder.Build(app, TabName);
@@ -28,7 +40,7 @@ namespace KH.Revit
 
             try
             {
-                Bridge = new BridgeServer(new RevitDispatcher(), app.ControlledApplication.VersionNumber);
+                Bridge = new BridgeServer(Dispatcher ?? throw new InvalidOperationException("no dispatcher"), app.ControlledApplication.VersionNumber);
                 Bridge.Start();
             }
             catch (Exception e)

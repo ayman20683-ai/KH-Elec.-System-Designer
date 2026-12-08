@@ -393,7 +393,11 @@ async def revit_add_my_tool(
 ) -> Any:
     """Save a job the user repeats as a permanent one-click button in Revit (My Tools panel).
     It then runs without the AI. Offer this when the user asks for the same thing twice.
-    The same name replaces an existing button. The user confirms in Revit."""
+    The same name replaces an existing button. The user confirms in Revit.
+    KH Clash Manager steps work too, e.g. a weekly clash check:
+    [{command: clash_run, args: {test: 'Ducts vs Beams'}},
+     {command: clash_export_excel, args: {source: 'run', status: 'New'}}]
+    (clash commands that change the model cannot be button steps)."""
     return await _revit(revit.call("add_my_tool", _args(
         name=name, description=description, icon_text=icon_text, color=color,
         steps=[s.model_dump() for s in steps])))

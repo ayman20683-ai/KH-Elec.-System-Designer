@@ -74,6 +74,16 @@ namespace KH.Revit.Extensions
             return true;
         }
 
+        /// <summary>
+        /// Writes one table to a new Excel workbook in the user's KH-Elec\Exports folder (Documents) and returns the file
+        /// path, the same way the add-in's own takeoffs do. Cells: strings, numbers, bools or null. Any thread.
+        /// </summary>
+        public static string WriteExcel(string fileName, string title, IList<string> columns, IEnumerable<IList<object>> rows)
+        {
+            if (columns == null || columns.Count == 0) throw new ArgumentException("columns are required");
+            return ExcelWriter.WriteTable(string.IsNullOrWhiteSpace(fileName) ? "export" : fileName, title ?? "", columns, rows ?? new List<IList<object>>());
+        }
+
         /// <summary>JSON → plain .NET values (Dictionary, List, string, long, double, bool, null).</summary>
         static object ToPlain(JToken token)
         {

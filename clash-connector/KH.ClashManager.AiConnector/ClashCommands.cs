@@ -46,6 +46,8 @@ namespace KH.ClashManager.AiConnector
             yield return Cmd("clash_list", "List clashes with filters. Args: " + SourceArg + ", status, test, discipline, category, search, limit (50), offset.", ListClashes);
             yield return Cmd("clash_show", "Show a clash in the active view. Args: id, source, action select|zoom|isolate|hide|reset (isolate/hide are temporary view modes).", Show);
             yield return Cmd("clash_snapshot", "Save a PNG of the active view framed on a clash (needs a clash saved in the model). Args: id, source.", Snapshot);
+            if (WriteExcel != null)
+                yield return Cmd("clash_export_excel", "Excel report of clashes in Documents\\KH-Elec\\Exports (works in My Tools buttons). Args: " + SourceArg + ", status, test, discipline, category, search, file_name, title.", ExportExcel);
             yield return Cmd("clash_saving_status", "Whether KH Clash Manager can save to this model: saving switch, model identity, stored records.", SavingStatus);
             yield return Cmd("clash_update", "Change saved clashes (source model): status Active|Reviewed|Approved|Resolved, assigned_to, priority none|low|medium|high, comment (appended). Args: ids[].", Update, DescribeUpdate);
             yield return Cmd("clash_save_preview", "What saving the last clash_run to the model would do (creates, updates, decisions). Args: rebaseline, resolve_deleted. Returns preview_hash.", PreviewSave);
@@ -468,23 +470,9 @@ namespace KH.ClashManager.AiConnector
         static void ListClashes(UIApplication app, IDictionary<string, object> args, Action<object> done, Action<string> fail)
         {
             var items = Items(app, args, out var source);
-            var status = Str(args, "status");
-            var test = Str(args, "test");
-            var discipline = Str(args, "discipline");
-            var category = Str(args, "category");
-            var search = Str(args, "search");
             var limit = Math.Max(1, Math.Min(500, Int(args, "limit", 50)));
             var offset = Math.Max(0, Int(args, "offset", 0));
-
-            bool Has(string value, string part) => part == null || (value ?? "").IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;
-            var hits = items.Select((c, i) => (c, i)).Where(x =>
-                    (status == null || string.Equals(x.c.StatusText, status, StringComparison.OrdinalIgnoreCase))
-                    && Has(x.c.TestName, test)
-                    && (discipline == null || Has(x.c.ElementA?.Discipline, discipline) || Has(x.c.ElementB?.Discipline, discipline))
-                    && (category == null || Has(x.c.ElementA?.Category, category) || Has(x.c.ElementB?.Category, category))
-                    && (search == null || Has(x.c.Description, search) || Has(x.c.Comments, search) || Has(x.c.AssignedTo, search)
-                        || Has(x.c.ElementA?.Name, search) || Has(x.c.ElementB?.Name, search)))
-                .ToList();
+            var hits = Filter(items, args);
 
             done(new
             {
@@ -495,6 +483,56 @@ namespace KH.ClashManager.AiConnector
                 returned = Math.Max(0, Math.Min(limit, hits.Count - offset)),
                 clashes = hits.Skip(offset).Take(limit).Select(x => Row(x.c, source, x.i)).ToList(),
             });
+        }
+
+        /// <summary>Clashes matching status / test / discipline / category / search (any may be missing), with their list index.</summary>
+        static List<(ClashItem c, int i)> Filter(List<ClashItem> items, IDictionary<string, object> args)
+        {
+            var status = Str(args, "status");
+            var test = Str(args, "test");
+            var discipline = Str(args, "discipline");
+            var category = Str(args, "category");
+            var search = Str(args, "search");
+            bool Has(string value, string part) => part == null || (value ?? "").IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;
+            return items.Select((c, i) => (c, i)).Where(x =>
+                    (status == null || string.Equals(x.c.StatusText, status, StringComparison.OrdinalIgnoreCase))
+                    && Has(x.c.TestName, test)
+                    && (discipline == null || Has(x.c.ElementA?.Discipline, discipline) || Has(x.c.ElementB?.Discipline, discipline))
+                    && (category == null || Has(x.c.ElementA?.Category, category) || Has(x.c.ElementB?.Category, category))
+                    && (search == null || Has(x.c.Description, search) || Has(x.c.Comments, search) || Has(x.c.AssignedTo, search)
+                        || Has(x.c.ElementA?.Name, search) || Has(x.c.ElementB?.Name, search)))
+                .ToList();
+        }
+
+        // ================================================================ excel
+
+        /// <summary>KH BIM Tools' Excel writer (set at registration when available): file name, title, columns, rows → path.</summary>
+        internal static Func<string, string, IList<string>, IEnumerable<IList<object>>, string> WriteExcel;
+
+        static readonly string[] ExcelColumns =
+        {
+            "ID", "Status", "Test", "Type", "Distance",
+            "A Category", "A Element", "A ID", "A Discipline", "A Source",
+            "B Category", "B Element", "B ID", "B Discipline", "B Source",
+            "Assigned to", "Priority", "Description", "Comments", "Clash key",
+        };
+
+        static void ExportExcel(UIApplication app, IDictionary<string, object> args, Action<object> done, Action<string> fail)
+        {
+            var items = Items(app, args, out var source);
+            var hits = Filter(items, args);
+            var title = Str(args, "title") ?? "KH Clash Manager - " + source + " clashes";
+            var fileName = Str(args, "file_name") ?? "clash-report-" + source + "-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture);
+            var rows = hits.Select(x => (IList<object>)new object[]
+            {
+                Handle(source, x.i), x.c.StatusText, NullIfEmpty(x.c.TestName), x.c.ClashType, NullIfEmpty(x.c.DistanceText),
+                x.c.ElementA?.Category, x.c.ElementA?.Name, x.c.ElementA != null && x.c.ElementA.HasElementId ? (object)x.c.ElementA.ElementId : null, x.c.ElementA?.Discipline, x.c.ElementA?.SourceText,
+                x.c.ElementB?.Category, x.c.ElementB?.Name, x.c.ElementB != null && x.c.ElementB.HasElementId ? (object)x.c.ElementB.ElementId : null, x.c.ElementB?.Discipline, x.c.ElementB?.SourceText,
+                NullIfEmpty(x.c.AssignedTo), x.c.Priority > 0 ? PriorityNames[Math.Min(3, x.c.Priority)] : null,
+                NullIfEmpty(x.c.Description), NullIfEmpty(x.c.Comments), x.c.SessionOnlyKey ? null : NullIfEmpty(x.c.ClashKey),
+            }).ToList();
+            var path = WriteExcel(fileName, title + " (" + hits.Count + " of " + items.Count + ")", ExcelColumns, rows);
+            done(new { path, clashes = hits.Count, total = items.Count, source });
         }
 
         static object Row(ClashItem c, string source, int index) => new
