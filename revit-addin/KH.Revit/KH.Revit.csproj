@@ -57,6 +57,10 @@
     <PackageReference Include="Nice3point.Revit.Api.RevitAPI" Version="$(RevitVersion).*" ExcludeAssets="runtime" />
     <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" Version="$(RevitVersion).*" ExcludeAssets="runtime" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
-    <PackageReference Include="ClosedXML" Version="0.105.1" />
+  </ItemGroup>
+
+  <!-- Excel files are written with the framework's zip classes (no Excel library: other add-ins load conflicting versions). -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Reference Include="System.IO.Compression" />
   </ItemGroup>
 </Project>
