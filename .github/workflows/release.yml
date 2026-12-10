@@ -62,8 +62,6 @@ jobs:
 
       # ------------------------------------------------------------ Revit
       - name: KH Clash Manager reference DLLs (for compiling the connector only)
-        id: clashrefs
-        continue-on-error: true
         run: ./installer/ci-clash-refs.ps1
 
       - name: Revit add-in (Revit 2024-2027) and KH Clash Manager connector

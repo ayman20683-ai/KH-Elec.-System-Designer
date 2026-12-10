@@ -23,9 +23,10 @@ $root = $props.DirectoryName
 # Download the packages into the normal NuGet cache with a throw-away project.
 $dl = Join-Path $Work '_download'
 New-Item -ItemType Directory -Force -Path $dl | Out-Null
-$items = ($api.Values | ForEach-Object {
-    "<PackageDownload Include=`"Nice3point.Revit.Api.RevitAPI`" Version=`"[$_]`" />" +
-    "<PackageDownload Include=`"Nice3point.Revit.Api.RevitAPIUI`" Version=`"[$_]`" />" }) -join "`n"
+# One item per package, all versions in it ("[a];[b]"): repeating the item keeps only the first version.
+$versions = ($api.Values | ForEach-Object { "[$_]" }) -join ';'
+$items = "<PackageDownload Include=`"Nice3point.Revit.Api.RevitAPI`" Version=`"$versions`" />`n" +
+         "<PackageDownload Include=`"Nice3point.Revit.Api.RevitAPIUI`" Version=`"$versions`" />"
 @"
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup>
