@@ -3,3 +3,8 @@ obj/
 .vs/
 *.user
 __pycache__/
+ci/
+stage/
+out/
+build/
+dist/

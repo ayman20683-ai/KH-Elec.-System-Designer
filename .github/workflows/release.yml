@@ -1,0 +1,119 @@
+# Builds everything on a clean Windows machine and produces ONE per-user installer: KHElec_<version>_Setup.exe
+#   * every push / pull request: tests + build + installer as a downloadable artifact (Actions > run > Artifacts)
+#   * a tag "v1.2.3" pushed: the same, published as a GitHub Release
+name: build-and-release
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # only used to publish a Release on a v* tag
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Version
+        id: ver
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -match '^v(\d+\.\d+\.\d+)$') {
+            $v = $Matches[1]
+          } else {
+            $base = (Select-String -Path mcp-server/pyproject.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+            $v = "$base.${{ github.run_number }}"
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $v"
+
+      # ------------------------------------------------------------ MCP server
+      - name: MCP server tests
+        working-directory: mcp-server
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          python -m pytest -q
+
+      - name: MCP server as a standalone program (PyInstaller)
+        working-directory: mcp-server/packaging
+        run: |
+          python -m pip install pyinstaller
+          python -m PyInstaller kh-elec-mcp.spec --noconfirm --distpath ../../stage/mcp --workpath ../../ci/pyi
+          python smoke_test.py ../../stage/mcp/kh-elec-mcp/kh-elec-mcp.exe
+
+      # ------------------------------------------------------------ Revit
+      - name: KH Clash Manager reference DLLs (for compiling the connector only)
+        id: clashrefs
+        continue-on-error: true
+        run: ./installer/ci-clash-refs.ps1
+
+      - name: Revit add-in (Revit 2024-2027) and KH Clash Manager connector
+        run: ./installer/build.ps1 -ClashManagerRoot (Join-Path $PWD 'ci\clash-refs')
+
+      - name: Stage the installer files
+        run: |
+          foreach ($cfg in 'R24','R25','R26','R27') {
+            $year = "20$($cfg.Substring(1))"
+            $src = "revit-addin/KH.Revit/bin/Release $cfg"
+            if (-not (Test-Path "$src/KH.Revit.dll")) { throw "Missing build for Revit $year" }
+            New-Item -ItemType Directory -Force "stage/addin/Revit$year" | Out-Null
+            Copy-Item "$src/*" "stage/addin/Revit$year" -Recurse -Force
+            $conn = "clash-connector/KH.ClashManager.AiConnector/bin/Release $cfg"
+            if (Test-Path "$conn/KH.ClashManager.AiConnector.dll") {
+              New-Item -ItemType Directory -Force "stage/clash/Revit$year" | Out-Null
+              Get-ChildItem $conn -File -Filter 'KH.ClashManager.AiConnector.*' | Copy-Item -Destination "stage/clash/Revit$year"
+            } else { Write-Warning "No KH Clash Manager connector for Revit $year in this build" }
+          }
+          Get-ChildItem stage -Recurse -File | Measure-Object Length -Sum | ForEach-Object { "{0} files, {1:N1} MB" -f $_.Count, ($_.Sum / 1MB) }
+
+      # ------------------------------------------------------------ installer
+      - name: Inno Setup
+        run: |
+          function Find-Iscc { Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName }
+          $iscc = Find-Iscc
+          if (-not $iscc) { choco install innosetup -y --no-progress | Out-Null; $iscc = Find-Iscc }
+          Write-Host "Using $iscc"
+          if (-not $iscc) { throw 'Inno Setup not found' }
+          & $iscc "/DAppVersion=${{ steps.ver.outputs.version }}" installer/KHElec.iss
+          if ($LASTEXITCODE -ne 0) { throw 'ISCC failed' }
+          Get-ChildItem out/*.exe | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)" | Set-Content "$($_.FullName).sha256" -Encoding ascii
+            Write-Host "$($_.Name)  $([math]::Round($_.Length / 1MB, 1)) MB  sha256 $h"
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KHElec-Setup-${{ steps.ver.outputs.version }}
+          path: |
+            out/*.exe
+            out/*.sha256
+          if-no-files-found: error
+
+      - name: GitHub Release (v* tags only)
+        if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/*.exe
+            out/*.sha256
+          generate_release_notes: true

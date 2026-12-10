@@ -1,7 +1,7 @@
 # KH Elec. installer - for the current Windows user only, no administrator rights.
 #   1. Copies the Revit add-in for every Revit version found and registers it.
 #   2. Installs the MCP server in its own Python environment.
-#   3. Connects it to Claude Desktop (and Claude Code if present) automatically.
+#   3. Connects it to the AI apps on this PC (Claude Desktop, Claude Code, Cursor, VS Code, ...).
 # Run with install.cmd, or:  powershell -ExecutionPolicy Bypass -File install.ps1
 param(
     [string]$AddinBuild = (Join-Path $PSScriptRoot '..\revit-addin\KH.Revit\bin'),
@@ -94,54 +94,10 @@ Write-Host "  $server"
 
 # ---------------------------------------------------------------- AI clients
 Step 'Connecting AI assistants'
-function Register-Claude-Desktop($configPath) {
-    $dir = Split-Path $configPath
-    New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    $config = [pscustomobject]@{}
-    if (Test-Path $configPath) {
-        Copy-Item $configPath "$configPath.bak" -Force
-        $raw = Get-Content $configPath -Raw
-        if ($raw.Trim()) { $config = $raw | ConvertFrom-Json }
-    }
-    if (-not ($config.PSObject.Properties.Name -contains 'mcpServers')) {
-        $config | Add-Member -NotePropertyName mcpServers -NotePropertyValue ([pscustomobject]@{})
-    }
-    $entry = [pscustomobject]@{ command = $server; args = @() }
-    if ($config.mcpServers.PSObject.Properties.Name -contains 'kh-elec') {
-        $config.mcpServers.'kh-elec' = $entry
-    } else {
-        $config.mcpServers | Add-Member -NotePropertyName 'kh-elec' -NotePropertyValue $entry
-    }
-    [IO.File]::WriteAllText($configPath, ($config | ConvertTo-Json -Depth 20), $Utf8)
-    Write-Host "  Claude Desktop: $configPath"
-}
-
-$desktopConfigs = @(Join-Path $env:APPDATA 'Claude\claude_desktop_config.json')
-# Microsoft Store build of Claude keeps its config inside the package folder.
-Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Packages') -Directory -Filter 'Claude_*' -ErrorAction SilentlyContinue |
-    ForEach-Object { $desktopConfigs += Join-Path $_.FullName 'LocalCache\Roaming\Claude\claude_desktop_config.json' }
-foreach ($c in $desktopConfigs) {
-    if ((Test-Path (Split-Path $c)) -or $c -eq $desktopConfigs[0]) { Register-Claude-Desktop $c }
-}
-
-if (Get-Command claude -ErrorAction SilentlyContinue) {
-    # Windows PowerShell turns a native tool's stderr into an error, which 'Stop' would make fatal
-    # ("No MCP server named kh-elec" on a first install is expected): relax it for these two calls.
-    $prev = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-        & claude mcp remove --scope user kh-elec *> $null
-        & claude mcp add --scope user kh-elec -- "$server" *> $null
-        if ($LASTEXITCODE -eq 0) { Write-Host '  Claude Code: registered (user scope)' }
-        else { Write-Warning "Claude Code: not registered. Run: claude mcp add --scope user kh-elec -- `"$server`"" }
-    } catch {
-        Write-Warning "Claude Code: not registered ($($_.Exception.Message))"
-    } finally {
-        $ErrorActionPreference = $prev
-    }
-}
+# Claude Desktop, Claude Code, and Cursor / VS Code / Windsurf / Gemini CLI / LM Studio when installed.
+& (Join-Path $PSScriptRoot 'register-clients.ps1') -Server $server
 
 Step 'Done'
 Write-Host 'Open Revit: the KH Elec. panels are on the "KH Elec." tab (or on "KH BIM Tools" if that add-in is installed).'
 Write-Host 'Quit and reopen Claude Desktop (and Claude Code) so they start the updated KH Elec. server.'
-Write-Host "Other AI apps (Cursor, VS Code, Gemini CLI, ChatGPT): see mcp-server\README.md, command = $server"
+Write-Host "Restart any other AI app that was connected. Others: see mcp-server\README.md, command = $server"
