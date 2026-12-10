@@ -40,7 +40,7 @@ async def test_slow_revit_call_becomes_a_job(fake_revit, fast_jobs):
     assert done["status"] == "done" and done["result"] == {"clashes": 12}
 
 
-async def test_fast_call_is_answered_directly(fake_revit, fast_jobs):
+async def test_fast_call_is_answered_directly(fake_revit):
     async with Client(mcp) as client:
         res = data(await client.call_tool("revit_status", {}))
     assert res == {"echo": "status"}
