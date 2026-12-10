@@ -72,4 +72,14 @@ This project is for professional engineering use. Please contact the author for 
 - [`clash-connector/`](clash-connector/): connects **KH Clash Manager** to the AI: run clash tests, review saved / Navisworks clashes, zoom to them, all by chat. KH Clash Manager itself is unchanged.
 - [`mcp-server/`](mcp-server/): MCP server that gives any AI model (Claude, ChatGPT, Gemini, Ollama, …) the sizing engine and the live Revit model.
 - [`installer/`](installer/): per-user install, no admin rights; connects Claude automatically.
+
+### Install the AI tools (one Setup.exe)
+1. Download `KHElec_<version>_Setup.exe` from **Releases** (or, for a test build: **Actions → build-and-release → latest run → Artifacts**).
+2. Run it (no administrator rights). It installs the Revit add-in for every Revit 2024–2027 found, the KH Clash Manager connector where KH Clash Manager is installed, and the MCP server as a standalone program (**no Python needed**).
+3. It connects the AI apps it finds: Claude Desktop, Claude Code, Cursor, VS Code (Copilot agent mode), Windsurf, Gemini CLI, LM Studio. Restart them after installing.
+4. Uninstall from Windows *Settings → Apps* (My Tools and exports are kept).
+
+The installer is not code-signed yet, so Windows SmartScreen may say "Windows protected your PC": click *More info → Run anyway*.
+Developers can still build and install from source with `installer\build.ps1` + `installer\install.cmd`.
+Every push builds it in GitHub Actions; pushing a tag `v1.2.3` publishes a Release.
 - [`ROADMAP.md`](ROADMAP.md): what's next (AutoCAD / Civil 3D, Navisworks).
