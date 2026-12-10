@@ -56,6 +56,8 @@ jobs:
       - name: MCP server as a standalone program (PyInstaller)
         working-directory: mcp-server/packaging
         run: |
+          # check_for_updates compares against this version
+          "VERSION = `"${{ steps.ver.outputs.version }}`"" | Set-Content ../src/kh_elec_mcp/_build.py -Encoding utf8
           python -m pip install pyinstaller
           python -m PyInstaller kh-elec-mcp.spec --noconfirm --distpath ../../stage/mcp --workpath ../../ci/pyi
           python smoke_test.py ../../stage/mcp/kh-elec-mcp/kh-elec-mcp.exe

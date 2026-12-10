@@ -23,8 +23,10 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from . import calculations as calc
+from . import catalog, updates
+from .jobs import JobError, JobStore
 from .bridges.excel import export_clash_report, export_report
-from .bridges.revit import RevitBridge, RevitBridgeError
+from .bridges.revit import NOT_RUNNING, RevitBridge, RevitBridgeError
 
 INSTRUCTIONS = """\
 Tools for electrical containment design (cable trays, trunking, conduits) from
@@ -39,17 +41,20 @@ about to change first. When the user repeats a request, offer revit_add_my_tool.
 revit_clash_* tools use KH Clash Manager (if installed): sources -> run -> summary
 -> list -> show; for saved clashes use source='model'. To keep a run: save_preview,
 tell the user the summary, then save_run. Writes need KH Clash Manager's saving switch on.
-Catalog data marked source=sample is
-approximate and must be replaced with the supplier catalog before a submittal.
+If a revit_* tool answers status='running' with a job_id, tell the user and call
+revit_job_status until it is done. Several Revit windows open: revit_instances,
+then revit_use_instance. Catalog data marked source=sample is approximate: offer
+import_cable_catalog with the supplier's Excel/CSV catalog before a submittal.
 """
 
 mcp = MCPServer(
     name="kh-elec",
     title="KH Elec. System Designer",
     instructions=INSTRUCTIONS,
-    version="0.1.0",
+    version=updates.installed_version(),
 )
 revit = RevitBridge()
+jobs = JobStore()
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 
@@ -76,11 +81,22 @@ def _run(fn, *args, **kwargs) -> dict[str, Any]:
         raise ToolError(str(e)) from e
 
 
-async def _revit(coro) -> Any:
+async def _guard(coro) -> Any:
     try:
         return await coro
     except RevitBridgeError as e:
         raise ToolError(str(e)) from e
+
+
+def _label(coro) -> str:
+    frame = getattr(coro, "cr_frame", None)  # the bridge command of revit.call(command, ...)
+    return str(frame.f_locals.get("command", "revit")) if frame else "revit"
+
+
+async def _revit(coro, label: str | None = None) -> Any:
+    """Run a Revit call; if it takes longer than the client may wait, return a job id instead
+    (see jobs.py and revit_job_status)."""
+    return await jobs.run(label or _label(coro), _guard(coro))
 
 
 # ------------------------------------------------------------------ catalog
@@ -97,6 +113,57 @@ def search_cables(
     cat = calc.cable_catalog()
     found = calc.find_cables(query, cores, size_mm2, cable_type)
     return {"source": cat["source"], "note": cat["_note"], "count": len(found), "cables": found}
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False))
+def import_cable_catalog(
+    path: Annotated[str, Field(description="Supplier catalog on this PC: .xlsx or .csv with a header row")],
+    apply: Annotated[bool, Field(description="false = preview only; true = save it as the catalog")] = False,
+    source: Annotated[str, Field(description="Catalog name shown in reports, e.g. 'Elsewedy 2026'")] = "supplier catalog",
+    sheet: str | None = None,
+    code_column: Annotated[str | None, Field(description="Exact header of the cable code column (auto-detected if omitted)")] = None,
+    od_column: Annotated[str | None, Field(description="Exact header of the overall diameter (mm) column")] = None,
+    size_column: Annotated[str | None, Field(description="Exact header of the cross section (mm²) column")] = None,
+    cores_column: str | None = None,
+    type_column: str | None = None,
+    default_type: Literal["power", "lc", "signal"] = "power",
+    merge: Annotated[bool, Field(description="Keep cables of the current imported catalog that the file does not have")] = False,
+) -> dict[str, Any]:
+    """Replace the approximate sample cable catalog with the user's supplier catalog (e.g. Elsewedy).
+    First call with apply=false and show the user the columns found, a few rows and the problems;
+    call again with apply=true only after they confirm. Rows without a code get CU-XLPE-<cores>C-<size>.
+    The Revit Containment Sizer uses the same catalog. Outside diameters must be in mm."""
+    cols = {k: v for k, v in {"code": code_column, "od_mm": od_column, "size_mm2": size_column,
+                               "cores": cores_column, "type": type_column}.items() if v}
+    try:
+        parsed = catalog.parse_catalog(path, sheet, cols, default_type)
+    except calc.CalcError as e:
+        raise ToolError(str(e)) from e
+    out: dict[str, Any] = {
+        "file": parsed["file"], "header_row": parsed["header_row"], "columns_found": parsed["columns"],
+        "cables_read": len(parsed["cables"]), "sample": parsed["cables"][:8],
+        "problems": parsed["problems"][:30], "problem_count": len(parsed["problems"]),
+    }
+    if not apply:
+        out["next"] = "Show this to the user. If it is right, call again with apply=true."
+        return out
+    note = f"Imported from {Path(parsed['file']).name}. Check against the printed catalog before a submittal."
+    out["saved"] = catalog.write_catalog(parsed["cables"], source, note, merge)
+    out["revit"] = "The Revit Containment Sizer uses it from its next sizing (no restart needed)."
+    return out
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False))
+def reset_cable_catalog() -> dict[str, Any]:
+    """Go back to the bundled sample cable catalog (the imported one is kept as cables.json.bak)."""
+    return catalog.reset_catalog()
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=True))
+async def check_for_updates() -> dict[str, Any]:
+    """Is a newer KH Elec. installer published? Asks GitHub Releases only when called; installs nothing.
+    Give the user the download link if update_available is true."""
+    return await updates.check()
 
 
 # ------------------------------------------------------------------ sizing
@@ -187,6 +254,43 @@ def _args(**kw: Any) -> dict[str, Any]:
 async def revit_status() -> Any:
     """Check the connection to Revit: version, open model, active view, workshared or not."""
     return await _revit(revit.call("status"))
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_job_status(
+    job_id: Annotated[str, Field(description="job_id returned by a revit_* tool that answered status='running'")],
+    wait_seconds: Annotated[float, Field(ge=0, le=50, description="How long to wait for it to finish")] = 30,
+) -> Any:
+    """Result of a long Revit job (a big clash run, a sync, a confirmation the user has not answered yet).
+    Returns status='done' with the result, or status='running' again: then tell the user and ask again."""
+    try:
+        return await jobs.status(job_id, wait_seconds)
+    except JobError as e:
+        raise ToolError(str(e)) from e
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_instances() -> Any:
+    """Every Revit open with the KH Elec. add-in: process id, version and open model.
+    Use when several Revit windows are open, then revit_use_instance to choose one."""
+    found = await revit.instances()
+    if not found:
+        raise ToolError(NOT_RUNNING)
+    return {"instances": found, "jobs": jobs.list()}
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_use_instance(
+    pid: Annotated[int | None, Field(description="Process id from revit_instances; omit to go back to the newest Revit")] = None,
+) -> Any:
+    """Send all later revit_* calls to this Revit (when several are open)."""
+    try:
+        inst = revit.use(pid)
+    except RevitBridgeError as e:
+        raise ToolError(str(e)) from e
+    if inst is None:
+        return {"using": "the newest Revit"}
+    return {"using": {"pid": inst.get("pid"), "revit_version": inst.get("version")}}
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -425,6 +529,10 @@ class ClashSet(BaseModel):
 
 
 async def _clash(command: str, args: dict[str, Any] | None = None) -> Any:
+    return await jobs.run(command, _clash_call(command, args))
+
+
+async def _clash_call(command: str, args: dict[str, Any] | None = None) -> Any:
     try:
         return await revit.call(command, args or {})
     except RevitBridgeError as e:
@@ -594,10 +702,14 @@ async def revit_clash_export_excel(
     (counts by status, test, disciplines, categories) and a filterable Clashes sheet with both
     elements, ids, assignee, priority and comments. Same filters as revit_clash_list."""
     filters = _args(status=status, test=test, discipline=discipline, category=category, search=search)
-    summary = await _clash("clash_summary", {"source": source})
+    return await jobs.run("clash_export_excel", _export_clashes(source, filters, file_name, title))
+
+
+async def _export_clashes(source: str, filters: dict[str, Any], file_name: str, title: str) -> dict[str, Any]:
+    summary = await _clash_call("clash_summary", {"source": source})
     clashes: list[dict[str, Any]] = []
     while len(clashes) < MAX_EXPORT_CLASHES:
-        page = await _clash("clash_list", {"source": source, **filters, "limit": 500, "offset": len(clashes)})
+        page = await _clash_call("clash_list", {"source": source, **filters, "limit": 500, "offset": len(clashes)})
         rows = page.get("clashes") or []
         clashes.extend(rows)
         if not rows or len(clashes) >= page.get("matching", 0):
@@ -640,12 +752,45 @@ def design_route(description: str) -> str:
 # ------------------------------------------------------------------ entry point
 
 
+# Small local models (Ollama, LM Studio) and some clients cope badly with 40+ tools:
+# the "light" profile keeps the everyday ones.
+LIGHT_TOOLS = {
+    "search_cables", "size_cable_tray", "size_trunking", "size_conduit", "check_fill", "export_excel_report",
+    "revit_status", "revit_job_status", "revit_count_elements", "revit_list_elements", "revit_takeoff",
+    "revit_export_takeoff", "revit_model_health", "revit_select_elements", "revit_size_containment",
+    "revit_apply_containment_sizes", "revit_clash_run", "revit_clash_summary", "revit_clash_list",
+    "revit_clash_show", "revit_clash_export_excel",
+}
+
+
+def configure(profile: str = "full", read_only: bool = False) -> list[str]:
+    """Keep only the tools of a profile; read_only also drops every tool that changes the model.
+    Returns the names of the tools left."""
+    if profile not in ("full", "light"):
+        raise ValueError("profile must be 'full' or 'light'")
+    for tool in list(mcp._tool_manager.list_tools()):
+        drop = profile == "light" and tool.name not in LIGHT_TOOLS
+        drop = drop or (read_only and tool.annotations is not None and bool(tool.annotations.destructive_hint))
+        if drop:
+            mcp.remove_tool(tool.name)
+    return sorted(t.name for t in mcp._tool_manager.list_tools())
+
+
+def _env_flag(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="KH Elec. MCP server")
     parser.add_argument("--http", action="store_true", help="serve streamable HTTP instead of stdio")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--tools", choices=["full", "light"], default=os.environ.get("KH_ELEC_TOOLS", "full"),
+                        help="light: about 20 everyday tools, for small local models (env KH_ELEC_TOOLS)")
+    parser.add_argument("--read-only", action="store_true", default=_env_flag("KH_ELEC_READ_ONLY"),
+                        help="no tool that changes the Revit model (env KH_ELEC_READ_ONLY=1)")
     args = parser.parse_args()
+    configure(args.tools, args.read_only)
     if args.http:
         mcp.run("streamable-http", host=args.host, port=args.port)
     else:

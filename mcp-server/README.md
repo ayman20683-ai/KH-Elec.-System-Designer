@@ -52,17 +52,35 @@
 | `revit_clash_saving_status` | هل KH Clash Manager يقدر يحفظ في الموديل ده ولا لأ |
 | `revit_clash_update` ⚠️ | تغيير الـ status والـ assignee والـ priority، أو إضافة comment للـ clashes المحفوظة |
 | `revit_clash_save_preview` / `revit_clash_save_run` ⚠️ | معاينة حفظ آخر run، وبعدين حفظه بنفس المعاينة بالظبط |
+| `revit_job_status` | نتيجة أمر طويل: لو الأمر خد أكتر من 40 ثانية بيرجع `job_id`، والـ AI بيسأل عليه بالأداة دي |
+| `revit_instances` / `revit_use_instance` | لو فاتح أكتر من Revit: يعرضهم (النسخة والموديل) وتختار تشتغل على أنهي واحد |
+| `import_cable_catalog` / `reset_cable_catalog` | استيراد كتالوج المورّد (Excel أو CSV) بدل الكتالوج التقريبي، بمعاينة الأول. الـ Containment Sizer جوه Revit بيستخدمه هو كمان |
+| `check_for_updates` | هل فيه نسخة أحدث من الـ Setup على GitHub (بيسأل بس لما تطلب، ومش بيسطّب حاجة) |
 
 الأدوات اللي عليها ⚠️ **بتظهر للمستخدم رسالة تأكيد جوه Revit** قبل ما تتنفذ، وتقدر ترجع فيها بـ Ctrl+Z.
 أدوات `revit_clash_*` محتاجة KH Clash Manager متسطّب ومعاه الـ connector (التفاصيل في [`clash-connector/README.md`](../clash-connector/README.md)).
 
 وفيه كمان Resources (`kh-elec://catalog/cables` و `kh-elec://catalog/containment`)، وPrompt اسمه `design_route`.
 
-> ⚠️ **مهم:** قيم الـ OD الموجودة في `src/kh_elec_mcp/data/cables.json` **تقريبية للتجربة بس**. لازم تستبدلها بقيم كتالوج السويدي 2026 الرسمية قبل ما تستخدم النتايج في أي Submittal. والمقاسات القياسية للـ Trays والـ Trunking والـ Conduits موجودة في `containment.json`، وتقدر تعدّلها حسب المورّد.
+> ⚠️ **مهم:** قيم الـ OD الموجودة في `src/kh_elec_mcp/data/cables.json` **تقريبية للتجربة بس**. لازم تستبدلها بقيم كتالوج المورّد الرسمي (السويدي 2026 مثلاً) قبل ما تستخدم النتايج في أي Submittal. أسهل طريقة: قول للـ AI «استورد كتالوج الكابلات من الملف ده» وإديله مسار ملف Excel أو CSV. هيوريك الأعمدة اللي لقاها وأول كام صف والمشاكل، وبعد ما توافق بيحفظه في `%LOCALAPPDATA%\KH-Elec\data\cables.json`، والسيرفر والـ add-in الاتنين بيستخدموه. والمقاسات القياسية للـ Trays والـ Trunking والـ Conduits موجودة في `containment.json`، وتقدر تعدّلها حسب المورّد.
+
+---
+
+## أوضاع التشغيل / Profiles
+
+| الأمر | الفايدة |
+|---|---|
+| `kh-elec-mcp` | كل الأدوات (حوالي 46) |
+| `kh-elec-mcp --tools light` | حوالي 21 أداة للاستخدام اليومي. أحسن مع الموديلات المحلية الصغيرة (Ollama و LM Studio). الـ installer بيستخدمه مع LM Studio لوحده |
+| `kh-elec-mcp --read-only` | من غير أي أداة بتعدّل الموديل. مناسب للمراجعة أو لو عايز تجرّب موديل جديد بأمان |
+
+وتقدر تحددهم كمان بالـ environment variables: `KH_ELEC_TOOLS=light` و `KH_ELEC_READ_ONLY=1`. وفيه كمان `KH_JOB_WAIT`: عدد الثواني اللي الأداة بتستناها قبل ما ترجّع `job_id` (الافتراضي 40).
 
 ---
 
 ## 1) التثبيت / Install
+
+أسهل طريقة إنك تنزّل **Setup.exe** (التفاصيل في الـ README الرئيسي)، ومش هتحتاج Python. الخطوات اللي تحت دي للي عايز يشغّله من السورس.
 
 محتاج Python 3.10 أو أحدث.
 

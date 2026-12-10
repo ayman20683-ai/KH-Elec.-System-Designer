@@ -65,6 +65,8 @@ Source: "register-clients.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\revit-addin\KH.Revit\KH.Revit.addin"; DestDir: "{app}\templates"; Flags: ignoreversion
 Source: "..\clash-connector\KH.ClashManager.AiConnector\KH.ClashManager.AiConnector.addin"; DestDir: "{app}\templates"; Flags: ignoreversion
 Source: "..\mcp-server\README.md"; DestDir: "{app}"; DestName: "MCP-README.md"; Flags: ignoreversion
+Source: "..\docs\USER_GUIDE.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "..\docs\PRIVACY.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\register-clients.ps1"" -Server ""{app}\mcp\kh-elec-mcp\kh-elec-mcp.exe"""; StatusMsg: "Connecting the AI apps (Claude, Cursor, VS Code, ...)"; Flags: runhidden waituntilterminated

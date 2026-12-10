@@ -60,8 +60,17 @@
 - [ ] Viewpoints → صور / Flythrough / 360 (MP4 باستخدام ffmpeg)
 
 ### المرحلة 5: تحويله لمنتج
-- [ ] installer `.exe` موقّع (Inno Setup + شهادة Code Signing)، علشان رسالة Windows SmartScreen متظهرش
-- [ ] تحويل الـ MCP server لـ exe واحد (PyInstaller)، فالمستخدم مش هيحتاج Python
-- [ ] تحديثات تلقائية وترخيص (لو هتبيعه)
+- [x] Setup.exe واحد (Inno Setup) بيتبني على GitHub Actions مع كل push، ويتنشر Release مع كل tag `v*`
+- [x] الـ MCP server بقى exe (PyInstaller)، فالمستخدم مش محتاج Python
+- [x] الـ installer بيوصّل Claude Desktop و Claude Code و Cursor و VS Code و Windsurf و Gemini CLI و LM Studio
+- [x] وضع `--tools light` (حوالي 21 أداة للموديلات المحلية) ووضع `--read-only`
+- [x] الأوامر الطويلة بترجع `job_id` (`revit_job_status`)، فبرامج الـ AI اللي بتقطع بعد دقيقة مش بتفشل
+- [x] اختيار Revit معيّن لو فيه أكتر من واحد مفتوح (`revit_instances` / `revit_use_instance`)
+- [x] استيراد كتالوج المورّد (Excel/CSV) بمعاينة الأول، والـ add-in بيقرأه من غير restart
+- [x] فحص التحديثات لما تطلبه (`check_for_updates`)، و[دليل الاستخدام](docs/USER_GUIDE.md) و[الخصوصية](docs/PRIVACY.md)
+- [ ] شهادة Code Signing، علشان رسالة Windows SmartScreen متظهرش (محتاج شراء)
+- [ ] كتالوج السويدي الرسمي: محتاج ملف الكتالوج من المورّد عشان نستورده
+- [ ] تجربة Revit 2025 و 2026 و 2027 على جهاز حقيقي
+- [ ] ترخيص (لو هتبيعه)
 
 </div>

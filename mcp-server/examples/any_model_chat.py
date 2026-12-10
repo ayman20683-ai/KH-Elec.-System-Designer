@@ -43,7 +43,9 @@ async def main() -> None:
         api_key=os.environ.get("MODEL_API_KEY", "ollama"),
     )
     model = os.environ.get("MODEL_NAME", "qwen3:8b")
-    server = StdioServerParameters(command=sys.executable, args=["-m", "kh_elec_mcp.server"])
+    # Small local models choose tools better from a short list: "light" by default here (KH_ELEC_TOOLS=full for all).
+    tools = os.environ.get("KH_ELEC_TOOLS", "light")
+    server = StdioServerParameters(command=sys.executable, args=["-m", "kh_elec_mcp.server", "--tools", tools])
 
     async with Client(server) as mcp:
         tools = to_openai_tools((await mcp.list_tools()).tools)

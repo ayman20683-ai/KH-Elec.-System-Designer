@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 from dataclasses import dataclass
 from functools import lru_cache
 from importlib import resources
+from pathlib import Path
 from typing import Any, Iterable, Literal
 
 Formation = Literal["touching", "spaced"]
@@ -30,14 +32,40 @@ class CalcError(ValueError):
 # --------------------------------------------------------------------------- data
 
 
+def user_data_dir() -> Path:
+    """Per-user data folder shared with the Revit add-in: files here replace the bundled ones
+    (e.g. the official supplier cable catalog written by import_cable_catalog)."""
+    if os.environ.get("KH_DATA_DIR"):
+        return Path(os.environ["KH_DATA_DIR"])
+    base = os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local"
+    return Path(base) / "KH-Elec" / "data"
+
+
+@lru_cache(maxsize=16)
+def _parse(path: str, mtime: float) -> dict[str, Any]:
+    try:
+        return json.loads(Path(path).read_text("utf-8-sig"))
+    except (OSError, ValueError) as e:
+        raise CalcError(f"cannot read data file {path}: {e}") from e
+
+
 @lru_cache(maxsize=None)
+def _bundled(name: str) -> dict[str, Any]:
+    return json.loads(resources.files("kh_elec_mcp.data").joinpath(name).read_text("utf-8"))
+
+
 def _load(name: str) -> dict[str, Any]:
-    text = resources.files("kh_elec_mcp.data").joinpath(name).read_text("utf-8")
-    return json.loads(text)
+    user = user_data_dir() / name
+    if user.is_file():  # re-read automatically when the file changes
+        return _parse(str(user), user.stat().st_mtime)
+    return _bundled(name)
 
 
 def cable_catalog() -> dict[str, Any]:
-    return _load("cables.json")
+    cat = _load("cables.json")
+    cat.setdefault("source", "user")
+    cat.setdefault("_note", "")
+    return cat
 
 
 def containment_sizes() -> dict[str, Any]:

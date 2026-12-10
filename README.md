@@ -82,4 +82,6 @@ This project is for professional engineering use. Please contact the author for 
 The installer is not code-signed yet, so Windows SmartScreen may say "Windows protected your PC": click *More info → Run anyway*.
 Developers can still build and install from source with `installer\build.ps1` + `installer\install.cmd`.
 Every push builds it in GitHub Actions; pushing a tag `v1.2.3` publishes a Release.
+
+📘 [User guide (Arabic)](docs/USER_GUIDE.md) · 🔒 [Privacy and data](docs/PRIVACY.md)
 - [`ROADMAP.md`](ROADMAP.md): what's next (AutoCAD / Civil 3D, Navisworks).

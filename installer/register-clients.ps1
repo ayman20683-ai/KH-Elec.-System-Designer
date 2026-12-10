@@ -45,6 +45,8 @@ function Update-JsonConfig([string]$label, [string]$path, [string]$root, $entry,
 
 $std  = [pscustomobject]@{ command = $Server; args = @() }                    # Claude Desktop, Cursor, Windsurf, Gemini CLI, LM Studio
 $vsc  = [pscustomobject]@{ type = 'stdio'; command = $Server; args = @() }    # VS Code (GitHub Copilot agent mode)
+# Local models (LM Studio) work better with fewer tools: the "light" profile (about 20 everyday tools).
+$light = [pscustomobject]@{ command = $Server; args = @('--tools', 'light') }
 
 # Claude Desktop (normal installer, and the Microsoft Store build which keeps its config in the package folder).
 # Created even if Claude Desktop was never started, so it works on first launch.
@@ -60,7 +62,7 @@ $others = @(
     @('Cursor',     (Join-Path $home_ '.cursor'),                  'mcp.json',        'mcpServers', $std),
     @('Windsurf',   (Join-Path $home_ '.codeium\windsurf'),        'mcp_config.json', 'mcpServers', $std),
     @('Gemini CLI', (Join-Path $home_ '.gemini'),                  'settings.json',   'mcpServers', $std),
-    @('LM Studio',  (Join-Path $home_ '.lmstudio'),                'mcp.json',        'mcpServers', $std),
+    @('LM Studio',  (Join-Path $home_ '.lmstudio'),                'mcp.json',        'mcpServers', $light),
     @('VS Code',    (Join-Path $env:APPDATA 'Code\User'),          'mcp.json',        'servers',    $vsc)
 )
 foreach ($o in $others) {

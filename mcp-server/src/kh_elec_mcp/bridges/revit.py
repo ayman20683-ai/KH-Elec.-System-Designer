@@ -53,30 +53,78 @@ class RevitBridge:
         # Long read timeout: the user may be reading a confirmation dialog,
         # or a sync with central may take minutes.
         self.timeout = httpx.Timeout(timeout, connect=3.0)
+        # With several Revit windows open: the process chosen with use(); None = the newest.
+        self.preferred_pid: int | None = None
 
-    async def call(self, command: str, args: dict[str, Any] | None = None) -> Any:
+    def use(self, pid: int | None) -> dict[str, Any] | None:
+        """Send every later call to the Revit with this process id (None: back to the newest)."""
+        if pid is None:
+            self.preferred_pid = None
+            return None
+        for inst in find_instances():
+            if inst.get("pid") == pid:
+                self.preferred_pid = pid
+                return inst
+        raise RevitBridgeError(f"No running Revit with process id {pid}. Call revit_instances to see them.")
+
+    def _targets(self) -> list[dict[str, Any]]:
         instances = find_instances()
         if not instances:
             raise RevitBridgeError(NOT_RUNNING)
+        if self.preferred_pid is None:
+            return instances
+        chosen = [i for i in instances if i.get("pid") == self.preferred_pid]
+        if not chosen:
+            self.preferred_pid = None
+            raise RevitBridgeError(
+                "The Revit chosen with revit_use_instance was closed. Call revit_instances and choose again.")
+        return chosen
+
+    async def _post(self, client: httpx.AsyncClient, inst: dict[str, Any], command: str, args: dict[str, Any] | None) -> Any:
+        try:
+            resp = await client.post(
+                f"{inst['url'].rstrip('/')}/call",
+                json={"command": command, "args": args or {}},
+                headers={"X-KH-Token": inst["token"]},
+            )
+        except httpx.ConnectError:
+            raise
+        except httpx.HTTPError as e:
+            raise RevitBridgeError(f"Revit did not answer: {e.__class__.__name__}") from e
+        try:
+            body = resp.json()
+        except ValueError:
+            raise RevitBridgeError(f"Unexpected reply from Revit ({resp.status_code}).")
+        if not body.get("ok"):
+            raise RevitBridgeError(body.get("error") or f"Revit returned {resp.status_code}")
+        return body.get("result")
+
+    async def call(self, command: str, args: dict[str, Any] | None = None) -> Any:
         last_error: Exception | None = None
         async with httpx.AsyncClient(timeout=self.timeout) as client:
-            for inst in instances:  # stale files from a crashed Revit are skipped
+            for inst in self._targets():  # stale files from a crashed Revit are skipped
                 try:
-                    resp = await client.post(
-                        f"{inst['url'].rstrip('/')}/call",
-                        json={"command": command, "args": args or {}},
-                        headers={"X-KH-Token": inst["token"]},
-                    )
+                    return await self._post(client, inst, command, args)
                 except httpx.ConnectError as e:
                     last_error = e
                     continue
-                except httpx.HTTPError as e:
-                    raise RevitBridgeError(f"Revit did not answer: {e.__class__.__name__}") from e
-                try:
-                    body = resp.json()
-                except ValueError:
-                    raise RevitBridgeError(f"Unexpected reply from Revit ({resp.status_code}).")
-                if not body.get("ok"):
-                    raise RevitBridgeError(body.get("error") or f"Revit returned {resp.status_code}")
-                return body.get("result")
         raise RevitBridgeError(NOT_RUNNING) from last_error
+
+    async def instances(self, timeout: float = 5.0) -> list[dict[str, Any]]:
+        """Every running Revit with the KH Elec. add-in, with its open model when it answers quickly."""
+        out = []
+        async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=2.0)) as client:
+            for inst in find_instances():
+                row: dict[str, Any] = {"pid": inst.get("pid"), "revit_version": inst.get("version"),
+                                       "started": inst.get("started"), "chosen": inst.get("pid") == self.preferred_pid}
+                try:
+                    row["status"] = await self._post(client, inst, "status", {})
+                except httpx.ConnectError:
+                    continue  # stale file from a closed Revit
+                except RevitBridgeError as e:
+                    row["status"] = None
+                    row["note"] = f"busy or not answering ({e})"
+                out.append(row)
+        if self.preferred_pid is None and out:
+            out[0]["chosen"] = True  # calls go to the newest Revit
+        return out

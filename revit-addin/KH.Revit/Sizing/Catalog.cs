@@ -45,9 +45,23 @@ namespace KH.Revit.Sizing
 
         public static void Reload() => _cables = null;
 
+        // The user catalog can be replaced while Revit runs (import_cable_catalog in the AI tools):
+        // re-read when either user file changes.
+        static string _stamp;
+        static string Stamp()
+        {
+            string One(string name)
+            {
+                var f = Path.Combine(UserDataFolder, name);
+                return File.Exists(f) ? File.GetLastWriteTimeUtc(f).Ticks.ToString() : "-";
+            }
+            return One("cables.json") + "|" + One("containment.json");
+        }
+
         static void Load()
         {
-            if (_cables != null) return;
+            var stamp = Stamp();
+            if (_cables != null && stamp == _stamp) return;
 
             var cables = Read("cables.json");
             _source = cables["source"]?.ToString() ?? "user";
@@ -75,6 +89,7 @@ namespace KH.Revit.Sizing
             _conduitSizes = ((JArray)containment["conduit"]["trade_sizes"])
                 .Select(t => (t["size_mm"].Value<double>(), t["id_mm"].Value<double>()))
                 .OrderBy(t => t.Item1).ToList();
+            _stamp = stamp;  // only after everything loaded: a bad file is tried again next time
         }
 
         static JObject Read(string name)
