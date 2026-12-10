@@ -78,9 +78,17 @@ if (-not (Test-Path (Join-Path $venv 'Scripts\python.exe'))) {
     & ([scriptblock]::Create("$python -m venv `"$venv`""))
 }
 $vpy = Join-Path $venv 'Scripts\python.exe'
+# Claude Desktop / Claude Code keep the server running, and Windows cannot replace a running .exe:
+# stop only OUR server's processes (from this venv); Claude starts it again after it is restarted.
+$running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path -like "$venv\*" })
+if ($running.Count -gt 0) {
+    Write-Host "  Stopping the running KH Elec. MCP server ($($running.Count) process(es)) so it can be updated..."
+    $running | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+}
 & $vpy -m pip install --quiet --upgrade pip
 & $vpy -m pip install --quiet --upgrade "$McpSource"
-if ($LASTEXITCODE -ne 0) { throw 'pip install failed.' }
+if ($LASTEXITCODE -ne 0) { throw 'pip install failed. If a file is "used by another process", quit Claude Desktop and Claude Code, then run install.cmd again.' }
 $server = Join-Path $venv 'Scripts\kh-elec-mcp.exe'
 Write-Host "  $server"
 
@@ -135,5 +143,5 @@ if (Get-Command claude -ErrorAction SilentlyContinue) {
 
 Step 'Done'
 Write-Host 'Open Revit: the KH Elec. panels are on the "KH Elec." tab (or on "KH BIM Tools" if that add-in is installed).'
-Write-Host 'Restart Claude Desktop once so it picks up KH Elec.'
+Write-Host 'Quit and reopen Claude Desktop (and Claude Code) so they start the updated KH Elec. server.'
 Write-Host "Other AI apps (Cursor, VS Code, Gemini CLI, ChatGPT): see mcp-server\README.md, command = $server"
