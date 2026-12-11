@@ -20,6 +20,7 @@
 - `%LOCALAPPDATA%\KH-Elec\app`: البرنامج نفسه (بيتشال لما تعمل Uninstall)
 - `%LOCALAPPDATA%\KH-Elec\instances`: ملف لكل Revit مفتوح، فيه البورت والمفتاح (بيتمسح لما Revit يتقفل)
 - `%LOCALAPPDATA%\KH-Elec\mytools` و `data` و `logs`: الأزرار بتاعتك والكتالوج المستورد والـ logs
+- `%LOCALAPPDATA%\KH-Elec\data\codes`: فهرس الأكواد اللي انت استوردتها من نسختك (مش بيترفع)
 - `%LOCALAPPDATA%\KH-Elec\library`: قواعدك والافتراضيات والأوامر المحفوظة (مش بتترفع. بتخرج من الجهاز بس لو انت عملت لها export وبعتها)
 - `Documents\KH-Elec\Exports`: ملفات Excel والصور
 

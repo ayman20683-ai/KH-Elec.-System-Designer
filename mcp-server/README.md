@@ -59,6 +59,7 @@
 | `set_default` | افتراضيات الحساب (fill / spare / formation / method للـ trays والـ trunking). أدوات الحساب والـ Containment Sizer جوه Revit بيستخدموها لو القيمة ماتبعتتش |
 | `save_command` / `list_commands` / `run_command` / `delete_command` | مكتبة أوامر: شغلانة نجحت تتحفظ بإسم (خطوات أدوات بـ `{placeholders}`) وتتشغل تاني. الأمر الطويل بيرجع `job_id` |
 | `export_library` / `import_library` | تصدير القواعد والافتراضيات والأوامر لملف واحد للفريق، واستيرادها بمعاينة الأول |
+| `import_code_document` / `search_code` / `get_code_section` / `list_code_documents` | الكود الكهربي (NEC أو الكود المصري أو غيره) من نسختك انت (PDF أو Markdown): بيتعمله فهرس على جهازك، والـ AI بيرد برقم البند والصفحة والإصدار. نص الكود مش بيتوزّع مع البرنامج |
 | `check_for_updates` | هل فيه نسخة أحدث من الـ Setup على GitHub (بيسأل بس لما تطلب، ومش بيسطّب حاجة) |
 
 الأدوات اللي عليها ⚠️ **بتظهر للمستخدم رسالة تأكيد جوه Revit** قبل ما تتنفذ، وتقدر ترجع فيها بـ Ctrl+Z.

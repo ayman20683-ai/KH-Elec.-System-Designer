@@ -9,7 +9,7 @@ binaries = []
 # mcp.cli needs typer (dev tooling, not used by the server): leave it out.
 hiddenimports += collect_submodules("mcp", filter=lambda n: not n.startswith("mcp.cli"))
 datas += collect_data_files("mcp")
-for pkg in ("pydantic", "pydantic_core", "uvicorn", "starlette", "sse_starlette", "anyio", "openpyxl"):
+for pkg in ("pydantic", "pydantic_core", "uvicorn", "starlette", "sse_starlette", "anyio", "openpyxl", "pypdf"):
     try:
         d, b, h = collect_all(pkg)
     except Exception:

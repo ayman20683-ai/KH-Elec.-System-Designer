@@ -23,7 +23,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from . import calculations as calc
-from . import catalog, library, updates
+from . import catalog, codes, library, updates
 from .jobs import JobError, JobStore
 from .bridges.excel import export_clash_report, export_report
 from .bridges.revit import NOT_RUNNING, RevitBridge, RevitBridgeError
@@ -64,6 +64,10 @@ screened FR-CU-MICA-XLPE-OS-LS0H-7C-1.5, pairs/triples ...-5P-1.5 / ...-5T-1.5 (
 Fire alarm 500 V: FA-CU-PVC-2C-1.5 (-OS, -SOLID, -FLEX).
 Find them with search_cables. Entries with approximate=true are not from the catalogue.
 Another supplier: import_cable_catalog with their Excel/CSV.
+Electrical codes (NEC / NFPA 70, Egyptian code, ...): the user imports their own copy
+(import_code_document); answer code questions with search_code / get_code_section and
+always quote the section number, edition and page. Never state a code requirement from
+memory as if it were quoted: if the code is not imported, say so.
 """
 
 mcp = MCPServer(
@@ -351,6 +355,47 @@ def import_library(
     """Add a colleague's rules, defaults and commands. New rules are added, commands with the same
     name are replaced, defaults are overwritten. Preview first."""
     return _lib(library.import_file, path, apply)
+
+
+# ------------------------------------------------------------------ electrical codes (the user's own copy)
+
+
+@mcp.tool(annotations=LOCAL_WRITE)
+def import_code_document(
+    path: Annotated[str, Field(description="The user's copy of the code on this PC: .pdf (with text), .md or .txt")],
+    code: Annotated[str, Field(description="Short name, e.g. NEC, ECP (Egyptian code), IEC 60364")] = "NEC",
+    edition: Annotated[str, Field(description="Edition / year, e.g. 2023")] = "",
+    apply: Annotated[bool, Field(description="false = preview what was found; true = save the index")] = False,
+) -> dict[str, Any]:
+    """Index an electrical code the user owns so search_code can quote it with section and page.
+    The text stays on the user's PC. Preview first."""
+    return _lib(codes.import_document, path, code, edition, apply)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def search_code(
+    query: Annotated[str, Field(description="Words ('cable tray fill multiconductor') or a number ('392.22', 'Table 310.16')")],
+    code: Annotated[str | None, Field(description="NEC, NEC 2023, ...; omit = every imported code")] = None,
+    limit: int = 8,
+) -> dict[str, Any]:
+    """Search the imported electrical codes. Results give section, title, page and a snippet;
+    read the full text with get_code_section before relying on it."""
+    return _lib(codes.search, query, code, limit)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_code_section(
+    ref: Annotated[str, Field(description="Section or table, e.g. '392.22', 'Table 392.22(A)', 'Chapter 9 Table 1'")],
+    code: Annotated[str | None, Field(description="NEC, NEC 2023, ...; omit = first imported code that has it")] = None,
+) -> dict[str, Any]:
+    """Full text of one code section or table, with its page. Quote it with the section number and edition."""
+    return _lib(codes.section, ref, code)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def list_code_documents() -> dict[str, Any]:
+    """Electrical codes the user has imported (code, edition, number of sections)."""
+    return {"codes": codes.documents()}
 
 
 # ------------------------------------------------------------------ sizing
@@ -977,6 +1022,7 @@ LIGHT_TOOLS = {
     "revit_apply_containment_sizes", "revit_clash_run", "revit_clash_summary", "revit_clash_list",
     "revit_clash_show", "revit_clash_export_excel",
     "list_rules", "remember_rule", "set_default", "save_command", "list_commands", "run_command",
+    "search_code", "get_code_section",
 }
 
 # They only touch the user's own library file, and a command can only reach the tools that are left.
