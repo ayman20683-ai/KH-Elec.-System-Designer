@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
 using KH.Revit.Commands;
@@ -70,6 +71,11 @@ namespace KH.Revit.Ribbon
         readonly Button _apply;
         readonly List<UIElement> _trayOnly = new List<UIElement>();
         readonly List<UIElement> _notConduit = new List<UIElement>();
+        const string Any = "All";
+        readonly ComboBox _fCatalog = FilterCombo(), _fGroup = FilterCombo(), _fCores = FilterCombo(), _fSize = FilterCombo();
+        readonly TextBlock _fCount = new TextBlock { VerticalAlignment = VerticalAlignment.Bottom, Foreground = Brushes.Gray, Margin = new Thickness(10, 0, 0, 4) };
+        // The pick list of every code cell: the catalog codes that pass the filters.
+        readonly ListCollectionView _codes = new ListCollectionView(Catalog.Codes.ToList());
         SizeResult _last;
 
         public List<CableEntry> Entries { get; private set; }
@@ -108,6 +114,11 @@ namespace KH.Revit.Ribbon
                 });
             DockPanel.SetDock(header, Dock.Top);
             root.Children.Add(header);
+
+            // Filters for the cable code lists (the catalog has thousands of cables)
+            var filters = BuildFilters();
+            DockPanel.SetDock(filters, Dock.Top);
+            root.Children.Add(filters);
 
             // Bottom: options, result, buttons
             var bottom = new StackPanel();
@@ -155,7 +166,7 @@ namespace KH.Revit.Ribbon
                 HeadersVisibility = DataGridHeadersVisibility.Column,
                 Margin = new Thickness(0, 8, 0, 0),
             };
-            grid.Columns.Add(TemplateColumn("Cable code (catalog)", "Code", editableCombo: true, width: 3));
+            grid.Columns.Add(TemplateColumn("Cable code (catalog)", "Code", _codes, width: 3));
             grid.Columns.Add(new DataGridTextColumn
             {
                 Header = "Catalog OD",
@@ -163,8 +174,8 @@ namespace KH.Revit.Ribbon
                 IsReadOnly = true,
                 Width = new DataGridLength(3.2, DataGridLengthUnitType.Star),
             });
-            grid.Columns.Add(TemplateColumn("or own OD mm", "OdMm", editableCombo: false, width: 1.2));
-            grid.Columns.Add(TemplateColumn("Qty", "Qty", editableCombo: false, width: 1));
+            grid.Columns.Add(TemplateColumn("or own OD mm", "OdMm", null, width: 1.2));
+            grid.Columns.Add(TemplateColumn("Qty", "Qty", null, width: 1));
             root.Children.Add(grid);
 
             Content = root;
@@ -232,6 +243,77 @@ namespace KH.Revit.Ribbon
             return list;
         }
 
+        // ------------------------------------------------------------- filters
+
+        UIElement BuildFilters()
+        {
+            var cables = Catalog.Codes.Select(c => Catalog.Cables[c]).ToList();
+            Fill(_fCatalog, cables.Select(c => c.CatalogName).Distinct());
+            Fill(_fGroup, Groups.All.Where(g => cables.Any(c => c.Group == g)));
+            Fill(_fCores, cables.Select(c => c.Cores).Where(n => n > 0).Distinct().OrderBy(n => n).Select(n => n.ToString(CultureInfo.InvariantCulture)));
+            Fill(_fSize, cables.Select(c => c.SizeMm2).Where(x => x > 0).Distinct().OrderBy(x => x).Select(Mm2));
+
+            var panel = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+            panel.Children.Add(Labelled("Catalog", _fCatalog, 150));
+            panel.Children.Add(Labelled("Type (LV / MV / ELV / FIRE)", _fGroup, 150));
+            panel.Children.Add(Labelled("No. of cores", _fCores, 90));
+            panel.Children.Add(Labelled("Size mm²", _fSize, 90));
+            var clear = MakeButton("Clear filters", (s, e) =>
+            {
+                foreach (var f in new[] { _fCatalog, _fGroup, _fCores, _fSize }) f.SelectedIndex = 0;
+            });
+            clear.VerticalAlignment = VerticalAlignment.Bottom;
+            clear.Margin = new Thickness(10, 0, 0, 0);
+            panel.Children.Add(clear);
+            panel.Children.Add(_fCount);
+
+            foreach (var f in new[] { _fCatalog, _fGroup, _fCores, _fSize })
+                f.SelectionChanged += (s, e) => ApplyFilters();
+            ApplyFilters();
+            return panel;
+        }
+
+        void ApplyFilters()
+        {
+            string Pick(ComboBox c) => c.SelectedItem is string v && v != Any ? v : null;
+            var catalog = Pick(_fCatalog);
+            var group = Pick(_fGroup);
+            var cores = Pick(_fCores);
+            var size = Pick(_fSize);
+            // A code already in a row stays, even when the new filter hides it from the list.
+            var kept = _rows.Select(r => r.Code).ToList();
+            _codes.Filter = o =>
+            {
+                if (!Catalog.Cables.TryGetValue((string)o, out var c)) return false;
+                return (catalog == null || c.CatalogName == catalog)
+                       && (group == null || c.Group == group)
+                       && (cores == null || c.Cores.ToString(CultureInfo.InvariantCulture) == cores)
+                       && (size == null || Mm2(c.SizeMm2) == size);
+            };
+            for (var i = 0; i < kept.Count && i < _rows.Count; i++)
+                if (_rows[i].Code != kept[i]) _rows[i].Code = kept[i];
+            _fCount.Text = _codes.Count + " of " + Catalog.Codes.Count + " cables";
+        }
+
+        static string Mm2(double x) => x.ToString("0.##", CultureInfo.InvariantCulture);
+
+        static void Fill(ComboBox combo, IEnumerable<string> values)
+        {
+            combo.ItemsSource = new[] { Any }.Concat(values).ToList();
+            combo.SelectedIndex = 0;
+        }
+
+        static ComboBox FilterCombo() => new ComboBox { MaxDropDownHeight = 400 };
+
+        static UIElement Labelled(string label, ComboBox combo, double width)
+        {
+            combo.Width = width;
+            var panel = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
+            panel.Children.Add(new TextBlock { Text = label, Foreground = Brushes.DimGray, Margin = new Thickness(0, 0, 0, 2) });
+            panel.Children.Add(combo);
+            return panel;
+        }
+
         // ------------------------------------------------------------- helpers
 
         void OnSystemChanged(TextBlock conduitNote)
@@ -254,15 +336,18 @@ namespace KH.Revit.Ribbon
             group.Add(control);
         }
 
-        static DataGridTemplateColumn TemplateColumn(string header, string path, bool editableCombo, double width)
+        /// <param name="items">pick list for an editable combo; null = plain text box</param>
+        static DataGridTemplateColumn TemplateColumn(string header, string path, System.Collections.IEnumerable items, double width)
         {
             var binding = new Binding(path) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged };
             FrameworkElementFactory factory;
-            if (editableCombo)
+            if (items != null)
             {
                 factory = new FrameworkElementFactory(typeof(ComboBox));
                 factory.SetValue(ComboBox.IsEditableProperty, true);
-                factory.SetValue(ItemsControl.ItemsSourceProperty, Catalog.Codes);
+                // shared filtered view: never let one row's pick move the others
+                factory.SetValue(Selector.IsSynchronizedWithCurrentItemProperty, false);
+                factory.SetValue(ItemsControl.ItemsSourceProperty, items);
                 // about 2000 catalog codes: only draw the visible ones
                 factory.SetValue(ItemsControl.ItemsPanelProperty,
                     new ItemsPanelTemplate(new FrameworkElementFactory(typeof(VirtualizingStackPanel))));

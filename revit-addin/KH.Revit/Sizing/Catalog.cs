@@ -18,6 +18,39 @@ namespace KH.Revit.Sizing
         public string Construction;  // e.g. Cu/XLPE/SWA/PVC (catalogue cables)
         public string Voltage;       // e.g. 0.6/1 kV
         public string ProductCode;   // supplier code, e.g. CX1-T104-U16
+        public string CatalogName;   // e.g. Elsewedy Power / Elsewedy Fire ("Other" when the file does not say)
+
+        /// <summary>LV, MV, ELV or FIRE, for the Containment Sizer filters.</summary>
+        public string Group
+        {
+            get
+            {
+                var construction = Construction ?? "";
+                if (Code.StartsWith("FR-", StringComparison.OrdinalIgnoreCase) || Code.StartsWith("FA-", StringComparison.OrdinalIgnoreCase) ||
+                    construction.IndexOf("MICA", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    construction.IndexOf("fire", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return Groups.Fire;
+                if (Type == "signal" || Type == "lc") return Groups.Elv;
+                return RatedKv(Voltage) > 1.0 ? Groups.Mv : Groups.Lv;
+            }
+        }
+
+        /// <summary>"6/10 kV" -> 10, "450/750 V" -> 0.75, unknown -> 0.</summary>
+        static double RatedKv(string voltage)
+        {
+            if (string.IsNullOrWhiteSpace(voltage)) return 0;
+            var v = voltage.Trim();
+            var kv = v.EndsWith("kV", StringComparison.OrdinalIgnoreCase);
+            var number = v.Split(' ')[0].Split('/').Last();
+            return double.TryParse(number, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x)
+                ? (kv ? x : x / 1000) : 0;
+        }
+    }
+
+    public static class Groups
+    {
+        public const string Lv = "LV", Mv = "MV", Elv = "ELV", Fire = "FIRE";
+        public static readonly string[] All = { Lv, Mv, Elv, Fire };
     }
 
     /// <summary>
@@ -86,6 +119,7 @@ namespace KH.Revit.Sizing
                     Construction = c["construction"]?.ToString(),
                     Voltage = c["voltage"]?.ToString(),
                     ProductCode = c["product_code"]?.ToString(),
+                    CatalogName = c["catalog"]?.ToString() ?? "Other",
                 };
                 if (!byCode.ContainsKey(cable.Code)) codes.Add(cable.Code);
                 byCode[cable.Code] = cable;

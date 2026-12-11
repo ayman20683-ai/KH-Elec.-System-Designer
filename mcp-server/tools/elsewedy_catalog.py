@@ -97,7 +97,7 @@ def convert(md: str) -> tuple[list[dict], list[str]]:
                 problems.append(f"{code}: printed twice with different OD ({out[key]['od_mm']} / {od}); first kept")
             continue
         row = {"code": code, "cores": cores, "size_mm2": size, "od_mm": od, "type": "power",
-               "product_code": product, "construction": construction, "voltage": voltage, "weight_kg_km": weight}
+               "catalog": "Elsewedy Power", "product_code": product, "construction": construction, "voltage": voltage, "weight_kg_km": weight}
         if neutral:
             row["neutral_mm2"] = neutral
         out[key] = row
@@ -132,6 +132,8 @@ def main() -> None:
 
         fire_cables, fire_problems = elsewedy_fire.convert(fire.read_text("utf-8", errors="replace"))
         known = {c["code"].upper() for c in cables}
+        for c in fire_cables:
+            c["catalog"] = "Elsewedy Fire"
         cables += [c for c in fire_cables if c["code"].upper() not in known]
         problems += fire_problems
         names = "'Power Cables' and 'Fire Cables'"
