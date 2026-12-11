@@ -15,6 +15,9 @@ namespace KH.Revit.Sizing
         public double SizeMm2;
         public double OdMm;
         public string Type;
+        public string Construction;  // e.g. Cu/XLPE/SWA/PVC (catalogue cables)
+        public string Voltage;       // e.g. 0.6/1 kV
+        public string ProductCode;   // supplier code, e.g. CX1-T104-U16
     }
 
     /// <summary>
@@ -80,6 +83,9 @@ namespace KH.Revit.Sizing
                     SizeMm2 = c["size_mm2"]?.Value<double>() ?? 0,
                     OdMm = c["od_mm"].Value<double>(),
                     Type = c["type"]?.ToString(),
+                    Construction = c["construction"]?.ToString(),
+                    Voltage = c["voltage"]?.ToString(),
+                    ProductCode = c["product_code"]?.ToString(),
                 };
                 if (!byCode.ContainsKey(cable.Code)) codes.Add(cable.Code);
                 byCode[cable.Code] = cable;

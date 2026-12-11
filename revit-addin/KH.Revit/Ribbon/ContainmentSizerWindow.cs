@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
@@ -13,11 +14,44 @@ using KH.Revit.Sizing;
 namespace KH.Revit.Ribbon
 {
     /// <summary>One cable line in the grid.</summary>
-    public sealed class CableRow
+    public sealed class CableRow : INotifyPropertyChanged
     {
-        public string Code { get; set; } = "";
+        string _code = "";
+
+        public string Code
+        {
+            get => _code;
+            set
+            {
+                _code = value ?? "";
+                Changed(nameof(Code));
+                Changed(nameof(CatalogInfo));
+            }
+        }
+
         public string OdMm { get; set; } = "";
         public string Qty { get; set; } = "1";
+
+        /// <summary>What the catalog says about the chosen code: OD (used for sizing), construction, supplier code.</summary>
+        public string CatalogInfo
+        {
+            get
+            {
+                var code = _code.Trim();
+                if (code.Length == 0) return "";
+                try
+                {
+                    if (!Catalog.Cables.TryGetValue(code, out var c)) return "not in the catalog";
+                    var od = c.OdMm.ToString("0.##", CultureInfo.InvariantCulture) + " mm";
+                    var extra = string.Join(", ", new[] { c.Construction, c.Voltage, c.ProductCode }.Where(x => !string.IsNullOrEmpty(x)));
+                    return extra.Length > 0 ? od + "   (" + extra + ")" : od;
+                }
+                catch (Exception) { return ""; }
+            }
+        }
+
+        public event PropertyChangedEventHandler PropertyChanged;
+        void Changed(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 
     /// <summary>
@@ -52,7 +86,7 @@ namespace KH.Revit.Ribbon
             _system = system == Systems.Conduit ? Combo(Systems.Conduit) : Combo(Systems.Tray, Systems.Trunking);
             _system.SelectedItem = system;
             _system.IsEnabled = system != Systems.Conduit;
-            Width = 600;
+            Width = 820;
             Height = 640;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             FontFamily = new FontFamily("Segoe UI");
@@ -122,7 +156,14 @@ namespace KH.Revit.Ribbon
                 Margin = new Thickness(0, 8, 0, 0),
             };
             grid.Columns.Add(TemplateColumn("Cable code (catalog)", "Code", editableCombo: true, width: 3));
-            grid.Columns.Add(TemplateColumn("or OD mm", "OdMm", editableCombo: false, width: 1));
+            grid.Columns.Add(new DataGridTextColumn
+            {
+                Header = "Catalog OD",
+                Binding = new Binding("CatalogInfo") { Mode = BindingMode.OneWay },
+                IsReadOnly = true,
+                Width = new DataGridLength(3.2, DataGridLengthUnitType.Star),
+            });
+            grid.Columns.Add(TemplateColumn("or own OD mm", "OdMm", editableCombo: false, width: 1.2));
             grid.Columns.Add(TemplateColumn("Qty", "Qty", editableCombo: false, width: 1));
             root.Children.Add(grid);
 
