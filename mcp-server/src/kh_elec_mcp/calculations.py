@@ -77,16 +77,23 @@ def find_cables(
     cores: int | None = None,
     size_mm2: float | None = None,
     cable_type: str | None = None,
+    voltage: str | None = None,
 ) -> list[dict[str, Any]]:
+    """Every word of `query` must appear in the code, product code or construction
+    (e.g. 'XLPE SWA 4C', 'CX1-T104', 'Al/XLPE')."""
+    words = (query or "").upper().split()
     out = []
     for c in cable_catalog()["cables"]:
-        if query and query.lower() not in c["code"].lower():
+        text = " ".join(str(c.get(k, "")) for k in ("code", "product_code", "construction")).upper()
+        if any(w not in text for w in words):
             continue
         if cores is not None and c["cores"] != cores:
             continue
         if size_mm2 is not None and not math.isclose(c["size_mm2"], size_mm2):
             continue
         if cable_type and c["type"] != cable_type:
+            continue
+        if voltage and str(c.get("voltage", "")).replace(" ", "").lower() != voltage.replace(" ", "").lower():
             continue
         out.append(c)
     return out

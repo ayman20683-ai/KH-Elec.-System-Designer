@@ -26,6 +26,7 @@ namespace KH.Revit.Sizing
     public static class Catalog
     {
         static Dictionary<string, CatalogCable> _cables;
+        static List<string> _codes;
         static List<(double W, double D)> _traySizes;
         static List<(double W, double H)> _trunkingSizes;
         static List<(double Size, double Id)> _conduitSizes;
@@ -34,6 +35,9 @@ namespace KH.Revit.Sizing
         public static string UserDataFolder => Path.Combine(Paths.Root, "data");
 
         public static IReadOnlyDictionary<string, CatalogCable> Cables { get { Load(); return _cables; } }
+
+        /// <summary>Cable codes in catalog order (0.6/1 kV copper first), for pick lists.</summary>
+        public static IReadOnlyList<string> Codes { get { Load(); return _codes; } }
         public static IReadOnlyList<(double W, double D)> TraySizes { get { Load(); return _traySizes; } }
         public static IReadOnlyList<(double W, double H)> TrunkingSizes { get { Load(); return _trunkingSizes; } }
 
@@ -65,7 +69,8 @@ namespace KH.Revit.Sizing
 
             var cables = Read("cables.json");
             _source = cables["source"]?.ToString() ?? "user";
-            _cables = new Dictionary<string, CatalogCable>(StringComparer.OrdinalIgnoreCase);
+            var byCode = new Dictionary<string, CatalogCable>(StringComparer.OrdinalIgnoreCase);
+            var codes = new List<string>();
             foreach (var c in (JArray)cables["cables"])
             {
                 var cable = new CatalogCable
@@ -76,7 +81,8 @@ namespace KH.Revit.Sizing
                     OdMm = c["od_mm"].Value<double>(),
                     Type = c["type"]?.ToString(),
                 };
-                _cables[cable.Code] = cable;
+                if (!byCode.ContainsKey(cable.Code)) codes.Add(cable.Code);
+                byCode[cable.Code] = cable;
             }
 
             var containment = Read("containment.json");
@@ -89,6 +95,8 @@ namespace KH.Revit.Sizing
             _conduitSizes = ((JArray)containment["conduit"]["trade_sizes"])
                 .Select(t => (t["size_mm"].Value<double>(), t["id_mm"].Value<double>()))
                 .OrderBy(t => t.Item1).ToList();
+            _codes = codes;
+            _cables = byCode;
             _stamp = stamp;  // only after everything loaded: a bad file is tried again next time
         }
 

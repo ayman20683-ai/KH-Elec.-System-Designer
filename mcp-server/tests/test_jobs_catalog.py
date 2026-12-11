@@ -124,7 +124,7 @@ async def test_import_catalog_preview_then_apply(data_dir, tmp_path):
         assert sized["max_od_mm"] == 26.8
         await client.call_tool("reset_cable_catalog", {})
         found = data(await client.call_tool("search_cables", {"query": "CU-XLPE-4C-95"}))
-    assert found["source"] == "sample"
+    assert found["source"].startswith("Elsewedy")
 
 
 async def test_import_catalog_csv_with_named_columns(data_dir, tmp_path):

@@ -1,7 +1,7 @@
 """Import a supplier cable catalog (Excel or CSV) into the KH Elec. cable catalog.
 
 The result is written to <user data>/cables.json, which both the MCP server and the
-Revit add-in (Containment Sizer) use instead of the approximate sample catalog.
+Revit add-in (Containment Sizer) use instead of the bundled (Elsewedy) catalog.
 Nothing is invented: every row comes from the user's file, and rows that cannot be
 read are reported, not guessed.
 """
@@ -165,9 +165,9 @@ def write_catalog(cables: Iterable[dict[str, Any]], source: str, note: str, merg
 
 
 def reset_catalog() -> dict[str, Any]:
-    """Go back to the bundled sample catalog (the user file is renamed, not deleted)."""
+    """Go back to the bundled Elsewedy catalog (the user file is renamed, not deleted)."""
     target = user_data_dir() / "cables.json"
     if not target.is_file():
-        return {"reset": False, "message": "No imported catalog: the bundled sample catalog is already used."}
+        return {"reset": False, "message": "No imported catalog: the bundled Elsewedy catalog is already used."}
     shutil.move(str(target), str(target.with_suffix(".json.bak")))
     return {"reset": True, "backup": str(target.with_suffix(".json.bak"))}

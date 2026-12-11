@@ -22,7 +22,7 @@
 
 | Tool | الوظيفة |
 |---|---|
-| `search_cables` | البحث في كتالوج الكابلات (الكود، عدد الـ cores، المقطع، الـ OD) |
+| `search_cables` | البحث في كتالوج السويدي (الكود، كود السويدي، التركيب، الجهد، عدد الـ cores، المقطع) وبيرجّع الـ OD والوزن |
 | `size_cable_tray` | **AUTO**: اختيار أصغر Cable Tray (عرض × عمق)، Touching أو Spaced، بنسبة Fill وSpare |
 | `size_trunking` | **AUTO**: اختيار Trunking بنسبة Fill ‏40% (LC / Signal) |
 | `size_conduit` | **AUTO**: اختيار مقاس Conduit (Fill ‏53% / 31% / 40% لكابل / كابلين / 3 أو أكتر) |
@@ -54,7 +54,7 @@
 | `revit_clash_save_preview` / `revit_clash_save_run` ⚠️ | معاينة حفظ آخر run، وبعدين حفظه بنفس المعاينة بالظبط |
 | `revit_job_status` | نتيجة أمر طويل: لو الأمر خد أكتر من 40 ثانية بيرجع `job_id`، والـ AI بيسأل عليه بالأداة دي |
 | `revit_instances` / `revit_use_instance` | لو فاتح أكتر من Revit: يعرضهم (النسخة والموديل) وتختار تشتغل على أنهي واحد |
-| `import_cable_catalog` / `reset_cable_catalog` | استيراد كتالوج المورّد (Excel أو CSV) بدل الكتالوج التقريبي، بمعاينة الأول. الـ Containment Sizer جوه Revit بيستخدمه هو كمان |
+| `import_cable_catalog` / `reset_cable_catalog` | استيراد كتالوج مورّد تاني (Excel أو CSV) بدل كتالوج السويدي، بمعاينة الأول. الـ Containment Sizer جوه Revit بيستخدمه هو كمان |
 | `check_for_updates` | هل فيه نسخة أحدث من الـ Setup على GitHub (بيسأل بس لما تطلب، ومش بيسطّب حاجة) |
 
 الأدوات اللي عليها ⚠️ **بتظهر للمستخدم رسالة تأكيد جوه Revit** قبل ما تتنفذ، وتقدر ترجع فيها بـ Ctrl+Z.
@@ -62,7 +62,21 @@
 
 وفيه كمان Resources (`kh-elec://catalog/cables` و `kh-elec://catalog/containment`)، وPrompt اسمه `design_route`.
 
-> ⚠️ **مهم:** قيم الـ OD الموجودة في `src/kh_elec_mcp/data/cables.json` **تقريبية للتجربة بس**. لازم تستبدلها بقيم كتالوج المورّد الرسمي (السويدي 2026 مثلاً) قبل ما تستخدم النتايج في أي Submittal. أسهل طريقة: قول للـ AI «استورد كتالوج الكابلات من الملف ده» وإديله مسار ملف Excel أو CSV. هيوريك الأعمدة اللي لقاها وأول كام صف والمشاكل، وبعد ما توافق بيحفظه في `%LOCALAPPDATA%\KH-Elec\data\cables.json`، والسيرفر والـ add-in الاتنين بيستخدموه. والمقاسات القياسية للـ Trays والـ Trunking والـ Conduits موجودة في `containment.json`، وتقدر تعدّلها حسب المورّد.
+> 📗 **الكتالوج:** `src/kh_elec_mcp/data/cables.json` فيه **كتالوج السويدي للـ Power Cables** (حوالي 1970 كابل: 0.6/1 kV لحد 18/30 kV، وأسلاك 450/750 V)، بالقطر الخارجي والوزن وكود السويدي (`product_code`) زي ما هما مكتوبين في الكتالوج. الملف ده بيتعمل بالسكريبت `tools/elsewedy_catalog.py` من نسخة Markdown من الكتالوج. كابلات الإشارة والداتا مش من الكتالوج، وعليها `approximate: true`. لو عايز مورّد تاني استخدم `import_cable_catalog`.
+>
+> | الكابل | الكود |
+> |---|---|
+> | 0.6/1 kV نحاس XLPE من غير تسليح، 4×95 | `CU-XLPE-4C-95` |
+> | نفس الكابل بتسليح سلك (SWA) أو شريط (STA) | `CU-XLPE-SWA-4C-95` / `CU-XLPE-STA-4C-95` |
+> | 1 core بتسليح ألومنيوم (AWA / ATA) | `CU-XLPE-AWA-1C-240` / `CU-XLPE-ATA-1C-240` |
+> | 4 cores بـ reduced neutral (‏95 + 50) | `CU-XLPE-4C-95/50` |
+> | ألومنيوم، أو عزل PVC | `AL-XLPE-4C-95` / `CU-PVC-4C-95` |
+> | جهود تانية (1.8/3 لحد 18/30 kV) | `CU-XLPE-1C-240-6/10KV` |
+> | أسلاك المباني 450/750 V (مجدول / مرن / مصمت) | `CU-PVC-1C-2.5-750V` / `...-750V-FLEX` / `...-750V-SOLID` |
+> 
+> وكمان تقدر تكتب كود السويدي نفسه في البحث، زي `CX1-T104-U16`.
+>
+> والمقاسات القياسية للـ Trays والـ Trunking والـ Conduits موجودة في `containment.json`، وتقدر تعدّلها حسب المورّد.
 
 ---
 

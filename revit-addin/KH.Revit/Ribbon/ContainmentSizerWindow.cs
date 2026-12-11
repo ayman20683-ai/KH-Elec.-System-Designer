@@ -221,7 +221,10 @@ namespace KH.Revit.Ribbon
             {
                 factory = new FrameworkElementFactory(typeof(ComboBox));
                 factory.SetValue(ComboBox.IsEditableProperty, true);
-                factory.SetValue(ItemsControl.ItemsSourceProperty, Catalog.Cables.Keys.OrderBy(k => k).ToList());
+                factory.SetValue(ItemsControl.ItemsSourceProperty, Catalog.Codes);
+                // about 2000 catalog codes: only draw the visible ones
+                factory.SetValue(ItemsControl.ItemsPanelProperty,
+                    new ItemsPanelTemplate(new FrameworkElementFactory(typeof(VirtualizingStackPanel))));
                 factory.SetBinding(ComboBox.TextProperty, binding);
             }
             else

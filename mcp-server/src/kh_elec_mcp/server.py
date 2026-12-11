@@ -43,8 +43,13 @@ revit_clash_* tools use KH Clash Manager (if installed): sources -> run -> summa
 tell the user the summary, then save_run. Writes need KH Clash Manager's saving switch on.
 If a revit_* tool answers status='running' with a job_id, tell the user and call
 revit_job_status until it is done. Several Revit windows open: revit_instances,
-then revit_use_instance. Catalog data marked source=sample is approximate: offer
-import_cable_catalog with the supplier's Excel/CSV catalog before a submittal.
+then revit_use_instance.
+Cable catalog: Elsewedy Electric power cables (OD and weight as printed in their
+catalogue). Codes: CU-XLPE-4C-95 (0.6/1 kV Cu/XLPE/PVC), armoured CU-XLPE-SWA-4C-95
+(also STA, ATA, AWA), reduced neutral CU-XLPE-4C-95/50, aluminium AL-..., PVC CU-PVC-...,
+other voltages end in -6/10KV etc., building wires CU-PVC-1C-2.5-750V(-FLEX/-SOLID).
+Find them with search_cables. Entries with approximate=true are not from the catalogue.
+Another supplier: import_cable_catalog with their Excel/CSV.
 """
 
 mcp = MCPServer(
@@ -104,15 +109,20 @@ async def _revit(coro, label: str | None = None) -> Any:
 
 @mcp.tool(annotations=READ_ONLY)
 def search_cables(
-    query: str | None = None,
+    query: Annotated[str | None, Field(description="Words that must all match the code, Elsewedy product code or "
+                                                     "construction, e.g. 'XLPE SWA', 'CX1-T104', 'Al/XLPE', '750V'")] = None,
     cores: int | None = None,
     size_mm2: float | None = None,
     cable_type: Literal["power", "lc", "signal"] | None = None,
+    voltage: Annotated[str | None, Field(description="e.g. '0.6/1 kV', '450/750 V', '6/10 kV'")] = None,
+    limit: Annotated[int, Field(ge=1, le=500)] = 40,
 ) -> dict[str, Any]:
-    """Search the cable catalog and return codes with outside diameters (OD)."""
+    """Search the cable catalog: codes with outside diameter (OD), and for catalogue cables the
+    Elsewedy product code, construction, voltage and weight. Use the 'code' in sizing tools."""
     cat = calc.cable_catalog()
-    found = calc.find_cables(query, cores, size_mm2, cable_type)
-    return {"source": cat["source"], "note": cat["_note"], "count": len(found), "cables": found}
+    found = calc.find_cables(query, cores, size_mm2, cable_type, voltage)
+    return {"source": cat["source"], "note": cat["_note"], "count": len(found),
+            "truncated": len(found) > limit, "cables": found[:limit]}
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False))
@@ -129,7 +139,7 @@ def import_cable_catalog(
     default_type: Literal["power", "lc", "signal"] = "power",
     merge: Annotated[bool, Field(description="Keep cables of the current imported catalog that the file does not have")] = False,
 ) -> dict[str, Any]:
-    """Replace the approximate sample cable catalog with the user's supplier catalog (e.g. Elsewedy).
+    """Use another supplier's cable catalog instead of the bundled Elsewedy one.
     First call with apply=false and show the user the columns found, a few rows and the problems;
     call again with apply=true only after they confirm. Rows without a code get CU-XLPE-<cores>C-<size>.
     The Revit Containment Sizer uses the same catalog. Outside diameters must be in mm."""
@@ -155,7 +165,7 @@ def import_cable_catalog(
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False))
 def reset_cable_catalog() -> dict[str, Any]:
-    """Go back to the bundled sample cable catalog (the imported one is kept as cables.json.bak)."""
+    """Go back to the bundled Elsewedy cable catalog (the imported one is kept as cables.json.bak)."""
     return catalog.reset_catalog()
 
 

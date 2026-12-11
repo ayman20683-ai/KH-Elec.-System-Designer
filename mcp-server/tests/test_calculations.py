@@ -7,7 +7,7 @@ from kh_elec_mcp import calculations as calc
 
 def test_lookup_by_code_and_od():
     lines = calc.resolve_cables([{"code": "cu-xlpe-4c-95", "qty": 2}, {"od_mm": 10, "qty": 3}])
-    assert lines[0].od_mm == 40.0 and lines[0].qty == 2
+    assert lines[0].od_mm == 33.1 and lines[0].qty == 2  # Elsewedy CX1-T104-U16
     assert math.isclose(lines[1].area_mm2, 3 * math.pi * 25)
 
 
@@ -72,7 +72,7 @@ def test_parse_roundtrip_and_size():
     items = calc.parse_cable_list("CU-XLPE-4C-95 x6; CU-XLPE-1C-240 x12")
     assert calc.parse_cable_list(calc.format_cable_list(items)) == items
     r = calc.size_tray(items)
-    assert (r["width_mm"], r["depth_mm"], r["fill_pct"]) == (300, 150, 31.5)
+    assert (r["width_mm"], r["depth_mm"], r["fill_pct"]) == (500, 75, 29.0)
 
 
 def test_parse_empty():
