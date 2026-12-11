@@ -77,6 +77,7 @@ namespace KH.Revit.Ribbon
         // The pick list of every code cell: the catalog codes that pass the filters.
         readonly ListCollectionView _codes = new ListCollectionView(Catalog.Codes.ToList());
         SizeResult _last;
+        readonly UserDefaults _defaults;
 
         public List<CableEntry> Entries { get; private set; }
         public string SelectedSystem => (string)_system.SelectedItem;
@@ -86,8 +87,14 @@ namespace KH.Revit.Ribbon
         public double Spare => Percent(_spare) ?? 25;
 
         /// <param name="system">tray, trunking or conduit (detected from the selection)</param>
-        public ContainmentSizerWindow(int count, string system, string currentSizes, string prefill)
+        /// <param name="project">model name, for the user's saved defaults (KH library)</param>
+        public ContainmentSizerWindow(int count, string system, string currentSizes, string prefill, string project = null)
         {
+            _defaults = UserDefaults.For(project);
+            _formation.SelectedItem = _defaults.TrayFormation;
+            _method.SelectedItem = _defaults.TrayMethod;
+            _fill.Text = Pct(system == Systems.Trunking ? _defaults.TrunkingFill : _defaults.TrayFill);
+            _spare.Text = Pct(system == Systems.Trunking ? _defaults.TrunkingSpare : _defaults.TraySpare);
             Title = "KH Containment Sizer";
             _system = system == Systems.Conduit ? Combo(Systems.Conduit) : Combo(Systems.Tray, Systems.Trunking);
             _system.SelectedItem = system;
@@ -322,9 +329,20 @@ namespace KH.Revit.Ribbon
             foreach (var el in _trayOnly) el.Visibility = sys == Systems.Tray ? Visibility.Visible : Visibility.Collapsed;
             foreach (var el in _notConduit) el.Visibility = sys == Systems.Conduit ? Visibility.Collapsed : Visibility.Visible;
             conduitNote.Visibility = sys == Systems.Conduit ? Visibility.Visible : Visibility.Collapsed;
-            // Defaults like the desktop app: trays keep 25% spare, trunking 0%.
-            if (sys == Systems.Trunking && _spare.Text == "25") _spare.Text = "0";
-            if (sys == Systems.Tray && _spare.Text == "0") _spare.Text = "25";
+            // Switching tray <-> trunking: move to the other system's default unless the user typed a value.
+            if (_defaults == null) return;
+            string trayFill = Pct(_defaults.TrayFill), traySpare = Pct(_defaults.TraySpare);
+            string trunkFill = Pct(_defaults.TrunkingFill), trunkSpare = Pct(_defaults.TrunkingSpare);
+            if (sys == Systems.Trunking)
+            {
+                if (_spare.Text == traySpare) _spare.Text = trunkSpare;
+                if (_fill.Text == trayFill) _fill.Text = trunkFill;
+            }
+            else if (sys == Systems.Tray)
+            {
+                if (_spare.Text == trunkSpare) _spare.Text = traySpare;
+                if (_fill.Text == trunkFill) _fill.Text = trayFill;
+            }
         }
 
         static void AddOption(Panel panel, string label, UIElement control, List<UIElement> group)
@@ -381,6 +399,8 @@ namespace KH.Revit.Ribbon
             b.Click += onClick;
             return b;
         }
+
+        static string Pct(double fraction) => (fraction * 100).ToString("0.##", CultureInfo.InvariantCulture);
 
         static double? Percent(TextBox box) =>
             double.TryParse(box.Text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : (double?)null;

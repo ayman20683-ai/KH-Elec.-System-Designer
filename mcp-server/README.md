@@ -55,6 +55,10 @@
 | `revit_job_status` | نتيجة أمر طويل: لو الأمر خد أكتر من 40 ثانية بيرجع `job_id`، والـ AI بيسأل عليه بالأداة دي |
 | `revit_instances` / `revit_use_instance` | لو فاتح أكتر من Revit: يعرضهم (النسخة والموديل) وتختار تشتغل على أنهي واحد |
 | `import_cable_catalog` / `reset_cable_catalog` | استيراد كتالوج مورّد تاني (Excel أو CSV) بدل كتالوج السويدي، بمعاينة الأول. الـ Containment Sizer جوه Revit بيستخدمه هو كمان |
+| `list_rules` / `remember_rule` / `forget_rule` | قواعد المستخدم (عامة أو لمشروع): تفضيلات، وتعليقات مراجعين، وغلطات وحلها. الـ AI بيقراها قبل أي شغلانة |
+| `set_default` | افتراضيات الحساب (fill / spare / formation / method للـ trays والـ trunking). أدوات الحساب والـ Containment Sizer جوه Revit بيستخدموها لو القيمة ماتبعتتش |
+| `save_command` / `list_commands` / `run_command` / `delete_command` | مكتبة أوامر: شغلانة نجحت تتحفظ بإسم (خطوات أدوات بـ `{placeholders}`) وتتشغل تاني. الأمر الطويل بيرجع `job_id` |
+| `export_library` / `import_library` | تصدير القواعد والافتراضيات والأوامر لملف واحد للفريق، واستيرادها بمعاينة الأول |
 | `check_for_updates` | هل فيه نسخة أحدث من الـ Setup على GitHub (بيسأل بس لما تطلب، ومش بيسطّب حاجة) |
 
 الأدوات اللي عليها ⚠️ **بتظهر للمستخدم رسالة تأكيد جوه Revit** قبل ما تتنفذ، وتقدر ترجع فيها بـ Ctrl+Z.

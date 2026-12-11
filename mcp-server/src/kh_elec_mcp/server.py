@@ -17,13 +17,13 @@ import os
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from . import calculations as calc
-from . import catalog, updates
+from . import catalog, library, updates
 from .jobs import JobError, JobStore
 from .bridges.excel import export_clash_report, export_report
 from .bridges.revit import NOT_RUNNING, RevitBridge, RevitBridgeError
@@ -31,6 +31,17 @@ from .bridges.revit import NOT_RUNNING, RevitBridge, RevitBridgeError
 INSTRUCTIONS = """\
 Tools for electrical containment design (cable trays, trunking, conduits) from
 KH Elec. System Designer, plus a live bridge to Autodesk Revit.
+
+The user's library (on their PC): BEFORE a design task call list_rules (with the
+project name if known, e.g. the Revit model name from revit_status) and follow
+the rules; the sizing tools already use the saved defaults when you leave fill /
+spare / formation / method out (pass project too). When the user states a
+preference, corrects you, or a reviewer comment / mistake comes up, offer
+remember_rule (kind preference / review / mistake with its fix; project-only when
+it is about one project); numeric defaults go to set_default. When a multi-step
+job worked and may be repeated, offer save_command with the exact tool calls you
+made, values that change as {placeholders}; run it later with run_command.
+(revit_add_my_tool is different: a one-click Revit button that runs without AI.)
 
 Workflow: look cables up with search_cables (or take OD from the user), size
 with size_cable_tray / size_trunking / size_conduit (AUTO) or check_fill
@@ -179,29 +190,203 @@ async def check_for_updates() -> dict[str, Any]:
     return await updates.check()
 
 
+# ------------------------------------------------------------------ the user's library
+
+
+def _lib(fn, *args, **kwargs) -> Any:
+    try:
+        return fn(*args, **kwargs)
+    except calc.CalcError as e:
+        raise ToolError(str(e)) from e
+
+
+LOCAL_WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
+LOCAL_DELETE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint=False)
+Project = Annotated[str | None, Field(description="Project name (e.g. the Revit model name); omit for global")]
+
+
+@mcp.tool(annotations=READ_ONLY)
+def list_rules(
+    project: Annotated[str | None, Field(description="Current project name, to add its own rules and defaults")] = None,
+) -> dict[str, Any]:
+    """The user's saved rules (global + this project), sizing defaults and saved commands.
+    Call it before a design task and follow the rules."""
+    return _lib(library.rules_for, project)
+
+
+@mcp.tool(annotations=LOCAL_WRITE)
+def remember_rule(
+    text: Annotated[str, Field(description="The rule in the user's words, e.g. 'Main feeders are always SWA'")],
+    kind: Annotated[Literal["preference", "default", "review", "mistake"],
+                    Field(description="preference / default / review = a reviewer's comment / mistake = a mistake to avoid")] = "preference",
+    project: Project = None,
+    fix: Annotated[str | None, Field(description="For a mistake: how it was fixed / what to do instead")] = None,
+    rule_id: Annotated[str | None, Field(description="Id from list_rules to change an existing rule")] = None,
+) -> dict[str, Any]:
+    """Save a rule so every later session follows it (stored on the user's PC). Say what you saved."""
+    return _lib(library.remember, text, kind, project, fix, rule_id)
+
+
+@mcp.tool(annotations=LOCAL_DELETE)
+def forget_rule(rule_id: Annotated[str, Field(description="Rule id from list_rules, e.g. R-0003")]) -> dict[str, Any]:
+    """Delete one saved rule."""
+    return _lib(library.forget, rule_id)
+
+
+@mcp.tool(annotations=LOCAL_WRITE)
+def set_default(
+    name: Literal["tray_fill_limit", "tray_spare", "tray_formation", "tray_method", "trunking_fill_limit", "trunking_spare"],
+    value: Annotated[str | float | None, Field(description="0.2 or '20%' for fill / spare; touching|spaced; "
+                                                           "fill_ratio|single_layer. Empty = back to the standard value")],
+    project: Project = None,
+) -> dict[str, Any]:
+    """Save a sizing default. size_cable_tray, size_trunking and the revit containment tools use it when a
+    call leaves the value out (project defaults win over global ones). The Revit Containment Sizer window too."""
+    return _lib(library.set_default, name, value, project)
+
+
+class CommandStep(BaseModel):
+    tool: str = Field(description="Name of a KH Elec. tool, e.g. revit_size_containment, export_excel_report")
+    args: dict[str, Any] = Field(default_factory=dict, description="Its arguments; use {name} for a value given at run time")
+
+
+class CommandParam(BaseModel):
+    name: str = Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
+    description: str = ""
+    default: Any = None
+
+
+# A command must not edit the library or start another command.
+NOT_A_STEP = {"run_command", "save_command", "delete_command", "import_library", "remember_rule", "forget_rule", "set_default"}
+
+
+@mcp.tool(annotations=LOCAL_WRITE)
+def save_command(
+    name: Annotated[str, Field(description="Short name, e.g. 'Weekly tray check'")],
+    steps: Annotated[list[CommandStep], Field(min_length=1)],
+    description: str = "",
+    params: Annotated[list[CommandParam], Field(description="Values asked at run time, used as {name} in step args")] = [],
+    project: Project = None,
+) -> dict[str, Any]:
+    """Save a job that worked as a named command (tool calls in order) for run_command.
+    The same name replaces the old command. Tell the user how to run it ('run <name>')."""
+    known = {t.name for t in mcp._tool_manager.list_tools()}
+    return _lib(library.save_command, name, [s.model_dump() for s in steps], description,
+                [p.model_dump() for p in params], project, known, NOT_A_STEP)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def list_commands(project: Project = None) -> Any:
+    """The user's saved commands with their steps, parameters and last run."""
+    return {"commands": _lib(library.list_commands, project)}
+
+
+@mcp.tool(annotations=LOCAL_DELETE)
+def delete_command(name: str) -> dict[str, Any]:
+    """Delete a saved command."""
+    return _lib(library.delete_command, name)
+
+
+async def _run_steps(name: str, steps: list[dict[str, Any]], ctx: Context) -> dict[str, Any]:
+    done: list[dict[str, Any]] = []
+    for i, step in enumerate(steps, 1):
+        try:
+            result = await mcp._tool_manager.call_tool(step["tool"], step["args"], ctx)
+            # a long Revit step answers with a job handle: wait for it here
+            while isinstance(result, dict) and result.get("status") == "running" and result.get("job_id"):
+                result = await jobs.status(result["job_id"], 50)
+                if result.get("status") == "done":
+                    result = result.get("result")
+        except (ToolError, JobError, RevitBridgeError) as e:
+            _lib(library.record_run, name, False)
+            return {"command": name, "status": "failed", "failed_step": i, "tool": step["tool"], "error": str(e),
+                    "steps_done": done}
+        done.append({"step": i, "tool": step["tool"], "result": result})
+    _lib(library.record_run, name, True)
+    return {"command": name, "status": "ok", "steps": done}
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint=False))
+async def run_command(
+    name: Annotated[str, Field(description="Saved command name (list_commands)")],
+    ctx: Context,
+    values: Annotated[dict[str, Any], Field(description="Values for the command's params")] = {},
+    preview: Annotated[bool, Field(description="Only show the tool calls that would run")] = False,
+) -> Any:
+    """Run a saved command: its tool calls in order, stopping at the first error. Steps that change the
+    Revit model are still confirmed in Revit. Long runs answer status='running' + job_id (revit_job_status).
+    Unless the user asked for this exact command, use preview=true first and say what it will do."""
+    cmd = _lib(library.get_command, name)
+    steps = _lib(library.fill_args, cmd, values)
+    available = {t.name for t in mcp._tool_manager.list_tools()}
+    missing = [s["tool"] for s in steps if s["tool"] not in available]
+    if preview or missing:
+        out: dict[str, Any] = {"command": cmd["name"], "description": cmd.get("description", ""), "steps": steps}
+        if missing:
+            out["status"] = "cannot run"
+            out["error"] = ("These tools are not available in this server profile (light / read-only): "
+                            + ", ".join(sorted(set(missing))))
+        return out
+    return await jobs.run("command " + cmd["name"], _run_steps(cmd["name"], steps, ctx))
+
+
+@mcp.tool(annotations=LOCAL_WRITE)
+def export_library(
+    file_name: str = "kh-elec-library.json",
+    project: Annotated[str | None, Field(description="Only global items + this project's")] = None,
+    what: Literal["all", "rules", "commands"] = "all",
+) -> dict[str, Any]:
+    """Write the user's rules, defaults and commands to one file (in the export folder) to send to the team."""
+    name = Path(file_name).name
+    if not name.lower().endswith(".json"):
+        name += ".json"
+    return _lib(library.export, _export_dir() / name, project, what)
+
+
+@mcp.tool(annotations=LOCAL_WRITE)
+def import_library(
+    path: Annotated[str, Field(description="A library file from export_library (e.g. from a colleague)")],
+    apply: Annotated[bool, Field(description="false = preview; true = add it to the user's library")] = False,
+) -> dict[str, Any]:
+    """Add a colleague's rules, defaults and commands. New rules are added, commands with the same
+    name are replaced, defaults are overwritten. Preview first."""
+    return _lib(library.import_file, path, apply)
+
+
 # ------------------------------------------------------------------ sizing
 
 
 @mcp.tool(annotations=READ_ONLY)
 def size_cable_tray(
     cables: Cables,
-    formation: Literal["touching", "spaced"] = "touching",
-    method: Literal["fill_ratio", "single_layer"] = "fill_ratio",
-    fill_limit: float = 0.40,
-    spare: float = 0.25,
+    formation: Literal["touching", "spaced"] | None = None,
+    method: Literal["fill_ratio", "single_layer"] | None = None,
+    fill_limit: float | None = None,
+    spare: float | None = None,
+    project: Annotated[str | None, Field(description="Project name, for its saved defaults")] = None,
 ) -> dict[str, Any]:
     """AUTO mode: choose the smallest standard cable tray (width x depth).
 
-    fill_limit and spare are fractions (0.4 = 40%). 'spaced' formation leaves
+    fill_limit and spare are fractions (0.4 = 40%); left out = the user's saved defaults
+    (set_default), else touching / fill_ratio / 0.40 / 0.25. 'spaced' formation leaves
     one cable diameter between cables and always sizes as a single layer.
     """
-    return _run(calc.size_tray, _items(cables), formation, method, fill_limit, spare)
+    d = _lib(library.defaults, project)
+    return _run(calc.size_tray, _items(cables), formation or d["tray_formation"], method or d["tray_method"],
+                d["tray_fill_limit"] if fill_limit is None else fill_limit, d["tray_spare"] if spare is None else spare)
 
 
 @mcp.tool(annotations=READ_ONLY)
-def size_trunking(cables: Cables, fill_limit: float = 0.40, spare: float = 0.0) -> dict[str, Any]:
-    """AUTO mode: choose the smallest standard trunking (40% fill for LC/signal by default)."""
-    return _run(calc.size_trunking, _items(cables), fill_limit, spare)
+def size_trunking(
+    cables: Cables,
+    fill_limit: float | None = None,
+    spare: float | None = None,
+    project: Annotated[str | None, Field(description="Project name, for its saved defaults")] = None,
+) -> dict[str, Any]:
+    """AUTO mode: choose the smallest standard trunking. Left out = saved defaults, else 40% fill, 0 spare."""
+    d = _lib(library.defaults, project)
+    return _run(calc.size_trunking, _items(cables), d["trunking_fill_limit"] if fill_limit is None else fill_limit,
+                d["trunking_spare"] if spare is None else spare)
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -413,12 +598,21 @@ System = Annotated[
     Field(description="auto: conduits as conduits, cable trays whose family/type name contains 'trunk' as trunking, "
                       "other cable trays as trays. tray/trunking: only cable trays, sized that way. conduit: only conduits."),
 ]
-Spare = Annotated[float | None, Field(description="Spare fraction; default 0.25 for trays, 0 for trunking; not used for conduits")]
+Spare = Annotated[float | None, Field(description="Spare fraction; omitted = saved default (system tray/trunking) or 0.25 for trays, 0 for trunking; not used for conduits")]
 
 
-def _containment_args(element_ids, all_elements, system, cables, formation, method, fill_limit, spare, **extra) -> dict[str, Any]:
+def _containment_args(element_ids, all_elements, system, cables, formation, method, fill_limit, spare,
+                      project=None, **extra) -> dict[str, Any]:
     if cables is not None:
         _run(calc.parse_cable_list, cables)  # fail early, with the same message Revit would give
+    # the user's saved defaults for values left out (spare only when the system is known)
+    d = _lib(library.defaults, project)
+    formation = formation or d["tray_formation"]
+    method = method or d["tray_method"]
+    if fill_limit is None:
+        fill_limit = d["trunking_fill_limit"] if system == "trunking" else d["tray_fill_limit"]
+    if spare is None and system in ("tray", "trunking"):
+        spare = d[system + "_spare"]
     return _args(element_ids=element_ids, all=all_elements or None, system=system, cables=cables, formation=formation,
                  method=method, fill_limit=fill_limit, spare=spare, **extra)
 
@@ -429,15 +623,16 @@ async def revit_size_containment(
     all_elements: Annotated[bool, Field(description="Every cable tray and conduit in the model")] = False,
     system: System = "auto",
     cables: ContainmentCables = None,
-    formation: Literal["touching", "spaced"] = "touching",
-    method: Literal["fill_ratio", "single_layer"] = "fill_ratio",
-    fill_limit: Annotated[float, Field(description="Trays and trunking; conduits use 53/31/40%")] = 0.40,
+    formation: Literal["touching", "spaced"] | None = None,
+    method: Literal["fill_ratio", "single_layer"] | None = None,
+    fill_limit: Annotated[float | None, Field(description="Trays and trunking; conduits use 53/31/40%. Omit = saved default")] = None,
     spare: Spare = None,
+    project: Annotated[str | None, Field(description="Project name, for its saved defaults")] = None,
 ) -> Any:
     """KH Containment Sizer in Revit, PREVIEW for cable trays, trunking and conduits: current size, cables,
     recommended size, fill and status (ok / too small / larger than needed / no cables / error). Changes nothing."""
     return await _revit(revit.call("size_containment", _containment_args(
-        element_ids, all_elements, system, cables, formation, method, fill_limit, spare)))
+        element_ids, all_elements, system, cables, formation, method, fill_limit, spare, project)))
 
 
 @mcp.tool(annotations=MODIFIES)
@@ -446,17 +641,18 @@ async def revit_apply_containment_sizes(
     all_elements: bool = False,
     system: System = "auto",
     cables: ContainmentCables = None,
-    formation: Literal["touching", "spaced"] = "touching",
-    method: Literal["fill_ratio", "single_layer"] = "fill_ratio",
-    fill_limit: float = 0.40,
+    formation: Literal["touching", "spaced"] | None = None,
+    method: Literal["fill_ratio", "single_layer"] | None = None,
+    fill_limit: float | None = None,
     spare: Spare = None,
+    project: Annotated[str | None, Field(description="Project name, for its saved defaults")] = None,
     only_too_small: Annotated[bool, Field(description="Only enlarge elements that are too small; never shrink")] = False,
 ) -> Any:
     """KH Containment Sizer in Revit, APPLY: resize trays/trunking (width, height) or conduits (diameter),
     write KH_Fill (and KH_Cables when cables is given). Run revit_size_containment first and tell the user
     what will change. CHANGES THE MODEL (confirmed in Revit, one undo)."""
     return await _revit(revit.call("apply_containment_sizes", _containment_args(
-        element_ids, all_elements, system, cables, formation, method, fill_limit, spare,
+        element_ids, all_elements, system, cables, formation, method, fill_limit, spare, project,
         only_too_small=only_too_small or None)))
 
 
@@ -465,15 +661,16 @@ async def revit_export_containment_sizes(
     element_ids: ContainmentIds = None,
     all_elements: bool = True,
     system: System = "auto",
-    formation: Literal["touching", "spaced"] = "touching",
-    method: Literal["fill_ratio", "single_layer"] = "fill_ratio",
-    fill_limit: float = 0.40,
+    formation: Literal["touching", "spaced"] | None = None,
+    method: Literal["fill_ratio", "single_layer"] | None = None,
+    fill_limit: float | None = None,
     spare: Spare = None,
+    project: Annotated[str | None, Field(description="Project name, for its saved defaults")] = None,
     file_name: str | None = None,
 ) -> Any:
     """Containment sizing report (from each element's KH_Cables) to Excel. Returns the path."""
     return await _revit(revit.call("export_containment_sizes", _containment_args(
-        element_ids, all_elements, system, None, formation, method, fill_limit, spare, file_name=file_name)))
+        element_ids, all_elements, system, None, formation, method, fill_limit, spare, project, file_name=file_name)))
 
 
 @mcp.tool(annotations=MODIFIES)
@@ -749,6 +946,12 @@ def containment_resource() -> str:
     return json.dumps(calc.containment_sizes(), indent=2)
 
 
+@mcp.resource("kh-elec://library", mime_type="application/json")
+def library_resource() -> str:
+    """The user's rules, sizing defaults and saved commands."""
+    return json.dumps(library.load(), indent=2, ensure_ascii=False)
+
+
 @mcp.prompt()
 def design_route(description: str) -> str:
     """Size the containment for a cable route described in plain language."""
@@ -773,7 +976,11 @@ LIGHT_TOOLS = {
     "revit_export_takeoff", "revit_model_health", "revit_select_elements", "revit_size_containment",
     "revit_apply_containment_sizes", "revit_clash_run", "revit_clash_summary", "revit_clash_list",
     "revit_clash_show", "revit_clash_export_excel",
+    "list_rules", "remember_rule", "set_default", "save_command", "list_commands", "run_command",
 }
+
+# They only touch the user's own library file, and a command can only reach the tools that are left.
+KEEP_IN_READ_ONLY = {"forget_rule", "delete_command", "run_command"}
 
 
 def configure(profile: str = "full", read_only: bool = False) -> list[str]:
@@ -783,7 +990,8 @@ def configure(profile: str = "full", read_only: bool = False) -> list[str]:
         raise ValueError("profile must be 'full' or 'light'")
     for tool in list(mcp._tool_manager.list_tools()):
         drop = profile == "light" and tool.name not in LIGHT_TOOLS
-        drop = drop or (read_only and tool.annotations is not None and bool(tool.annotations.destructive_hint))
+        drop = drop or (read_only and tool.name not in KEEP_IN_READ_ONLY
+                        and tool.annotations is not None and bool(tool.annotations.destructive_hint))
         if drop:
             mcp.remove_tool(tool.name)
     return sorted(t.name for t in mcp._tool_manager.list_tools())

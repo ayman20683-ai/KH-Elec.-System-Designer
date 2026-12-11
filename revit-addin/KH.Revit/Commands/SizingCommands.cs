@@ -172,9 +172,11 @@ namespace KH.Revit.Commands
         {
             var doc = ctx.Doc;
             var given = CablesFromArgs(ctx);
-            var formation = ctx.Str("formation", "touching");
-            var method = ctx.Str("method", "fill_ratio");
-            var fill = ctx.Double("fill_limit") ?? 0.40;
+            // values not given: the user's saved defaults (KH library), else the standard ones
+            var defaults = UserDefaults.For(doc.Title);
+            var formation = ctx.Str("formation", defaults.TrayFormation);
+            var method = ctx.Str("method", defaults.TrayMethod);
+            var fill = ctx.Double("fill_limit");
             var spare = ctx.Double("spare");
 
             var rows = new List<Row>();
@@ -214,8 +216,8 @@ namespace KH.Revit.Commands
                     switch (system)
                     {
                         case Systems.Conduit: row.Result = ContainmentSizer.SizeConduit(cables); break;
-                        case Systems.Trunking: row.Result = ContainmentSizer.SizeTrunking(cables, fill, spare ?? 0.0); break;
-                        default: row.Result = ContainmentSizer.SizeTray(cables, formation, method, fill, spare ?? 0.25); break;
+                        case Systems.Trunking: row.Result = ContainmentSizer.SizeTrunking(cables, fill ?? defaults.TrunkingFill, spare ?? defaults.TrunkingSpare); break;
+                        default: row.Result = ContainmentSizer.SizeTray(cables, formation, method, fill ?? defaults.TrayFill, spare ?? defaults.TraySpare); break;
                     }
                     row.Status = StatusOf(row);
                 }

@@ -69,7 +69,7 @@ namespace KH.Revit.Ribbon
             var prefill = picked.Select(e => e.LookupParameter(SizingCommands.CablesParam)?.AsString())
                 .FirstOrDefault(s => !string.IsNullOrWhiteSpace(s));
 
-            var window = new ContainmentSizerWindow(picked.Count, system, string.Join(", ", sizes), prefill);
+            var window = new ContainmentSizerWindow(picked.Count, system, string.Join(", ", sizes), prefill, doc.Title);
             new WindowInteropHelper(window) { Owner = uiapp.MainWindowHandle };
             if (window.ShowDialog() != true) return Result.Cancelled;
 

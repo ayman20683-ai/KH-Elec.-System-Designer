@@ -45,3 +45,11 @@ def fake_revit(tmp_path, monkeypatch):
     monkeypatch.setenv("KH_INSTANCES_DIR", str(tmp_path))
     yield state
     server.shutdown()
+
+
+@pytest.fixture(autouse=True)
+def library_dir(tmp_path_factory, monkeypatch):
+    """Never touch the real user library in tests."""
+    d = tmp_path_factory.mktemp("library")
+    monkeypatch.setenv("KH_LIBRARY_DIR", str(d))
+    return d

@@ -88,7 +88,7 @@ async def test_containment_sizer_args(fake_revit):
         assert not res.is_error, res.content
         assert fake_revit.calls[-1] == {"command": "apply_containment_sizes", "args": {
             "all": True, "system": "trunking", "cables": "FR-2C-1.5-SIG x20", "formation": "touching",
-            "method": "fill_ratio", "fill_limit": 0.4, "only_too_small": True}}  # spare omitted -> per-system default
+            "method": "fill_ratio", "fill_limit": 0.4, "spare": 0.0, "only_too_small": True}}  # trunking -> its default spare
 
         res = await client.call_tool("revit_size_containment", {"element_ids": [5, 6], "system": "conduit"})
         args = fake_revit.calls[-1]["args"]
