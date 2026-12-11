@@ -44,10 +44,13 @@ tell the user the summary, then save_run. Writes need KH Clash Manager's saving 
 If a revit_* tool answers status='running' with a job_id, tell the user and call
 revit_job_status until it is done. Several Revit windows open: revit_instances,
 then revit_use_instance.
-Cable catalog: Elsewedy Electric power cables (OD and weight as printed in their
-catalogue). Codes: CU-XLPE-4C-95 (0.6/1 kV Cu/XLPE/PVC), armoured CU-XLPE-SWA-4C-95
+Cable catalog: Elsewedy Electric power and fire cables (OD and weight as printed in
+their catalogues). Codes: CU-XLPE-4C-95 (0.6/1 kV Cu/XLPE/PVC), armoured CU-XLPE-SWA-4C-95
 (also STA, ATA, AWA), reduced neutral CU-XLPE-4C-95/50, aluminium AL-..., PVC CU-PVC-...,
 other voltages end in -6/10KV etc., building wires CU-PVC-1C-2.5-750V(-FLEX/-SOLID).
+Fire resistant (LS0H): FR-CU-MICA-XLPE-LS0H-4C-95, FR-CU-MICA-XLPE-SWA-LS0H-4C-95(-F120/-F2),
+screened FR-CU-MICA-XLPE-OS-LS0H-7C-1.5, pairs/triples ...-5P-1.5 / ...-5T-1.5 (cores = 2x / 3x).
+Fire alarm 500 V: FA-CU-PVC-2C-1.5 (-OS, -SOLID, -FLEX).
 Find them with search_cables. Entries with approximate=true are not from the catalogue.
 Another supplier: import_cable_catalog with their Excel/CSV.
 """

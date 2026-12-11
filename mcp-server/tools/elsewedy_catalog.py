@@ -1,7 +1,8 @@
 """Build kh_elec_mcp/data/cables.json from the Elsewedy Electric "Power Cables" catalogue.
 
-Input: the catalogue converted to Markdown (tables as | rows |), e.g. power-cables-new.md.
-    python tools/elsewedy_catalog.py power-cables-new.md src/kh_elec_mcp/data/cables.json
+Input: the catalogues converted to Markdown (tables as | rows |), e.g. power-cables-new.md,
+and optionally the "Fire Cables" catalogue (converted by elsewedy_fire.py):
+    python tools/elsewedy_catalog.py power-cables-new.md src/kh_elec_mcp/data/cables.json [--fire Fire_Cables_Catalogue.md]
 
 Only rows with an Elsewedy product code are used; the overall diameter (second to last
 column) and weight (last column) are taken as printed. Cable attributes come from the
@@ -113,16 +114,32 @@ NON_POWER = [
 
 
 def main() -> None:
-    src, dst = Path(sys.argv[1]), Path(sys.argv[2])
+    args = sys.argv[1:]
+    fire = None
+    if "--fire" in args:
+        i = args.index("--fire")
+        fire = Path(args[i + 1])
+        del args[i:i + 2]
+    src, dst = Path(args[0]), Path(args[1])
     cables, problems = convert(src.read_text("utf-8", errors="replace"))
     order = {"0.6/1 kV": 0, "450/750 V": 1}
     cables.sort(key=lambda c: (order.get(c["voltage"], 2), c["voltage"], not c["construction"].startswith("Cu"),
                                c["construction"], c["cores"], c["size_mm2"]))
+    names = "'Power Cables'"
+    if fire:
+        sys.path.insert(0, str(Path(__file__).parent))
+        import elsewedy_fire
+
+        fire_cables, fire_problems = elsewedy_fire.convert(fire.read_text("utf-8", errors="replace"))
+        known = {c["code"].upper() for c in cables}
+        cables += [c for c in fire_cables if c["code"].upper() not in known]
+        problems += fire_problems
+        names = "'Power Cables' and 'Fire Cables'"
     data = {
-        "_note": "Overall diameters and weights from the Elsewedy Electric 'Power Cables' catalogue (approximate values "
-                 "subject to manufacturing tolerance, as stated there). Entries marked approximate=true (signal / data "
-                 "cables) are NOT from the catalogue: replace them with your supplier's values.",
-        "source": "Elsewedy Electric Power Cables catalogue",
+        "_note": f"Overall diameters and weights from the Elsewedy Electric {names} catalogues (approximate values "
+                 "subject to manufacturing tolerance, as stated there). Entries marked approximate=true "
+                 "are NOT from a catalogue: replace them with your supplier's values.",
+        "source": "Elsewedy Electric " + names.replace("'", "") + " catalogues",
         "imported": date.today().isoformat(),
         "cables": cables + [c for c in NON_POWER if c["code"].upper() not in {x["code"].upper() for x in cables}],
     }

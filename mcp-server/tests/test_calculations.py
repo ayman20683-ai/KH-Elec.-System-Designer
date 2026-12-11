@@ -78,3 +78,18 @@ def test_parse_roundtrip_and_size():
 def test_parse_empty():
     with pytest.raises(calc.CalcError):
         calc.parse_cable_list(" ; ")
+
+
+@pytest.mark.parametrize("code,product,od,cores", [
+    ("FA-CU-PVC-2C-1.5", "FA009004", 7.15, 2),
+    ("FA-CU-PVC-4C-1.5-OS", "FA002006", None, 4),
+    ("FR-CU-MICA-XLPE-OS-LS0H-7C-1.5", "FR064016", 13.08, 7),
+    ("FR-CU-MICA-XLPE-SWA-LS0H-4C-95-F2", "MX1-TL04-W16-00-00-F2", 39.4, 4),
+    ("FR-CU-MICA-XLPE-LS0H-1C-95", "MX1-TL01-U16", 17.4, 1),
+    ("FR-CU-MICA-OS-SWA-LS0H-10P-2.5", "FR069049", 33.19, 20),
+])
+def test_fire_catalogue(code, product, od, cores):
+    c = next(x for x in calc.cable_catalog()["cables"] if x["code"] == code)
+    assert c["product_code"] == product and c["cores"] == cores
+    if od is not None:
+        assert c["od_mm"] == od

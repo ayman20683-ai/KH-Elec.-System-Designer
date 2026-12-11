@@ -62,7 +62,7 @@
 
 وفيه كمان Resources (`kh-elec://catalog/cables` و `kh-elec://catalog/containment`)، وPrompt اسمه `design_route`.
 
-> 📗 **الكتالوج:** `src/kh_elec_mcp/data/cables.json` فيه **كتالوج السويدي للـ Power Cables** (حوالي 1970 كابل: 0.6/1 kV لحد 18/30 kV، وأسلاك 450/750 V)، بالقطر الخارجي والوزن وكود السويدي (`product_code`) زي ما هما مكتوبين في الكتالوج. الملف ده بيتعمل بالسكريبت `tools/elsewedy_catalog.py` من نسخة Markdown من الكتالوج. كابلات الإشارة والداتا مش من الكتالوج، وعليها `approximate: true`. لو عايز مورّد تاني استخدم `import_cable_catalog`.
+> 📗 **الكتالوج:** `src/kh_elec_mcp/data/cables.json` فيه **كتالوجات السويدي للـ Power Cables والـ Fire Cables** (حوالي 2390 كابل: 0.6/1 kV لحد 18/30 kV، وأسلاك 450/750 V، وكابلات Fire Resistant و Fire Alarm)، بالقطر الخارجي والوزن وكود السويدي (`product_code`) زي ما هما مكتوبين في الكتالوج. الملف ده بيتعمل بالسكريبت `tools/elsewedy_catalog.py` (و `tools/elsewedy_fire.py` لكتالوج الحريق) من نسخة Markdown من الكتالوجين. في كتالوج الحريق، `MX1-TLA5` محسوب 5 cores من الكود والوزن لأن الجداول مش كاتباه. كابلات الإشارة والداتا مش من الكتالوج، وعليها `approximate: true`. لو عايز مورّد تاني استخدم `import_cable_catalog`.
 >
 > | الكابل | الكود |
 > |---|---|
@@ -73,8 +73,14 @@
 > | ألومنيوم، أو عزل PVC | `AL-XLPE-4C-95` / `CU-PVC-4C-95` |
 > | جهود تانية (1.8/3 لحد 18/30 kV) | `CU-XLPE-1C-240-6/10KV` |
 > | أسلاك المباني 450/750 V (مجدول / مرن / مصمت) | `CU-PVC-1C-2.5-750V` / `...-750V-FLEX` / `...-750V-SOLID` |
+> | كابلات حريق Fire Resistant (Mica/XLPE/LS0H) 0.6/1 kV، من غير تسليح / SWA | `FR-CU-MICA-XLPE-LS0H-4C-95` / `FR-CU-MICA-XLPE-SWA-LS0H-4C-95` |
+> | نفس الـ SWA حسب BS 7846 فئة F120 أو F2 | `FR-CU-MICA-XLPE-SWA-LS0H-4C-95-F120` / `...-F2` |
+> | كابلات حريق single core (‏450/750 V، أو 0.6/1 kV بـ AWA) | `FR-CU-MICA-LS0H-1C-2.5` / `FR-CU-MICA-XLPE-AWA-LS0H-1C-95` |
+> | كابلات حريق multi core بشاشة (OS)، 1.5 و 2.5 مم² لحد 37 core | `FR-CU-MICA-XLPE-OS-LS0H-7C-1.5` / `FR-CU-MICA-XLPE-OS-SWA-LS0H-7C-1.5` |
+> | كابلات حريق multi pair / multi triple ‏500 V | `FR-CU-MICA-OS-LS0H-5P-1.5` / `FR-CU-MICA-XLPE-OS-LS0H-5T-1.5` |
+> | كابلات إنذار الحريق Fire Alarm ‏500 V (مجدول / بشاشة / مصمت / مرن) | `FA-CU-PVC-2C-1.5` / `...-OS` / `...-SOLID` / `...-FLEX` |
 > 
-> وكمان تقدر تكتب كود السويدي نفسه في البحث، زي `CX1-T104-U16`.
+> وكمان تقدر تكتب كود السويدي نفسه في البحث، زي `CX1-T104-U16` أو `MX1-TL04-W16` أو `FA009004`.
 >
 > والمقاسات القياسية للـ Trays والـ Trunking والـ Conduits موجودة في `containment.json`، وتقدر تعدّلها حسب المورّد.
 
