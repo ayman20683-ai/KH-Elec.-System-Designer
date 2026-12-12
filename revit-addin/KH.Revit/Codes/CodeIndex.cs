@@ -64,6 +64,8 @@ namespace KH.Revit.Codes
         static readonly Regex RefRx = new Regex(@"^(?:(?:table\s+|chapter\s+\d+\s+table\s+)\d{1,4}[A-Z]?|\d{2,4})(?:\.\d{1,3})?(?:\([A-Za-z0-9]+\))*$", RegexOptions.IgnoreCase);
         static readonly Regex SubRx = new Regex(@"^\s*(\d{2,4}\.\d{1,3})((?:\([A-Za-z0-9]+\))+)\s*$");
         static readonly Regex PartRx = new Regex(@"\([A-Za-z0-9]+\)");
+        static readonly Regex PrefixRx = new Regex(@"^\s*(?:section|sec\.?|clause|§+)\s*(?=\d)", RegexOptions.IgnoreCase);
+        static readonly Regex ArticleRx = new Regex(@"^\s*(?:article|art\.?)\s*(\d{2,4})\s*$", RegexOptions.IgnoreCase);
         static readonly Regex WordRx = new Regex(@"[a-z0-9]+(?:\.[0-9]+)?", RegexOptions.IgnoreCase);
 
         static List<CodeSection> _sections = new List<CodeSection>();
@@ -144,6 +146,15 @@ namespace KH.Revit.Codes
             var hits = new List<CodeHit>();
             if (query.Length == 0) return hits;
             var pool = Sections.Where(s => document == null || s.Document == document).ToList();
+            var stripped = PrefixRx.Replace(query, "").Trim();     // "Section 90.2", "Sec. 250.122", "§ 210.8"
+            if (stripped.Length > 0) query = stripped;
+            var art = ArticleRx.Match(query);                        // "Article 90", "Art. 392"
+            if (art.Success)
+            {
+                foreach (var s in pool.Where(s => s.Kind == "article" && string.Equals(s.Ref, "Article " + art.Groups[1].Value, StringComparison.OrdinalIgnoreCase)))
+                    hits.Add(new CodeHit { Section = s, Ref = s.Ref, Offset = 0 });
+                if (hits.Count > 0) return hits;
+            }
 
             if (RefRx.IsMatch(query))
             {

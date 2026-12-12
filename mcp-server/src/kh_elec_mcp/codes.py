@@ -52,6 +52,8 @@ TOC_TAIL = re.compile(r"\s(\d{1,4})$")
 PAGE_MARK = re.compile(r"^\s*(?:<!--\s*page\s*(\S+)\s*-->|page\s+(\d+)|(\d{2,3}[-–]\d{1,4}))\s*$", re.I)
 PAGE_FOOTER = re.compile(r"\b(70[-–]\d{1,4})\b")
 REF = re.compile(r"^(?:(?:table\s+|chapter\s+\d+\s+table\s+)\d{1,4}[A-Z]?|\d{2,4})(?:\.\d{1,3})?(?:\([A-Za-z0-9]+\))*$", re.I)
+PREFIX = re.compile(r"^\s*(?:section|sec\.?|clause|§+)\s*(?=\d)", re.I)
+ARTICLE_Q = re.compile(r"^\s*(?:article|art\.?)\s*(\d{2,4})\s*$", re.I)
 WORD = re.compile(r"[a-z0-9]+(?:\.[0-9]+)?", re.I)
 
 
@@ -99,8 +101,32 @@ def _pages(path: Path) -> list[tuple[str, str]]:
             else:
                 buf.append(line)
         out.append((label, "\n".join(buf)))
-        return [(p, t) for p, t in out if t.strip()]
+        return _unheaded_pages([(p, t) for p, t in out if t.strip()])
     raise CodeError("Use a .pdf, .md or .txt file.")
+
+
+def _unheaded_pages(pages: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """An article's first page prints no running header, so its text sits under the previous page's
+    label. When the labels jump one page (T45 -> 2, 66 -> 68), the missing page starts at the
+    'Article' heading on that page."""
+    out: list[tuple[str, str]] = []
+    for i, (label, text) in enumerate(pages):
+        nxt = pages[i + 1][0] if i + 1 < len(pages) else None
+        gap = None
+        if nxt and nxt.isdigit():
+            n = int(nxt)
+            if (label.isdigit() and int(label) == n - 2) or (not label.isdigit() and n == 2):
+                gap = str(n - 1)
+        if gap:
+            lines = text.split("\n")
+            at = next((j for j in range(len(lines) - 1, -1, -1)
+                       if ARTICLE_WORD.match(_clean(lines[j])) and j + 1 < len(lines)
+                       and ARTICLE_NEXT.match(_clean(lines[j + 1]))), None)
+            if at is not None:
+                out += [(label, "\n".join(lines[:at])), (gap, "\n".join(lines[at:]))]
+                continue
+        out.append((label, text))
+    return out
 
 
 def _clean(line: str) -> str:
@@ -340,6 +366,12 @@ def search(query: str, code: str | None = None, limit: int = 8) -> dict[str, Any
         raise CodeError("Give words or a section number to search for.")
     docs = _pick(code)
     limit = max(1, min(limit, 25))
+    query = PREFIX.sub("", query).strip() or query          # "Section 90.2", "Sec. 250.122", "§ 210.8"
+    if m := ARTICLE_Q.match(query):                          # "Article 90", "Art. 392"
+        hits = [_hit(d, s, []) for d in docs for s in d["sections"]
+                if s["kind"] == "article" and s["ref"].lower() == f"article {m.group(1)}"]
+        if hits:
+            return {"query": query, "results": hits[:limit]}
     # a section / table number: exact (and its subsections) first
     ref = REF.match(query)
     if ref:
