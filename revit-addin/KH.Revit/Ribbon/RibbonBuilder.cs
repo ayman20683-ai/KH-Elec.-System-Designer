@@ -47,6 +47,10 @@ namespace KH.Revit.Ribbon
             Add<ModelTakeoffCommand>(data, "Model\nTakeoff", "MT", Icons.Teal,
                 "Quantity takeoff of the whole model and its loaded links, to Excel.");
 
+            var codes = Panel(app, tab, "Codes");
+            Add<Codes.CodeSearchCommand>(codes, "Code\nSearch", "NEC", Icons.Blue,
+                "Search your own copy of the NEC (or any imported code) by section number or words; shows the part with its page.");
+
             var ai = Panel(app, tab, "AI");
             Add<ConnectionCommand>(ai, "Claude\nConnection", "AI", Icons.Purple,
                 "Check that AI assistants can reach this Revit session.");

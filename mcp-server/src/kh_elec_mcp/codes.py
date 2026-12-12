@@ -8,8 +8,13 @@ Recognised headings (NEC style, also works for most codes that number sections t
     ARTICLE 392 Cable Trays
     392.22 Number of Conductors or Cables. <text>
     Table 392.22(A) Allowable Cable Fill Area ...     Chapter 9 Table 1 ...
+    Article                       (the NEC Handbook prints the word on its own line,
+    392 Cable Trays                then the number and title)
 Page labels: the printed "70-123" page footer when found, else the PDF page number. In Markdown,
-a line that is only a page label ("70-123", "Page 12", "<!-- page 12 -->") starts a new page.
+a line that is only a page label ("70-123", "Page 12", "<!-- page 12 -->") or a running page
+header ("National Electrical Code Handbook 2017 391", "392 2017 National Electrical Code Handbook")
+starts a new page. Running heads ("Article 392 ● Cable Trays 392.22"), scan marks and the tables
+of contents are skipped; when a heading appears twice the copy with the most text is kept.
 """
 
 from __future__ import annotations
@@ -28,12 +33,25 @@ class CodeError(calc.CalcError):
     pass
 
 
-ARTICLE = re.compile(r"^\s*ARTICLE\s+(\d{2,4})\b[\s.:\-–—]*(.*)$", re.I)
+ARTICLE = re.compile(r"^\s*ARTICLE\s+(\d{2,4})\b[\s.:\-–—]*(.*)$")       # upper case only: "Article 392 for" is text
+ARTICLE_WORD = re.compile(r"^\s*article\s*$", re.I)
+ARTICLE_NEXT = re.compile(r"^\s*(\d{2,4})\s+([A-Z].{2,120})$")
 SECTION = re.compile(r"^\s*(\d{2,4}\.\d{1,3})\s+([A-Z(][^.]{1,120})\.\s*(.*)$")
-TABLE = re.compile(r"^\s*(?:(Chapter\s+\d+\s+)?Table)\s+((?:\d{2,4}\.\d{1,3}|\d+)(?:\([A-Za-z0-9]+\))*)\s*(.*)$", re.I)
+TABLE = re.compile(r"^\s*(?:(Chapter\s+\d+\s+)?Table)\s+((?:\d{2,4}\.\d{1,3}|\d+[A-Z]?)(?:\([A-Za-z0-9]+\))*)\s*(.*)$", re.I)
+_PAGE_NO = r"(\d{1,4}|[ivxlcdm]{1,6}|[A-Z]\d{1,3})"
+PAGE_HEAD = re.compile(r"^\s*(?:" + _PAGE_NO + r"\s+(?:19|20)\d\d\s+[A-Za-z][A-Za-z .,&-]{3,80}(?:Handbook|Code)"
+                       r"|[A-Za-z][A-Za-z .,&-]{3,80}(?:Handbook|Code)\s+(?:19|20)\d\d\s+" + _PAGE_NO + r")\s*$")
+SUBSECTION = re.compile(r"^\s*\((?:[A-Za-z]|\d{1,2})\)\s+[A-Z][a-z]+(?:[ ,-]+[A-Za-z]+)*[.]?")
+HEAD_START = re.compile(r"^\s*(\d{2,4}\.\d{1,3})\s+([A-Z][^.]{1,100})$")
+HEAD_CONT = re.compile(r"^\s*([A-Za-z][^.(]{0,80})\.\s*(.*)$")
+ANNEX = re.compile(r"^\s*(?:Informative\s+)?Annex\s+([A-Z])(?:\s+([A-Z][^.]{2,100}))?$")
+INDEX_START = re.compile(r"^\s*(?:[-–—]\s*A\s*[-–—]|A)\s*$")
+SCAN_MARK = re.compile(r"^(?=.*\b(?=[A-F0-9]*[A-F])(?=[A-F0-9]*\d)[A-F0-9]{2,}\b)[A-F0-9 -]{8,}$")  # 'D60B35 2 8 40C0B 29'
+
+TOC_TAIL = re.compile(r"\s(\d{1,4})$")
 PAGE_MARK = re.compile(r"^\s*(?:<!--\s*page\s*(\S+)\s*-->|page\s+(\d+)|(\d{2,3}[-–]\d{1,4}))\s*$", re.I)
 PAGE_FOOTER = re.compile(r"\b(70[-–]\d{1,4})\b")
-REF = re.compile(r"^(?:table\s+|chapter\s+\d+\s+table\s+)?(\d{2,4}(?:\.\d{1,3})?(?:\([A-Za-z0-9]+\))*)$", re.I)
+REF = re.compile(r"^(?:(?:table\s+|chapter\s+\d+\s+table\s+)\d{1,4}[A-Z]?|\d{2,4})(?:\.\d{1,3})?(?:\([A-Za-z0-9]+\))*$", re.I)
 WORD = re.compile(r"[a-z0-9]+(?:\.[0-9]+)?", re.I)
 
 
@@ -74,7 +92,7 @@ def _pages(path: Path) -> list[tuple[str, str]]:
         text = path.read_text("utf-8", errors="replace")
         out, label, buf = [], "1", []
         for line in text.splitlines():
-            m = PAGE_MARK.match(line)
+            m = PAGE_MARK.match(line) or PAGE_HEAD.match(line)
             if m:
                 out.append((label, "\n".join(buf)))
                 label, buf = next(g for g in m.groups() if g).replace("–", "-"), []
@@ -89,6 +107,24 @@ def _clean(line: str) -> str:
     return re.sub(r"[*_#>`|]+", " ", line).strip()
 
 
+def _rank(s: dict[str, Any]) -> tuple[bool, int]:
+    """Of two copies of a heading keep the one in the body (numbered page, not the front matter's
+    revision notes on pages i, T7, ...) with the most text."""
+    return s["page"].isdigit() or bool(re.match(r"^\d+-\d+$", s["page"])), len(s["text"])
+
+
+NOT_TITLE = {"through", "and", "or", "shall", "is", "are", "as", "for", "in", "of", "to", "with", "where", "if",
+             "the", "applies", "apply", "must", "may", "can", "was", "were", "has", "have", "be"}
+
+
+def _table_title(title: str) -> bool:
+    """'Table 310.16 shall ...' / 'Table 310.15(B)(16) Through' are sentences, not a table heading."""
+    if not title:
+        return True
+    first = title.split()[0].lower().strip(",.;:")
+    return (title[0].isupper() or title[0] == "(") and first not in NOT_TITLE
+
+
 def parse(path: str | Path) -> list[dict[str, Any]]:
     """Sections in document order: {ref, kind (article / section / table), title, page, text}."""
     p = Path(path).expanduser()
@@ -99,34 +135,85 @@ def parse(path: str | Path) -> list[dict[str, Any]]:
     current: dict[str, Any] | None = None
 
     def start(ref: str, kind: str, title: str, page: str, first: str = "") -> dict[str, Any]:
-        s = {"ref": ref, "kind": kind, "title": title.strip(" .:-–—")[:160], "page": page, "lines": [first] if first else []}
+        s = {"ref": ref, "kind": kind, "title": title.strip(" .:-–—")[:160], "page": page,
+             "lines": [(first, page)] if first else []}
         sections.append(s)
         return s
 
-    for page, text in _pages(p):
-        for raw in text.splitlines():
-            line = _clean(raw)
-            if not line:
-                continue
-            if m := ARTICLE.match(line):
-                article = m.group(1)
+    pending_article = False
+    flat = [(page, _clean(raw)) for page, text in _pages(p) for raw in text.splitlines()]
+    flat = [(pg, ln) for pg, ln in flat if ln and "●" not in ln and not SCAN_MARK.match(ln)]
+    skip = -1
+    last_section: dict[str, Any] | None = None
+    for i, (page, line) in enumerate(flat):
+        if i == skip:
+            continue
+        if line.lower() == "index" and sections and i + 1 < len(flat) and INDEX_START.match(flat[i + 1][1]):
+            break  # the alphabetical index at the end: every word, no requirements
+        if m := ANNEX.match(line):
+            article = ""  # no numbered sections inside an annex
+            current = start(f"Annex {m.group(1)}", "annex", m.group(2) or "", page)
+            continue
+        if pending_article:
+            pending_article = False
+            if m := ARTICLE_NEXT.match(line):
+                article, last_section = m.group(1), None
                 current = start(f"Article {article}", "article", m.group(2), page)
                 continue
-            if m := TABLE.match(line):
-                ref = ("Chapter 9 " if m.group(1) else "") + "Table " + m.group(2)
-                current = start(ref, "table", m.group(3), page)
-                continue
-            m = SECTION.match(line)
-            if m and (article is None or m.group(1).split(".")[0] == article):
-                current = start(m.group(1), "section", m.group(2), page, m.group(3))
-                continue
-            if current is not None:
-                current["lines"].append(line)
-    out = []
+        if ARTICLE_WORD.match(line):
+            pending_article = True
+            continue
+        if m := ARTICLE.match(line):
+            article, last_section = m.group(1), None
+            current = start(f"Article {article}", "article", m.group(2), page)
+            continue
+        m = TABLE.match(line)
+        if m and current is not None and current["kind"] == "table" and m.group(3).lower().startswith("continued") \
+                and _norm_ref(current["ref"]).endswith(_norm_ref(m.group(2)).lower()):
+            continue  # "Table 310.104(A) Continued" on the next page: same table
+        if m and _table_title(m.group(3)):
+            num = re.sub(r"\(([a-z0-9]+)\)", lambda g: "(" + g.group(1).upper() + ")", m.group(2))
+            # NEC tables numbered without an article (Table 1, Table 5A) are the Chapter 9 tables
+            ref = ("Chapter 9 " if m.group(1) or "." not in num else "") + "Table " + num
+            current = start(ref, "table", m.group(3), page)
+            continue
+        m = SECTION.match(line)
+        if not m and (h := HEAD_START.match(line)) and i + 1 < len(flat):
+            # the title wraps: "210.8 Ground-Fault Circuit-Interrupter Protection for" / "Personnel. Ground-..."
+            nxt = flat[i + 1][1]
+            c = HEAD_CONT.match(nxt)
+            if c and not SECTION.match(nxt) and not HEAD_START.match(nxt):
+                joined = h.group(2)[:-1] + c.group(1) if h.group(2).endswith("-") else h.group(2) + " " + c.group(1)
+                m = SECTION.match(f"{h.group(1)} {joined}. {c.group(2)}")
+                if m and (article is None or m.group(1).split(".")[0] == article):
+                    skip = i + 1
+        if m and (article is None or m.group(1).split(".")[0] == article):
+            current = last_section = start(m.group(1), "section", m.group(2), page, m.group(3))
+            continue
+        if current is not None and current["kind"] == "table" and last_section is not None and SUBSECTION.match(line):
+            current = last_section  # "(B) Number of Single-Conductor Cables. ..." after a table printed mid-section
+        if current is not None:
+            current["lines"].append((line, page))
+    best: dict[tuple[str, str], dict[str, Any]] = {}
     for s in sections:
-        s["text"] = re.sub(r"[ \t]+", " ", "\n".join(s.pop("lines"))).strip()
-        out.append(s)
-    return out
+        parts, marks, at, last = [], [], 0, s["page"]
+        for ln, pg in s.pop("lines"):
+            ln = re.sub(r"[ \t]+", " ", ln).strip()
+            if pg != last:
+                marks.append([at, pg])  # text from this offset on is on page pg
+                last = pg
+            parts.append(ln)
+            at += len(ln) + 1
+        s["text"] = "\n".join(parts)
+        if marks:
+            s["page_marks"] = marks
+        if not s["text"] and TOC_TAIL.search(s["title"]):  # a table-of-contents line ("Table 8 Conductor Properties 1115")
+            continue
+        key = (s["kind"], s["ref"].lower())
+        if key not in best or _rank(s) > _rank(best[key]):
+            best[key] = s
+    keep = {id(s) for s in best.values()}
+    return [s for s in sections if id(s) in keep]
 
 
 # ------------------------------------------------------------------ the index on the user's PC
@@ -196,21 +283,52 @@ def _pick(code: str | None) -> list[dict[str, Any]]:
     return docs
 
 
+def _split_sub(ref: str) -> tuple[str, str | None]:
+    """'250.122(B)(1)' -> ('250.122', '(B)(1)')"""
+    m = re.match(r"^\s*(\d{2,4}\.\d{1,3})((?:\([A-Za-z0-9]+\))+)\s*$", ref)
+    return (m.group(1), m.group(2)) if m else (ref, None)
+
+
+def _sub_at(text: str, sub: str) -> int | None:
+    """Where '(B)' (or '(B)(1)': '(B)' then its '(1)') starts in the section text, at a line start."""
+    at = 0
+    for part in re.findall(r"\([A-Za-z0-9]+\)", sub):
+        m = re.compile(r"(?:^|\n)\s*" + re.escape(part) + r"\s").search(text, at)
+        if not m:
+            return None
+        at = m.start() + (1 if text[m.start()] == "\n" else 0)
+    return at
+
+
 def _norm_ref(text: str) -> str:
     return re.sub(r"\s+", "", text).lower().replace("chapter9", "")
 
 
-def _snippet(text: str, words: list[str], width: int = 320) -> str:
+def page_at(s: dict[str, Any], offset: int) -> str:
+    """Printed page of the text at this offset of a section (sections can run over several pages)."""
+    page = s["page"]
+    for at, pg in s.get("page_marks", []):
+        if at > offset:
+            break
+        page = pg
+    return page
+
+
+def _first_hit(text: str, words: list[str]) -> int:
     low = text.lower()
     hits = [low.find(w) for w in words if low.find(w) >= 0]
-    at = max(0, min(hits) - 80) if hits else 0
+    return min(hits) if hits else 0
+
+
+def _snippet(text: str, words: list[str], width: int = 320) -> str:
+    at = max(0, _first_hit(text, words) - 80)
     s = text[at:at + width].replace("\n", " ")
     return ("…" if at else "") + s + ("…" if at + width < len(text) else "")
 
 
 def _hit(doc: dict[str, Any], s: dict[str, Any], words: list[str], score: float | None = None) -> dict[str, Any]:
     out = {"code": doc["code"], "edition": doc.get("edition", ""), "ref": s["ref"], "kind": s["kind"],
-           "title": s["title"], "page": s["page"], "snippet": _snippet(s["text"], words)}
+           "title": s["title"], "page": page_at(s, _first_hit(s["text"], words)), "snippet": _snippet(s["text"], words)}
     if score is not None:
         out["score"] = round(score, 2)
     return out
@@ -225,10 +343,21 @@ def search(query: str, code: str | None = None, limit: int = 8) -> dict[str, Any
     # a section / table number: exact (and its subsections) first
     ref = REF.match(query)
     if ref:
-        key = _norm_ref(query)
+        key = _norm_ref(query).replace("table", "")
         hits = [_hit(d, s, []) for d in docs for s in d["sections"]
-                if _norm_ref(s["ref"]).replace("table", "") in (key.replace("table", ""),)
-                or (s["kind"] != "article" and _norm_ref(s["ref"]).replace("table", "").startswith(key.replace("table", "") + "("))]
+                if _norm_ref(s["ref"]).replace("table", "") == key
+                or (s["kind"] != "article" and _norm_ref(s["ref"]).replace("table", "").startswith(key + "("))]
+        base, sub = _split_sub(query)
+        if sub and "table" not in query.lower():  # '392.22(B)(1)': the part of 392.22 first, then same-numbered tables
+            parts = []
+            for d in docs:
+                for s in d["sections"]:
+                    if s["kind"] == "section" and _norm_ref(s["ref"]) == _norm_ref(base):
+                        at = _sub_at(s["text"], sub)
+                        if at is not None:
+                            parts.append({**_hit(d, s, []), "ref": s["ref"] + sub, "part_of": s["ref"],
+                                          "page": page_at(s, at), "snippet": _snippet(s["text"][at:], [])})
+            hits = parts + hits
         if hits:
             return {"query": query, "results": hits[:limit]}
     words = [w.lower() for w in WORD.findall(query) if len(w) > 1 or w.isdigit()]
@@ -259,9 +388,26 @@ def section(ref: str, code: str | None = None, max_chars: int = 6000) -> dict[st
     want_table = "table" in ref.lower()
     found = [(d, s) for d in _pick(code) for s in d["sections"] if _norm_ref(s["ref"]).replace("table", "") == key]
     found.sort(key=lambda ds: (ds[1]["kind"] == "table") != want_table)  # '392.22' = the section, 'Table 392.22' = the table
+    focus = None
+    if found and not want_table and found[0][1]["kind"] == "table" and _split_sub(ref)[1]:
+        found = []  # '392.22(B)(1)' means the subsection, not Table 392.22(B)(1)
+    if not found:
+        base, sub = _split_sub(ref)
+        if sub:
+            found = [(d, s) for d in _pick(code) for s in d["sections"]
+                     if s["kind"] == "section" and _norm_ref(s["ref"]) == _norm_ref(base)]
+            focus = sub
     if found:
         d, s = found[0]
         text = s["text"]
+        if focus:
+            at = _sub_at(text, focus)
+            if at is None:
+                raise CodeError(f"{ref}: {s['ref']} has no {focus}. Try get_code_section('{s['ref']}').")
+            out = section(s["ref"], d["code"] + " " + d.get("edition", ""), max_chars=10**9)
+            out.update(ref=ref, part_of=s["ref"], page=page_at(s, at), section_page=s["page"],
+                       text=text[at:at + max_chars], truncated=len(text) - at > max_chars)
+            return out
         return {"code": d["code"], "edition": d.get("edition", ""), "ref": s["ref"], "title": s["title"],
-                "page": s["page"], "text": text[:max_chars], "truncated": len(text) > max_chars}
+                "page": s["page"], "last_page": page_at(s, len(text)), "text": text[:max_chars], "truncated": len(text) > max_chars}
     raise CodeError(f"Section {ref} not found. Try search_code with words from it.")

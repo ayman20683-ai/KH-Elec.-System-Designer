@@ -106,3 +106,68 @@ def _tiny_pdf(lines):
     out += b"".join(f"{o:010d} 00000 n \n".encode() for o in offsets)
     out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
     return out
+
+
+HANDBOOK = """\
+Contents
+Table 9 Sample Resistance 1115
+Sample Electrical Code Handbook 2099 T1
+900.22 Revised to say something new. SR-1.
+Sample Electrical Code Handbook 2099 40
+Article
+900 Sample Trays
+Contents
+900.22 Number of Cables
+900.21 Other Rule. Short rule text that mentions Table 900.22(A) for
+the tray width.
+900.22 Number of Conductors or
+Cables. Ground-fault style wrapped title, text starts here.
+(A) Multiconductor Cables. Rules for multiconductor cables.
+E D6 B35 B2F4 C AF2C E8840C0B7294
+Article 900 ● Sample Trays 900.22
+41 2099 Sample Electrical Code Handbook
+Table 900.22(a) Allowable Sample Fill Area
+Width 150 mm, fill 4500 mm2
+(B) Single-Conductor Cables. Rules for single conductor cables.
+(1) Ladder Trays. Sum of the diameters.
+Table 900.22(B)(1) Allowable Single Fill
+Width 150 mm, fill 4200 mm2
+Sample Electrical Code Handbook 2099 42
+Table 900.22(b)(1) Continued
+Width 300 mm, fill 8400 mm2
+Table 9 Sample Resistance and Reactance
+Ohms per km 0.1
+Informative Annex A
+Annex text about examples 900.99 Not A Section. here.
+ Index
+-A-
+Ampacity, 900.22, Table 9
+"""
+
+
+def test_handbook_layout(tmp_path, monkeypatch):
+    """Running page headers, running heads, wrapped titles, a table printed mid-section,
+    'Continued' tables, front-matter revision notes, the table of contents and the index."""
+    monkeypatch.setenv("KH_DATA_DIR", str(tmp_path / "data"))
+    from kh_elec_mcp import codes
+    f = tmp_path / "handbook.md"
+    f.write_text(HANDBOOK, "utf-8")
+    found = codes.parse(f)
+    by = {(s["kind"], s["ref"]): s for s in found}
+    assert set(by) == {("article", "Article 900"), ("section", "900.21"), ("section", "900.22"),
+                       ("table", "Table 900.22(A)"), ("table", "Table 900.22(B)(1)"),
+                       ("table", "Chapter 9 Table 9"), ("annex", "Annex A")}
+    sec = by[("section", "900.22")]
+    assert sec["title"] == "Number of Conductors or Cables" and sec["page"] == "40"
+    assert "(B) Single-Conductor Cables" in sec["text"]          # back from the table to the section
+    assert "Width 300 mm" in by[("table", "Table 900.22(B)(1)")]["text"]  # 'Continued' joined
+    assert by[("table", "Chapter 9 Table 9")]["page"] == "42"    # not the contents line
+    assert "Ampacity," not in by[("annex", "Annex A")]["text"]  # the index is left out
+
+    codes.import_document(str(f), "NEC", "2099", apply=True)
+    part = codes.section("900.22(B)(1)")
+    assert part["page"] == "41" and part["section_page"] == "40" and part["text"].startswith("(1) Ladder Trays")
+    hits = codes.search("900.22(B)(1)")["results"]
+    assert [(h["ref"], h["page"]) for h in hits] == [("900.22(B)(1)", "41"), ("Table 900.22(B)(1)", "41")]
+    assert codes.search("Table 9")["results"][0]["ref"] == "Chapter 9 Table 9"
+    assert codes.section("900.22")["last_page"] == "41"

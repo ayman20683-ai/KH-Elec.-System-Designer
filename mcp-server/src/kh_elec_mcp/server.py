@@ -1189,7 +1189,21 @@ def main() -> None:
                         help="light: about 20 everyday tools, for small local models (env KH_ELEC_TOOLS)")
     parser.add_argument("--read-only", action="store_true", default=_env_flag("KH_ELEC_READ_ONLY"),
                         help="no tool that changes the Revit model (env KH_ELEC_READ_ONLY=1)")
+    parser.add_argument("--import-code", metavar="FILE",
+                        help="index the user's copy of an electrical code (.pdf / .md / .txt) and exit "
+                             "(used by the Code Search window in Revit)")
+    parser.add_argument("--code", default="NEC", help="with --import-code: short name, e.g. NEC")
+    parser.add_argument("--edition", default="", help="with --import-code: edition, e.g. 2017")
     args = parser.parse_args()
+    if args.import_code:
+        import sys
+        try:
+            result = codes.import_document(args.import_code, args.code, args.edition, apply=True)
+        except calc.CalcError as e:
+            print(json.dumps({"error": str(e)}, ensure_ascii=False))
+            sys.exit(1)
+        print(json.dumps({k: result[k] for k in ("code", "edition", "found", "saved")}, ensure_ascii=False))
+        return
     configure(args.tools, args.read_only)
     if args.http:
         mcp.run("streamable-http", host=args.host, port=args.port)
