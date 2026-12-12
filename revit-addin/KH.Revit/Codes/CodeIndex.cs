@@ -12,9 +12,18 @@ namespace KH.Revit.Codes
     /// <summary>One article / section / table of an imported code, with its printed page.</summary>
     public sealed class CodeSection
     {
-        public string Code, Edition, Ref, Kind, Title, Page, Text;
-        public List<KeyValuePair<int, string>> PageMarks = new List<KeyValuePair<int, string>>();
-        internal string Lower;
+        // properties, not fields: the results list binds to them
+        public string Code { get; set; }
+        public string Edition { get; set; }
+        public string Ref { get; set; }
+        public string Kind { get; set; }
+        public string Title { get; set; }
+        public string Page { get; set; }
+        public string Text { get; set; }
+        public List<KeyValuePair<int, string>> PageMarks { get; } = new List<KeyValuePair<int, string>>();
+        /// <summary>For a Part: the sections under it.</summary>
+        public List<string> Contains { get; } = new List<string>();
+        internal string Lower, Heading;
 
         public string Document => (Code + " " + Edition).Trim();
 
@@ -34,11 +43,13 @@ namespace KH.Revit.Codes
     /// <summary>A search result: the section, where in its text the hit is, and the page there.</summary>
     public sealed class CodeHit
     {
-        public CodeSection Section;
-        public string Ref;
-        public int Offset;
-        public double Score;
+        public CodeSection Section { get; set; }
+        public string Ref { get; set; }
+        public int Offset { get; set; }
+        public double Score { get; set; }
         public string Page => Section.PageAt(Offset);
+        /// <summary>"page 982" or, once the PDF offset of this code is known, "page 982 · PDF 1042".</summary>
+        public string PageLabel => CodeIndex.PageLabel(Section, Page);
 
         public string Snippet
         {
@@ -116,7 +127,10 @@ namespace KH.Revit.Codes
                 };
                 if (t["page_marks"] is JArray marks)
                     foreach (var m in marks) s.PageMarks.Add(new KeyValuePair<int, string>((int)m[0], (string)m[1]));
+                if (t["contains"] is JArray parts)
+                    foreach (var r in parts) s.Contains.Add((string)r);
                 s.Lower = (s.Title + "\n" + s.Text).ToLowerInvariant();
+                s.Heading = (s.Ref + " " + s.Title).ToLowerInvariant();   // "article 705 part iv microgrid systems"
                 yield return s;
             }
         }
@@ -180,16 +194,18 @@ namespace KH.Revit.Codes
             var words = Words(query);
             if (words.Count == 0) return hits;
             var scored = new List<CodeHit>();
+            // the words together, in this order ("Part IV. Microgrid Systems"): well ahead
+            var phrase = words.Count > 1 ? new Regex(string.Join("[^a-z0-9]+", words.Select(Regex.Escape))) : null;
             foreach (var group in pool.GroupBy(s => s.Document))
             {
                 var n = group.Count();
-                var df = words.ToDictionary(w => w, w => group.Count(s => s.Lower.Contains(w)));
+                var df = words.ToDictionary(w => w, w => group.Count(s => (s.Lower.Contains(w) || s.Heading.Contains(w))));
                 var need = Math.Max(1, (int)Math.Ceiling(words.Count * 0.6));
                 foreach (var s in group)
                 {
-                    var matched = words.Where(w => s.Lower.Contains(w)).ToList();
+                    var matched = words.Where(w => (s.Lower.Contains(w) || s.Heading.Contains(w))).ToList();
                     if (matched.Count < need) continue;
-                    var title = s.Title.ToLowerInvariant();
+                    var title = s.Heading;
                     double score = 0;
                     foreach (var w in matched)
                     {
@@ -199,6 +215,15 @@ namespace KH.Revit.Codes
                     score *= (double)matched.Count / words.Count;
                     var lowText = s.Text.ToLowerInvariant();
                     var first = matched.Select(w => lowText.IndexOf(w, StringComparison.Ordinal)).Where(i => i >= 0).DefaultIfEmpty(0).Min();
+                    if (phrase != null)
+                    {
+                        if (phrase.IsMatch(s.Heading)) { score += 20; first = 0; }
+                        else
+                        {
+                            var pm = phrase.Match(lowText);
+                            if (pm.Success) { score += 10; first = pm.Index; }
+                        }
+                    }
                     scored.Add(new CodeHit { Section = s, Ref = s.Ref, Offset = first, Score = score });
                 }
             }
@@ -211,6 +236,47 @@ namespace KH.Revit.Codes
             while ((i = text.IndexOf(w, i, StringComparison.Ordinal)) >= 0) { c++; i += w.Length; }
             return c;
         }
+
+        // ------------------------------------------------------------ PDF page numbers
+        // The index has the PRINTED page. A PDF viewer counts from the cover, so the body of the book is
+        // shifted by a constant (NEC Handbook 2017: printed 982 = PDF 1042, offset 60). The user tells it once.
+
+        static string OffsetsFile => Path.Combine(Folder, "pdf-page-offsets.json");
+        static Dictionary<string, int> _offsets;
+
+        static Dictionary<string, int> Offsets
+        {
+            get
+            {
+                if (_offsets != null) return _offsets;
+                _offsets = new Dictionary<string, int>();
+                try
+                {
+                    if (File.Exists(OffsetsFile))
+                        foreach (var kv in JObject.Parse(File.ReadAllText(OffsetsFile, Encoding.UTF8)))
+                            _offsets[kv.Key] = (int)kv.Value;
+                }
+                catch (Exception) { /* start again */ }
+                return _offsets;
+            }
+        }
+
+        public static int? PdfOffset(CodeSection s) => Offsets.TryGetValue(s.Document, out var o) ? o : (int?)null;
+
+        public static void SetPdfOffset(CodeSection s, int? offset)
+        {
+            if (offset.HasValue) Offsets[s.Document] = offset.Value;
+            else Offsets.Remove(s.Document);
+            Directory.CreateDirectory(Folder);
+            File.WriteAllText(OffsetsFile, new JObject(Offsets.Select(kv => new JProperty(kv.Key, kv.Value))).ToString(), Encoding.UTF8);
+        }
+
+        /// <summary>The PDF page of a printed page number, when the offset is known (only numbered pages).</summary>
+        public static int? PdfPage(CodeSection s, string page) =>
+            PdfOffset(s) is int o && int.TryParse(page, out var p) ? p + o : (int?)null;
+
+        public static string PageLabel(CodeSection s, string page) =>
+            PdfPage(s, page) is int pdf ? $"page {page} · PDF {pdf}" : "page " + page;
 
         /// <summary>The kh-elec-mcp.exe installed next to the add-in folders (it does the importing).</summary>
         public static string ServerExe

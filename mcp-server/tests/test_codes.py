@@ -171,3 +171,23 @@ def test_handbook_layout(tmp_path, monkeypatch):
     assert [(h["ref"], h["page"]) for h in hits] == [("900.22(B)(1)", "41"), ("Table 900.22(B)(1)", "41")]
     assert codes.search("Table 9")["results"][0]["ref"] == "Chapter 9 Table 9"
     assert codes.section("900.22")["last_page"] == "41"
+
+
+def test_parts_and_phrases(tmp_path, monkeypatch):
+    monkeypatch.setenv("KH_DATA_DIR", str(tmp_path / "data"))
+    from kh_elec_mcp import codes
+    f = tmp_path / "parts.md"
+    f.write_text(
+        "ARTICLE 905 Sample Sources\n"
+        "905.10 Systems in General. Systems and more systems, systems everywhere, part of systems.\n"
+        "Part IV. Microgrid Systems\n"
+        "Commentary about the part.\n"
+        "905.150 System Operation. Microgrid systems shall be permitted to operate alone.\n"
+        "905.170 Interconnect Devices. Devices shall be listed.\n"
+        "ARTICLE 906 Other\n906.1 Scope. Other things.\n", "utf-8")
+    codes.import_document(str(f), "NEC", "2099", apply=True)
+    hits = codes.search("Part IV. Microgrid Systems")["results"]
+    assert hits[0]["ref"] == "Article 905 Part IV"
+    assert "905.10" not in codes.section("905.10")["text"] and "Part IV" not in codes.section("905.10")["text"]
+    assert codes.section("Article 905 Part IV")["text"].endswith("Sections in this part: 905.150, 905.170")
+    assert codes.search("Section 905.150")["results"][0]["ref"] == "905.150"

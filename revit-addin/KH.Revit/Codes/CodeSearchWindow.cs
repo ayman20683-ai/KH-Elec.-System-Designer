@@ -30,7 +30,7 @@ namespace KH.Revit.Codes
         readonly TextBlock _where = new TextBlock { Foreground = Brushes.DimGray, Margin = new Thickness(0, 2, 0, 6), TextWrapping = TextWrapping.Wrap };
         readonly FlowDocumentScrollViewer _viewer = new FlowDocumentScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         readonly TextBlock _status = new TextBlock { Foreground = Brushes.DimGray, Margin = new Thickness(8, 4, 8, 4), TextWrapping = TextWrapping.Wrap };
-        readonly Button _copy, _import;
+        readonly Button _copy, _import, _pdf;
         CodeHit _shown;
 
         static CodeSearchWindow _open;
@@ -79,12 +79,18 @@ namespace KH.Revit.Codes
 
             _copy = new Button { Content = "Copy with reference", Padding = new Thickness(10, 3, 10, 3), IsEnabled = false, HorizontalAlignment = HorizontalAlignment.Left };
             _copy.Click += (s, e) => Copy();
+            _pdf = new Button { Content = "PDF page…", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0), IsEnabled = false,
+                                ToolTip = "Tell it the page number your PDF viewer shows for this result: every result then shows the PDF page too." };
+            _pdf.Click += (s, e) => SetPdfPage();
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+            buttons.Children.Add(_copy);
+            buttons.Children.Add(_pdf);
 
             var detail = new DockPanel { Margin = new Thickness(10, 0, 8, 0) };
             var head = new StackPanel();
             head.Children.Add(_heading);
             head.Children.Add(_where);
-            head.Children.Add(_copy);
+            head.Children.Add(buttons);
             DockPanel.SetDock(head, Dock.Top);
             detail.Children.Add(head);
             detail.Children.Add(_viewer);
@@ -120,7 +126,7 @@ namespace KH.Revit.Codes
             panel.SetValue(MarginProperty, new Thickness(4, 4, 4, 6));
             var line1 = new FrameworkElementFactory(typeof(DockPanel));
             var page = new FrameworkElementFactory(typeof(TextBlock));
-            page.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("Page") { StringFormat = "page {0}" });
+            page.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("PageLabel"));
             page.SetValue(DockPanel.DockProperty, Dock.Right);
             page.SetValue(TextBlock.ForegroundProperty, Brushes.SteelBlue);
             page.SetValue(TextBlock.FontWeightProperty, FontWeights.SemiBold);
@@ -176,6 +182,7 @@ namespace KH.Revit.Codes
         {
             _shown = hit;
             _copy.IsEnabled = hit != null;
+            _pdf.IsEnabled = hit != null && int.TryParse(hit.Page, out _);
             if (hit == null)
             {
                 _heading.Text = _where.Text = "";
@@ -185,7 +192,7 @@ namespace KH.Revit.Codes
             var s = hit.Section;
             _heading.Text = hit.Ref + "  " + s.Title;
             var last = s.PageAt(s.Text.Length);
-            _where.Text = $"{s.Document}   •   page {hit.Page}" +
+            _where.Text = $"{s.Document}   •   {hit.PageLabel}" +
                           (hit.Ref != s.Ref ? $"   (part of {s.Ref}, which starts on page {s.Page})" : last != s.Page ? $"   (to page {last})" : "");
 
             var words = CodeIndex.Words(_query.Text).Where(w => w.Length > 2 && !Regex.IsMatch(w, @"^\d")).ToList();
@@ -204,6 +211,22 @@ namespace KH.Revit.Codes
                 }
                 doc.Blocks.Add(p);
                 offset += line.Length + 1;
+            }
+            // a Part: its sections follow, each with its heading and page
+            foreach (var r in s.Contains)
+            {
+                var sec = CodeIndex.Sections.FirstOrDefault(x => x.Kind == "section" && x.Ref == r && x.Document == s.Document);
+                if (sec == null) continue;
+                var h = new Paragraph { Margin = new Thickness(0, 14, 0, 2), FontWeight = FontWeights.SemiBold };
+                h.Inlines.Add(new Run($"{sec.Ref} {sec.Title}"));
+                h.Inlines.Add(new Run("   " + CodeIndex.PageLabel(sec, sec.Page)) { Foreground = Brushes.SteelBlue, FontWeight = FontWeights.Normal });
+                doc.Blocks.Add(h);
+                foreach (var line in sec.Text.Split('\n'))
+                {
+                    var p = new Paragraph();
+                    foreach (var run in Highlight(line, words)) p.Inlines.Add(run);
+                    doc.Blocks.Add(p);
+                }
             }
             _viewer.Document = doc;
             if (focus != null)
@@ -237,11 +260,27 @@ namespace KH.Revit.Codes
             var s = _shown.Section;
             var text = _shown.Ref != s.Ref ? s.Text.Substring(_shown.Offset) : s.Text;
             var sb = new StringBuilder();
-            sb.AppendLine($"{s.Document} {_shown.Ref} {s.Title} (page {_shown.Page})");
+            sb.AppendLine($"{s.Document} {_shown.Ref} {s.Title} ({_shown.PageLabel})");
             sb.AppendLine();
             sb.Append(text);
             try { Clipboard.SetText(sb.ToString()); _status.Text = "Copied " + _shown.Ref + " with its reference and page."; }
             catch (Exception ex) { _status.Text = "Could not copy: " + ex.Message; }
+        }
+
+        void SetPdfPage()
+        {
+            if (_shown == null || !int.TryParse(_shown.Page, out var printed)) return;
+            var s = _shown.Section;
+            var now = CodeIndex.PdfPage(s, _shown.Page);
+            var ask = new PdfPageDialog(_shown.Ref, printed, now) { Owner = this };
+            if (ask.ShowDialog() != true) return;
+            CodeIndex.SetPdfOffset(s, ask.PdfPage.HasValue ? ask.PdfPage.Value - printed : (int?)null);
+            var keep = _results.SelectedIndex;
+            _results.ItemsSource = (_results.ItemsSource as List<CodeHit>)?.ToList();   // refresh the page labels
+            _results.SelectedIndex = keep;
+            _status.Text = ask.PdfPage.HasValue
+                ? $"PDF pages on: printed page {printed} = PDF page {ask.PdfPage} (every page of {s.Document} shifted by {ask.PdfPage - printed})."
+                : "PDF pages off for " + s.Document + ".";
         }
 
         async Task Import()
@@ -298,6 +337,35 @@ namespace KH.Revit.Codes
                 p.WaitForExit();
                 return (p.ExitCode == 0, output.Trim().Length > 0 ? output : err.Result);
             }
+        }
+    }
+
+    /// <summary>Asks which page the PDF viewer shows for a printed page.</summary>
+    sealed class PdfPageDialog : Window
+    {
+        readonly TextBox _page = new TextBox { Width = 100, Margin = new Thickness(0, 4, 0, 10) };
+        public int? PdfPage => int.TryParse(_page.Text.Trim(), out var p) && p > 0 ? p : (int?)null;
+
+        public PdfPageDialog(string reference, int printed, int? now)
+        {
+            Title = "PDF page";
+            SizeToContent = SizeToContent.WidthAndHeight;
+            ResizeMode = ResizeMode.NoResize;
+            WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            _page.Text = now?.ToString() ?? "";
+            var ok = new Button { Content = "OK", IsDefault = true, Padding = new Thickness(18, 3, 18, 3) };
+            ok.Click += (s, e) => DialogResult = true;
+            var panel = new StackPanel { Margin = new Thickness(14), MaxWidth = 380 };
+            panel.Children.Add(new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Text = $"{reference} is on printed page {printed}. Open your PDF at that place: which page number does the PDF viewer show? " +
+                       "(Leave empty to turn PDF pages off.)",
+            });
+            panel.Children.Add(_page);
+            panel.Children.Add(ok);
+            Content = panel;
+            Loaded += (s, e) => _page.Focus();
         }
     }
 

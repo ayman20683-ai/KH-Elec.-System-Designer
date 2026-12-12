@@ -44,6 +44,7 @@ PAGE_HEAD = re.compile(r"^\s*(?:" + _PAGE_NO + r"\s+(?:19|20)\d\d\s+[A-Za-z][A-Z
 SUBSECTION = re.compile(r"^\s*\((?:[A-Za-z]|\d{1,2})\)\s+[A-Z][a-z]+(?:[ ,-]+[A-Za-z]+)*[.]?")
 HEAD_START = re.compile(r"^\s*(\d{2,4}\.\d{1,3})\s+([A-Z][^.]{1,100})$")
 HEAD_CONT = re.compile(r"^\s*([A-Za-z][^.(]{0,80})\.\s*(.*)$")
+PART = re.compile(r"^\s*Part\s+([IVX]{1,5})\.\s+([A-Z][^.]{2,100})$")
 ANNEX = re.compile(r"^\s*(?:Informative\s+)?Annex\s+([A-Z])(?:\s+([A-Z][^.]{2,100}))?$")
 INDEX_START = re.compile(r"^\s*(?:[-–—]\s*A\s*[-–—]|A)\s*$")
 SCAN_MARK = re.compile(r"^(?=.*\b(?=[A-F0-9]*[A-F])(?=[A-F0-9]*\d)[A-F0-9]{2,}\b)[A-F0-9 -]{8,}$")  # 'D60B35 2 8 40C0B 29'
@@ -136,7 +137,10 @@ def _clean(line: str) -> str:
 def _rank(s: dict[str, Any]) -> tuple[bool, int]:
     """Of two copies of a heading keep the one in the body (numbered page, not the front matter's
     revision notes on pages i, T7, ...) with the most text."""
-    return s["page"].isdigit() or bool(re.match(r"^\d+-\d+$", s["page"])), len(s["text"])
+    body = s["page"].isdigit() or bool(re.match(r"^\d+-\d+$", s["page"]))
+    if s["kind"] == "part":  # the article's contents list names its parts first; the real heading comes later
+        return body, s["_n"]
+    return body, len(s["text"])
 
 
 NOT_TITLE = {"through", "and", "or", "shall", "is", "are", "as", "for", "in", "of", "to", "with", "where", "if",
@@ -163,6 +167,7 @@ def parse(path: str | Path) -> list[dict[str, Any]]:
     def start(ref: str, kind: str, title: str, page: str, first: str = "") -> dict[str, Any]:
         s = {"ref": ref, "kind": kind, "title": title.strip(" .:-–—")[:160], "page": page,
              "lines": [(first, page)] if first else []}
+        s["_n"] = len(sections)
         sections.append(s)
         return s
 
@@ -176,6 +181,9 @@ def parse(path: str | Path) -> list[dict[str, Any]]:
             continue
         if line.lower() == "index" and sections and i + 1 < len(flat) and INDEX_START.match(flat[i + 1][1]):
             break  # the alphabetical index at the end: every word, no requirements
+        if (m := PART.match(line)) and article:
+            current = start(f"Article {article} Part {m.group(1)}", "part", m.group(2), page)
+            continue
         if m := ANNEX.match(line):
             article = ""  # no numbered sections inside an annex
             current = start(f"Annex {m.group(1)}", "annex", m.group(2) or "", page)
@@ -239,6 +247,18 @@ def parse(path: str | Path) -> list[dict[str, Any]]:
         if key not in best or _rank(s) > _rank(best[key]):
             best[key] = s
     keep = {id(s) for s in best.values()}
+    part = None
+    for s in sections:
+        s.pop("_n", None)
+        if id(s) not in keep:
+            continue
+        if s["kind"] == "part":
+            part = s
+            s["contains"] = []
+        elif s["kind"] == "section" and part is not None:
+            part["contains"].append(s["ref"])
+        elif s["kind"] in ("article", "annex"):
+            part = None
     return [s for s in sections if id(s) in keep]
 
 
@@ -396,12 +416,14 @@ def search(query: str, code: str | None = None, limit: int = 8) -> dict[str, Any
     if not words:
         raise CodeError("Give words or a section number to search for.")
     results = []
+    phrase = re.compile(r"[^a-z0-9]+".join(map(re.escape, words))) if len(words) > 1 else None
     for d in docs:
         n = len(d["sections"]) or 1
         df = {w: sum(1 for s in d["sections"] if w in (s["title"] + " " + s["text"]).lower()) for w in words}
         for s in d["sections"]:
             body = s["text"].lower()
-            title = s["title"].lower()
+            title = (s["ref"] + " " + s["title"]).lower()   # 'article 705 part iv microgrid systems'
+
             matched = [w for w in words if w in body or w in title]
             if len(matched) < max(1, math.ceil(len(words) * 0.6)):
                 continue
@@ -410,9 +432,24 @@ def search(query: str, code: str | None = None, limit: int = 8) -> dict[str, Any
                 idf = math.log(1 + n / (1 + df[w]))
                 score += idf * (math.log(1 + body.count(w)) + (2.0 if w in title else 0.0))
             score *= len(matched) / len(words)
-            results.append((score, d, s))
+            at = None
+            if phrase:  # the words together, in this order ('Part IV. Microgrid Systems'): well ahead
+                if phrase.search(title):
+                    score += 20
+                    at = 0
+                elif m := phrase.search(body):
+                    score += 10
+                    at = m.start()
+            results.append((score, d, s, at))
     results.sort(key=lambda r: -r[0])
-    return {"query": query, "results": [_hit(d, s, words, sc) for sc, d, s in results[:limit]]}
+    out = []
+    for sc, d, s, at in results[:limit]:
+        h = _hit(d, s, words, sc)
+        if at:
+            h["page"] = page_at(s, at)
+            h["snippet"] = _snippet(s["text"][at:], [])
+        out.append(h)
+    return {"query": query, "results": out}
 
 
 def section(ref: str, code: str | None = None, max_chars: int = 6000) -> dict[str, Any]:
@@ -440,6 +477,8 @@ def section(ref: str, code: str | None = None, max_chars: int = 6000) -> dict[st
             out.update(ref=ref, part_of=s["ref"], page=page_at(s, at), section_page=s["page"],
                        text=text[at:at + max_chars], truncated=len(text) - at > max_chars)
             return out
+        if s.get("contains"):
+            text += "\n\nSections in this part: " + ", ".join(s["contains"])
         return {"code": d["code"], "edition": d.get("edition", ""), "ref": s["ref"], "title": s["title"],
                 "page": s["page"], "last_page": page_at(s, len(text)), "text": text[:max_chars], "truncated": len(text) > max_chars}
     raise CodeError(f"Section {ref} not found. Try search_code with words from it.")
