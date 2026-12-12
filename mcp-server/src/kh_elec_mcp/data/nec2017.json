@@ -1,0 +1,2402 @@
+{
+ "_note": "Numbers from NFPA 70, National Electrical Code, 2017 edition (as printed in the NEC Handbook 2017). Check against your copy of the code; the code text itself is not included.",
+ "code": "NEC",
+ "edition": "2017",
+ "built": "2026-12-12",
+ "ampacity": {
+  "ref": "Table 310.15(B)(16)",
+  "basis": "not more than three current-carrying conductors, ambient 30°C",
+  "copper": {
+   "18": {
+    "60": null,
+    "75": null,
+    "90": 14
+   },
+   "16": {
+    "60": null,
+    "75": null,
+    "90": 18
+   },
+   "14": {
+    "60": 15,
+    "75": 20,
+    "90": 25
+   },
+   "12": {
+    "60": 20,
+    "75": 25,
+    "90": 30
+   },
+   "10": {
+    "60": 30,
+    "75": 35,
+    "90": 40
+   },
+   "8": {
+    "60": 40,
+    "75": 50,
+    "90": 55
+   },
+   "6": {
+    "60": 55,
+    "75": 65,
+    "90": 75
+   },
+   "4": {
+    "60": 70,
+    "75": 85,
+    "90": 95
+   },
+   "3": {
+    "60": 85,
+    "75": 100,
+    "90": 115
+   },
+   "2": {
+    "60": 95,
+    "75": 115,
+    "90": 130
+   },
+   "1": {
+    "60": 110,
+    "75": 130,
+    "90": 145
+   },
+   "1/0": {
+    "60": 125,
+    "75": 150,
+    "90": 170
+   },
+   "2/0": {
+    "60": 145,
+    "75": 175,
+    "90": 195
+   },
+   "3/0": {
+    "60": 165,
+    "75": 200,
+    "90": 225
+   },
+   "4/0": {
+    "60": 195,
+    "75": 230,
+    "90": 260
+   },
+   "250": {
+    "60": 215,
+    "75": 255,
+    "90": 290
+   },
+   "300": {
+    "60": 240,
+    "75": 285,
+    "90": 320
+   },
+   "350": {
+    "60": 260,
+    "75": 310,
+    "90": 350
+   },
+   "400": {
+    "60": 280,
+    "75": 335,
+    "90": 380
+   },
+   "500": {
+    "60": 320,
+    "75": 380,
+    "90": 430
+   },
+   "600": {
+    "60": 350,
+    "75": 420,
+    "90": 475
+   },
+   "700": {
+    "60": 385,
+    "75": 460,
+    "90": 520
+   },
+   "750": {
+    "60": 400,
+    "75": 475,
+    "90": 535
+   },
+   "800": {
+    "60": 410,
+    "75": 490,
+    "90": 555
+   },
+   "900": {
+    "60": 435,
+    "75": 520,
+    "90": 585
+   },
+   "1000": {
+    "60": 455,
+    "75": 545,
+    "90": 615
+   },
+   "1250": {
+    "60": 495,
+    "75": 590,
+    "90": 665
+   },
+   "1500": {
+    "60": 525,
+    "75": 625,
+    "90": 705
+   },
+   "1750": {
+    "60": 545,
+    "75": 650,
+    "90": 735
+   },
+   "2000": {
+    "60": 555,
+    "75": 665,
+    "90": 750
+   }
+  },
+  "aluminum": {
+   "12": {
+    "60": 15,
+    "75": 20,
+    "90": 25
+   },
+   "10": {
+    "60": 25,
+    "75": 30,
+    "90": 35
+   },
+   "8": {
+    "60": 35,
+    "75": 40,
+    "90": 45
+   },
+   "6": {
+    "60": 40,
+    "75": 50,
+    "90": 55
+   },
+   "4": {
+    "60": 55,
+    "75": 65,
+    "90": 75
+   },
+   "3": {
+    "60": 65,
+    "75": 75,
+    "90": 85
+   },
+   "2": {
+    "60": 75,
+    "75": 90,
+    "90": 100
+   },
+   "1": {
+    "60": 85,
+    "75": 100,
+    "90": 115
+   },
+   "1/0": {
+    "60": 100,
+    "75": 120,
+    "90": 135
+   },
+   "2/0": {
+    "60": 115,
+    "75": 135,
+    "90": 150
+   },
+   "3/0": {
+    "60": 130,
+    "75": 155,
+    "90": 175
+   },
+   "4/0": {
+    "60": 150,
+    "75": 180,
+    "90": 205
+   },
+   "250": {
+    "60": 170,
+    "75": 205,
+    "90": 230
+   },
+   "300": {
+    "60": 195,
+    "75": 230,
+    "90": 260
+   },
+   "350": {
+    "60": 210,
+    "75": 250,
+    "90": 280
+   },
+   "400": {
+    "60": 225,
+    "75": 270,
+    "90": 305
+   },
+   "500": {
+    "60": 260,
+    "75": 310,
+    "90": 350
+   },
+   "600": {
+    "60": 285,
+    "75": 340,
+    "90": 385
+   },
+   "700": {
+    "60": 315,
+    "75": 375,
+    "90": 425
+   },
+   "750": {
+    "60": 320,
+    "75": 385,
+    "90": 435
+   },
+   "800": {
+    "60": 330,
+    "75": 395,
+    "90": 445
+   },
+   "900": {
+    "60": 355,
+    "75": 425,
+    "90": 480
+   },
+   "1000": {
+    "60": 375,
+    "75": 445,
+    "90": 500
+   },
+   "1250": {
+    "60": 405,
+    "75": 485,
+    "90": 545
+   },
+   "1500": {
+    "60": 435,
+    "75": 520,
+    "90": 585
+   },
+   "1750": {
+    "60": 455,
+    "75": 545,
+    "90": 615
+   },
+   "2000": {
+    "60": 470,
+    "75": 560,
+    "90": 630
+   }
+  }
+ },
+ "ambient_correction": {
+  "ref": "Table 310.15(B)(2)(a)",
+  "rows": [
+   {
+    "max_c": 10,
+    "60": 1.29,
+    "75": 1.2,
+    "90": 1.15
+   },
+   {
+    "max_c": 15,
+    "60": 1.22,
+    "75": 1.15,
+    "90": 1.12
+   },
+   {
+    "max_c": 20,
+    "60": 1.15,
+    "75": 1.11,
+    "90": 1.08
+   },
+   {
+    "max_c": 25,
+    "60": 1.08,
+    "75": 1.05,
+    "90": 1.04
+   },
+   {
+    "max_c": 30,
+    "60": 1.0,
+    "75": 1.0,
+    "90": 1.0
+   },
+   {
+    "max_c": 35,
+    "60": 0.91,
+    "75": 0.94,
+    "90": 0.96
+   },
+   {
+    "max_c": 40,
+    "60": 0.82,
+    "75": 0.88,
+    "90": 0.91
+   },
+   {
+    "max_c": 45,
+    "60": 0.71,
+    "75": 0.82,
+    "90": 0.87
+   },
+   {
+    "max_c": 50,
+    "60": 0.58,
+    "75": 0.75,
+    "90": 0.82
+   },
+   {
+    "max_c": 55,
+    "60": 0.41,
+    "75": 0.67,
+    "90": 0.76
+   },
+   {
+    "max_c": 60,
+    "60": null,
+    "75": 0.58,
+    "90": 0.71
+   },
+   {
+    "max_c": 65,
+    "60": null,
+    "75": 0.47,
+    "90": 0.65
+   },
+   {
+    "max_c": 70,
+    "60": null,
+    "75": 0.33,
+    "90": 0.58
+   },
+   {
+    "max_c": 75,
+    "60": null,
+    "75": null,
+    "90": 0.5
+   },
+   {
+    "max_c": 80,
+    "60": null,
+    "75": null,
+    "90": 0.41
+   },
+   {
+    "max_c": 85,
+    "60": null,
+    "75": null,
+    "90": 0.29
+   }
+  ]
+ },
+ "adjustment": {
+  "ref": "Table 310.15(B)(3)(a)",
+  "rows": [
+   {
+    "min": 4,
+    "max": 6,
+    "percent": 80
+   },
+   {
+    "min": 7,
+    "max": 9,
+    "percent": 70
+   },
+   {
+    "min": 10,
+    "max": 20,
+    "percent": 50
+   },
+   {
+    "min": 21,
+    "max": 30,
+    "percent": 45
+   },
+   {
+    "min": 31,
+    "max": 40,
+    "percent": 40
+   },
+   {
+    "min": 41,
+    "max": null,
+    "percent": 35
+   }
+  ]
+ },
+ "small_conductor_ocpd": {
+  "ref": "240.4(D)",
+  "copper": {
+   "18": 7,
+   "16": 10,
+   "14": 15,
+   "12": 20,
+   "10": 30
+  },
+  "aluminum": {
+   "12": 15,
+   "10": 25
+  }
+ },
+ "ocpd_standard": {
+  "ref": "Table 240.6(A)",
+  "ratings_a": [
+   15,
+   20,
+   25,
+   30,
+   35,
+   40,
+   45,
+   50,
+   60,
+   70,
+   80,
+   90,
+   100,
+   110,
+   125,
+   150,
+   175,
+   200,
+   225,
+   250,
+   300,
+   350,
+   400,
+   450,
+   500,
+   600,
+   700,
+   800,
+   1000,
+   1200,
+   1600,
+   2000,
+   2500,
+   3000,
+   4000,
+   5000,
+   6000
+  ]
+ },
+ "egc": {
+  "ref": "Table 250.122",
+  "rows": [
+   {
+    "max_a": 15,
+    "copper": "14",
+    "aluminum": "12"
+   },
+   {
+    "max_a": 20,
+    "copper": "12",
+    "aluminum": "10"
+   },
+   {
+    "max_a": 60,
+    "copper": "10",
+    "aluminum": "8"
+   },
+   {
+    "max_a": 100,
+    "copper": "8",
+    "aluminum": "6"
+   },
+   {
+    "max_a": 200,
+    "copper": "6",
+    "aluminum": "4"
+   },
+   {
+    "max_a": 300,
+    "copper": "4",
+    "aluminum": "2"
+   },
+   {
+    "max_a": 400,
+    "copper": "3",
+    "aluminum": "1"
+   },
+   {
+    "max_a": 500,
+    "copper": "2",
+    "aluminum": "1/0"
+   },
+   {
+    "max_a": 600,
+    "copper": "1",
+    "aluminum": "2/0"
+   },
+   {
+    "max_a": 800,
+    "copper": "1/0",
+    "aluminum": "3/0"
+   },
+   {
+    "max_a": 1000,
+    "copper": "2/0",
+    "aluminum": "4/0"
+   },
+   {
+    "max_a": 1200,
+    "copper": "3/0",
+    "aluminum": "250"
+   },
+   {
+    "max_a": 1600,
+    "copper": "4/0",
+    "aluminum": "350"
+   },
+   {
+    "max_a": 2000,
+    "copper": "250",
+    "aluminum": "400"
+   },
+   {
+    "max_a": 2500,
+    "copper": "350",
+    "aluminum": "600"
+   },
+   {
+    "max_a": 3000,
+    "copper": "400",
+    "aluminum": "600"
+   },
+   {
+    "max_a": 4000,
+    "copper": "500",
+    "aluminum": "750"
+   },
+   {
+    "max_a": 5000,
+    "copper": "700",
+    "aluminum": "1200"
+   },
+   {
+    "max_a": 6000,
+    "copper": "800",
+    "aluminum": "1200"
+   }
+  ]
+ },
+ "conduit_fill_percent": {
+  "ref": "Chapter 9, Table 1",
+  "1": 53,
+  "2": 31,
+  "over_2": 40
+ },
+ "conduit": {
+  "ref": "Chapter 9, Table 4",
+  "types": {
+   "Electrical Metallic Tubing (EMT)": {
+    "articles": "358",
+    "sizes": [
+     {
+      "metric": 16,
+      "trade": "1/2",
+      "id_mm": 15.8,
+      "area_mm2": 196.0
+     },
+     {
+      "metric": 21,
+      "trade": "3/4",
+      "id_mm": 20.9,
+      "area_mm2": 343.0
+     },
+     {
+      "metric": 27,
+      "trade": "1",
+      "id_mm": 26.6,
+      "area_mm2": 556.0
+     },
+     {
+      "metric": 35,
+      "trade": "1-1/4",
+      "id_mm": 35.0,
+      "area_mm2": 968.0
+     },
+     {
+      "metric": 41,
+      "trade": "1-1/2",
+      "id_mm": 40.9,
+      "area_mm2": 1314.0
+     },
+     {
+      "metric": 53,
+      "trade": "2",
+      "id_mm": 52.5,
+      "area_mm2": 2165.0
+     },
+     {
+      "metric": 63,
+      "trade": "2-1/2",
+      "id_mm": 69.4,
+      "area_mm2": 3783.0
+     },
+     {
+      "metric": 78,
+      "trade": "3",
+      "id_mm": 85.2,
+      "area_mm2": 5701.0
+     },
+     {
+      "metric": 91,
+      "trade": "3-1/2",
+      "id_mm": 97.4,
+      "area_mm2": 7451.0
+     },
+     {
+      "metric": 103,
+      "trade": "4",
+      "id_mm": 110.1,
+      "area_mm2": 9521.0
+     }
+    ]
+   },
+   "Electrical Nonmetallic Tubing (ENT)": {
+    "articles": "362",
+    "sizes": [
+     {
+      "metric": 16,
+      "trade": "1/2",
+      "id_mm": 15.3,
+      "area_mm2": 184.0
+     },
+     {
+      "metric": 21,
+      "trade": "3/4",
+      "id_mm": 20.4,
+      "area_mm2": 328.0
+     },
+     {
+      "metric": 27,
+      "trade": "1",
+      "id_mm": 26.1,
+      "area_mm2": 537.0
+     },
+     {
+      "metric": 35,
+      "trade": "1-1/4",
+      "id_mm": 34.5,
+      "area_mm2": 937.0
+     },
+     {
+      "metric": 41,
+      "trade": "1-1/2",
+      "id_mm": 40.4,
+      "area_mm2": 1281.0
+     },
+     {
+      "metric": 53,
+      "trade": "2",
+      "id_mm": 52.0,
+      "area_mm2": 2123.0
+     }
+    ]
+   },
+   "Flexible Metal Conduit (FMC)": {
+    "articles": "348",
+    "sizes": [
+     {
+      "metric": 12,
+      "trade": "3/8",
+      "id_mm": 9.7,
+      "area_mm2": 74.0
+     },
+     {
+      "metric": 16,
+      "trade": "1/2",
+      "id_mm": 16.1,
+      "area_mm2": 204.0
+     },
+     {
+      "metric": 21,
+      "trade": "3/4",
+      "id_mm": 20.9,
+      "area_mm2": 343.0
+     },
+     {
+      "metric": 27,
+      "trade": "1",
+      "id_mm": 25.9,
+      "area_mm2": 527.0
+     },
+     {
+      "metric": 35,
+      "trade": "1-1/4",
+      "id_mm": 32.4,
+      "area_mm2": 824.0
+     },
+     {
+      "metric": 41,
+      "trade": "1-1/2",
+      "id_mm": 39.1,
+      "area_mm2": 1201.0
+     },
+     {
+      "metric": 53,
+      "trade": "2",
+      "id_mm": 51.8,
+      "area_mm2": 2107.0
+     },
+     {
+      "metric": 63,
+      "trade": "2-1/2",
+      "id_mm": 63.5,
+      "area_mm2": 3167.0
+     },
+     {
+      "metric": 78,
+      "trade": "3",
+      "id_mm": 76.2,
+      "area_mm2": 4560.0
+     },
+     {
+      "metric": 91,
+      "trade": "3-1/2",
+      "id_mm": 88.9,
+      "area_mm2": 6207.0
+     },
+     {
+      "metric": 103,
+      "trade": "4",
+      "id_mm": 101.6,
+      "area_mm2": 8107.0
+     }
+    ]
+   },
+   "Intermediate Metal Conduit (IMC)": {
+    "articles": "342",
+    "sizes": [
+     {
+      "metric": 16,
+      "trade": "1/2",
+      "id_mm": 16.8,
+      "area_mm2": 222.0
+     },
+     {
+      "metric": 21,
+      "trade": "3/4",
+      "id_mm": 21.9,
+      "area_mm2": 377.0
+     },
+     {
+      "metric": 27,
+      "trade": "1",
+      "id_mm": 28.1,
+      "area_mm2": 620.0
+     },
+     {
+      "metric": 35,
+      "trade": "1-1/4",
+      "id_mm": 36.8,
+      "area_mm2": 1064.0
+     },
+     {
+      "metric": 41,
+      "trade": "1-1/2",
+      "id_mm": 42.7,
+      "area_mm2": 1432.0
+     },
+     {
+      "metric": 53,
+      "trade": "2",
+      "id_mm": 54.6,
+      "area_mm2": 2341.0
+     },
+     {
+      "metric": 63,
+      "trade": "2-1/2",
+      "id_mm": 64.9,
+      "area_mm2": 3308.0
+     },
+     {
+      "metric": 78,
+      "trade": "3",
+      "id_mm": 80.7,
+      "area_mm2": 5115.0
+     },
+     {
+      "metric": 91,
+      "trade": "3-1/2",
+      "id_mm": 93.2,
+      "area_mm2": 6822.0
+     },
+     {
+      "metric": 103,
+      "trade": "4",
+      "id_mm": 105.4,
+      "area_mm2": 8725.0
+     }
+    ]
+   },
+   "Liquidtight Flexible Nonmetallic Conduit (LFNC-A*)": {
+    "articles": "356",
+    "sizes": [
+     {
+      "metric": 12,
+      "trade": "3/8",
+      "id_mm": 12.6,
+      "area_mm2": 125.0
+     },
+     {
+      "metric": 16,
+      "trade": "1/2",
+      "id_mm": 16.0,
+      "area_mm2": 201.0
+     },
+     {
+      "metric": 21,
+      "trade": "3/4",
+      "id_mm": 21.0,
+      "area_mm2": 346.0
+     },
+     {
+      "metric": 27,
+      "trade": "1",
+      "id_mm": 26.5,
+      "area_mm2": 552.0
+     },
+     {
+      "metric": 35,
+      "trade": "1-1/4",
+      "id_mm": 35.1,
+      "area_mm2": 968.0
+     },
+     {
+      "metric": 41,
+      "trade": "1-1/2",
+      "id_mm": 40.7,
+      "area_mm2": 1301.0
+     },
+     {
+      "metric": 53,
+      "trade": "2",
+      "id_mm": 52.4,
+      "area_mm2": 2157.0
+     }
+    ]
+   },
+   "Liquidtight Flexible Nonmetallic Conduit (LFNC-B*)": {
+    "articles": "356",
+    "sizes": [
+     {
+      "metric": 12,
+      "trade": "3/8",
+      "id_mm": 12.5,
+      "area_mm2": 123.0
+     },
+     {
+      "metric": 16,
+      "trade": "1/2",
+      "id_mm": 16.1,
+      "area_mm2": 204.0
+     },
+     {
+      "metric": 21,
+      "trade": "3/4",
+      "id_mm": 21.1,
+      "area_mm2": 350.0
+     },
+     {
+      "metric": 27,
+      "trade": "1",
+      "id_mm": 26.8,
+      "area_mm2": 564.0
+     },
+     {
+      "metric": 35,
+      "trade": "1-1/4",
+      "id_mm": 35.4,
+      "area_mm2": 984.0
+     },
+     {
+      "metric": 41,
+      "trade": "1-1/2",
+      "id_mm": 40.3,
+      "area_mm2": 1276.0
+     },
+     {
+      "metric": 53,
+      "trade": "2",
+      "id_mm": 51.6,
+      "area_mm2": 2091.0
+     }
+    ]
+   },
+   "Liquidtight Flexible Nonmetallic Conduit (LFNC-C*)": {
+    "articles": "356",
+    "sizes": [
+     {
+      "metric": 12,
+      "trade": "3/8",
+      "id_mm": 12.3,
+      "area_mm2": 119.19
+     },
+     {
+      "metric": 16,
+      "trade": "1/2",
+      "id_mm": 15.7,
+      "area_mm2": 194.778
+     },
+     {
+      "metric": 21,
+      "trade": "3/4",
+      "id_mm": 20.7,
+      "area_mm2": 336.568
+     },
+     {
+      "metric": 27,
+      "trade": "1",
+      "id_mm": 26.2,
+      "area_mm2": 537.566
+     },
+     {
+      "metric": 35,
+      "trade": "1-1/4",
+      "id_mm": 34.8,
+      "area_mm2": 951.039
+     },
+     {
+      "metric": 41,
+      "trade": "1-1/2",
+      "id_mm": 40.3,
+      "area_mm2": 1272.963
+     }
+    ]
+   },
+   "Liquidtight Flexible Metal Conduit (LFMC)": {
+    "articles": "350",
+    "sizes": [
+     {
+      "metric": 12,
+      "trade": "3/8",
+      "id_mm": 12.5,
+      "area_mm2": 123.0
+     },
+     {
+      "metric": 16,
+      "trade": "1/2",
+      "id_mm": 16.1,
+      "area_mm2": 204.0
+     },
+     {
+      "metric": 21,
+      "trade": "3/4",
+      "id_mm": 21.1,
+      "area_mm2": 350.0
+     },
+     {
+      "metric": 27,
+      "trade": "1",
+      "id_mm": 26.8,
+      "area_mm2": 564.0
+     },
+     {
+      "metric": 35,
+      "trade": "1-1/4",
+      "id_mm": 35.4,
+      "area_mm2": 984.0
+     },
+     {
+      "metric": 41,
+      "trade": "1-1/2",
+      "id_mm": 40.3,
+      "area_mm2": 1276.0
+     },
+     {
+      "metric": 53,
+      "trade": "2",
+      "id_mm": 51.6,
+      "area_mm2": 2091.0
+     },
+     {
+      "metric": 63,
+      "trade": "2-1/2",
+      "id_mm": 63.3,
+      "area_mm2": 3147.0
+     },
+     {
+      "metric": 78,
+      "trade": "3",
+      "id_mm": 78.4,
+      "area_mm2": 4827.0
+     },
+     {
+      "metric": 91,
+      "trade": "3-1/2",
+      "id_mm": 89.4,
+      "area_mm2": 6277.0
+     },
+     {
+      "metric": 103,
+      "trade": "4",
+      "id_mm": 102.1,
+      "area_mm2": 8187.0
+     }
+    ]
+   },
+   "Rigid Metal Conduit (RMC)": {
+    "articles": "344",
+    "sizes": [
+     {
+      "metric": 16,
+      "trade": "1/2",
+      "id_mm": 16.1,
+      "area_mm2": 204.0
+     },
+     {
+      "metric": 21,
+      "trade": "3/4",
+      "id_mm": 21.2,
+      "area_mm2": 353.0
+     },
+     {
+      "metric": 27,
+      "trade": "1",
+      "id_mm": 27.0,
+      "area_mm2": 573.0
+     },
+     {
+      "metric": 35,
+      "trade": "1-1/4",
+      "id_mm": 35.4,
+      "area_mm2": 984.0
+     },
+     {
+      "metric": 41,
+      "trade": "1-1/2",
+      "id_mm": 41.2,
+      "area_mm2": 1333.0
+     },
+     {
+      "metric": 53,
+      "trade": "2",
+      "id_mm": 52.9,
+      "area_mm2": 2198.0
+     },
+     {
+      "metric": 63,
+      "trade": "2-1/2",
+      "id_mm": 63.2,
+      "area_mm2": 3137.0
+     },
+     {
+      "metric": 78,
+      "trade": "3",
+      "id_mm": 78.5,
+      "area_mm2": 4840.0
+     },
+     {
+      "metric": 91,
+      "trade": "3-1/2",
+      "id_mm": 90.7,
+      "area_mm2": 6461.0
+     },
+     {
+      "metric": 103,
+      "trade": "4",
+      "id_mm": 102.9,
+      "area_mm2": 8316.0
+     },
+     {
+      "metric": 129,
+      "trade": "5",
+      "id_mm": 128.9,
+      "area_mm2": 13050.0
+     },
+     {
+      "metric": 155,
+      "trade": "6",
+      "id_mm": 154.8,
+      "area_mm2": 18821.0
+     }
+    ]
+   },
+   "Rigid PVC Conduit (PVC), Schedule 80": {
+    "articles": "352",
+    "sizes": [
+     {
+      "metric": 16,
+      "trade": "1/2",
+      "id_mm": 13.4,
+      "area_mm2": 141.0
+     },
+     {
+      "metric": 21,
+      "trade": "3/4",
+      "id_mm": 18.3,
+      "area_mm2": 263.0
+     },
+     {
+      "metric": 27,
+      "trade": "1",
+      "id_mm": 23.8,
+      "area_mm2": 445.0
+     },
+     {
+      "metric": 35,
+      "trade": "1-1/4",
+      "id_mm": 31.9,
+      "area_mm2": 799.0
+     },
+     {
+      "metric": 41,
+      "trade": "1-1/2",
+      "id_mm": 37.5,
+      "area_mm2": 1104.0
+     },
+     {
+      "metric": 53,
+      "trade": "2",
+      "id_mm": 48.0,
+      "area_mm2": 1855.0
+     },
+     {
+      "metric": 63,
+      "trade": "2-1/2",
+      "id_mm": 58.2,
+      "area_mm2": 2660.0
+     },
+     {
+      "metric": 78,
+      "trade": "3",
+      "id_mm": 72.7,
+      "area_mm2": 4151.0
+     },
+     {
+      "metric": 91,
+      "trade": "3-1/2",
+      "id_mm": 84.5,
+      "area_mm2": 5608.0
+     },
+     {
+      "metric": 103,
+      "trade": "4",
+      "id_mm": 96.2,
+      "area_mm2": 7268.0
+     },
+     {
+      "metric": 129,
+      "trade": "5",
+      "id_mm": 121.1,
+      "area_mm2": 11518.0
+     },
+     {
+      "metric": 155,
+      "trade": "6",
+      "id_mm": 145.0,
+      "area_mm2": 16513.0
+     }
+    ]
+   },
+   "Rigid PVC Conduit (PVC), Schedule 40, and HDPE Conduit (HDPE)": {
+    "articles": "352 and 353",
+    "sizes": [
+     {
+      "metric": 16,
+      "trade": "1/2",
+      "id_mm": 15.3,
+      "area_mm2": 184.0
+     },
+     {
+      "metric": 21,
+      "trade": "3/4",
+      "id_mm": 20.4,
+      "area_mm2": 327.0
+     },
+     {
+      "metric": 27,
+      "trade": "1",
+      "id_mm": 26.1,
+      "area_mm2": 535.0
+     },
+     {
+      "metric": 35,
+      "trade": "1-1/4",
+      "id_mm": 34.5,
+      "area_mm2": 935.0
+     },
+     {
+      "metric": 41,
+      "trade": "1-1/2",
+      "id_mm": 40.4,
+      "area_mm2": 1282.0
+     },
+     {
+      "metric": 53,
+      "trade": "2",
+      "id_mm": 52.0,
+      "area_mm2": 2124.0
+     },
+     {
+      "metric": 63,
+      "trade": "2-1/2",
+      "id_mm": 62.1,
+      "area_mm2": 3029.0
+     },
+     {
+      "metric": 78,
+      "trade": "3",
+      "id_mm": 77.3,
+      "area_mm2": 4693.0
+     },
+     {
+      "metric": 91,
+      "trade": "3-1/2",
+      "id_mm": 89.4,
+      "area_mm2": 6277.0
+     },
+     {
+      "metric": 103,
+      "trade": "4",
+      "id_mm": 101.5,
+      "area_mm2": 8091.0
+     },
+     {
+      "metric": 129,
+      "trade": "5",
+      "id_mm": 127.4,
+      "area_mm2": 12748.0
+     },
+     {
+      "metric": 155,
+      "trade": "6",
+      "id_mm": 153.2,
+      "area_mm2": 18433.0
+     }
+    ]
+   },
+   "Type A, Rigid PVC Conduit (PVC)": {
+    "articles": "352",
+    "sizes": [
+     {
+      "metric": 16,
+      "trade": "1/2",
+      "id_mm": 17.8,
+      "area_mm2": 249.0
+     },
+     {
+      "metric": 21,
+      "trade": "3/4",
+      "id_mm": 23.1,
+      "area_mm2": 419.0
+     },
+     {
+      "metric": 27,
+      "trade": "1",
+      "id_mm": 29.8,
+      "area_mm2": 697.0
+     },
+     {
+      "metric": 35,
+      "trade": "1-1/4",
+      "id_mm": 38.1,
+      "area_mm2": 1140.0
+     },
+     {
+      "metric": 41,
+      "trade": "1-1/2",
+      "id_mm": 43.7,
+      "area_mm2": 1500.0
+     },
+     {
+      "metric": 53,
+      "trade": "2",
+      "id_mm": 54.7,
+      "area_mm2": 2350.0
+     },
+     {
+      "metric": 63,
+      "trade": "2-1/2",
+      "id_mm": 66.9,
+      "area_mm2": 3515.0
+     },
+     {
+      "metric": 78,
+      "trade": "3",
+      "id_mm": 82.0,
+      "area_mm2": 5281.0
+     },
+     {
+      "metric": 91,
+      "trade": "3-1/2",
+      "id_mm": 93.7,
+      "area_mm2": 6896.0
+     },
+     {
+      "metric": 103,
+      "trade": "4",
+      "id_mm": 106.2,
+      "area_mm2": 8858.0
+     }
+    ]
+   },
+   "Type EB, Rigid PVC Conduit (PVC)": {
+    "articles": "352",
+    "sizes": [
+     {
+      "metric": 53,
+      "trade": "2",
+      "id_mm": 56.4,
+      "area_mm2": 2498.0
+     },
+     {
+      "metric": 78,
+      "trade": "3",
+      "id_mm": 84.6,
+      "area_mm2": 5621.0
+     },
+     {
+      "metric": 91,
+      "trade": "3-1/2",
+      "id_mm": 96.6,
+      "area_mm2": 7329.0
+     },
+     {
+      "metric": 103,
+      "trade": "4",
+      "id_mm": 108.9,
+      "area_mm2": 9314.0
+     },
+     {
+      "metric": 129,
+      "trade": "5",
+      "id_mm": 135.0,
+      "area_mm2": 14314.0
+     },
+     {
+      "metric": 155,
+      "trade": "6",
+      "id_mm": 160.9,
+      "area_mm2": 20333.0
+     }
+    ]
+   }
+  }
+ },
+ "wire": {
+  "ref": "Chapter 9, Table 5",
+  "types": {
+   "THHN/THWN/THWN-2": {
+    "14": {
+     "area_mm2": 6.258,
+     "od_mm": 2.819
+    },
+    "12": {
+     "area_mm2": 8.581,
+     "od_mm": 3.302
+    },
+    "10": {
+     "area_mm2": 13.61,
+     "od_mm": 4.166
+    },
+    "8": {
+     "area_mm2": 23.61,
+     "od_mm": 5.486
+    },
+    "6": {
+     "area_mm2": 32.71,
+     "od_mm": 6.452
+    },
+    "4": {
+     "area_mm2": 53.16,
+     "od_mm": 8.23
+    },
+    "3": {
+     "area_mm2": 62.77,
+     "od_mm": 8.941
+    },
+    "2": {
+     "area_mm2": 74.71,
+     "od_mm": 9.754
+    },
+    "1": {
+     "area_mm2": 100.8,
+     "od_mm": 11.33
+    },
+    "1/0": {
+     "area_mm2": 119.7,
+     "od_mm": 12.34
+    },
+    "2/0": {
+     "area_mm2": 143.4,
+     "od_mm": 13.51
+    },
+    "3/0": {
+     "area_mm2": 172.8,
+     "od_mm": 14.83
+    },
+    "4/0": {
+     "area_mm2": 208.8,
+     "od_mm": 16.31
+    },
+    "250": {
+     "area_mm2": 256.1,
+     "od_mm": 18.06
+    },
+    "300": {
+     "area_mm2": 297.3,
+     "od_mm": 19.46
+    },
+    "350": {
+     "area_mm2": 338.2,
+     "od_mm": 20.75
+    },
+    "400": {
+     "area_mm2": 378.3,
+     "od_mm": 21.95
+    },
+    "500": {
+     "area_mm2": 456.3,
+     "od_mm": 24.1
+    },
+    "600": {
+     "area_mm2": 559.7,
+     "od_mm": 26.7
+    },
+    "700": {
+     "area_mm2": 637.9,
+     "od_mm": 28.5
+    },
+    "750": {
+     "area_mm2": 677.2,
+     "od_mm": 29.36
+    },
+    "800": {
+     "area_mm2": 715.2,
+     "od_mm": 30.18
+    },
+    "900": {
+     "area_mm2": 794.3,
+     "od_mm": 31.8
+    },
+    "1000": {
+     "area_mm2": 869.5,
+     "od_mm": 33.27
+    }
+   },
+   "XHHW/XHHW-2/XHH": {
+    "14": {
+     "area_mm2": 8.968,
+     "od_mm": 3.378
+    },
+    "12": {
+     "area_mm2": 11.68,
+     "od_mm": 3.861
+    },
+    "10": {
+     "area_mm2": 15.68,
+     "od_mm": 4.47
+    },
+    "8": {
+     "area_mm2": 28.19,
+     "od_mm": 5.994
+    },
+    "6": {
+     "area_mm2": 38.06,
+     "od_mm": 6.96
+    },
+    "4": {
+     "area_mm2": 52.52,
+     "od_mm": 8.179
+    },
+    "3": {
+     "area_mm2": 62.06,
+     "od_mm": 8.89
+    },
+    "2": {
+     "area_mm2": 73.94,
+     "od_mm": 9.703
+    },
+    "1": {
+     "area_mm2": 98.97,
+     "od_mm": 11.23
+    },
+    "1/0": {
+     "area_mm2": 117.7,
+     "od_mm": 12.24
+    },
+    "2/0": {
+     "area_mm2": 141.3,
+     "od_mm": 13.41
+    },
+    "3/0": {
+     "area_mm2": 170.5,
+     "od_mm": 14.73
+    },
+    "4/0": {
+     "area_mm2": 206.3,
+     "od_mm": 16.21
+    },
+    "250": {
+     "area_mm2": 251.9,
+     "od_mm": 17.91
+    },
+    "300": {
+     "area_mm2": 292.6,
+     "od_mm": 19.3
+    },
+    "350": {
+     "area_mm2": 333.3,
+     "od_mm": 20.6
+    },
+    "400": {
+     "area_mm2": 373.0,
+     "od_mm": 21.79
+    },
+    "500": {
+     "area_mm2": 450.6,
+     "od_mm": 23.95
+    },
+    "600": {
+     "area_mm2": 561.9,
+     "od_mm": 26.75
+    },
+    "700": {
+     "area_mm2": 640.2,
+     "od_mm": 28.55
+    },
+    "750": {
+     "area_mm2": 679.5,
+     "od_mm": 29.41
+    },
+    "800": {
+     "area_mm2": 717.5,
+     "od_mm": 30.23
+    },
+    "900": {
+     "area_mm2": 796.8,
+     "od_mm": 31.85
+    },
+    "1000": {
+     "area_mm2": 872.2,
+     "od_mm": 33.32
+    },
+    "1250": {
+     "area_mm2": 1108.0,
+     "od_mm": 37.57
+    },
+    "1500": {
+     "area_mm2": 1300.0,
+     "od_mm": 40.69
+    },
+    "1750": {
+     "area_mm2": 1492.0,
+     "od_mm": 43.59
+    },
+    "2000": {
+     "area_mm2": 1682.0,
+     "od_mm": 46.28
+    }
+   },
+   "RHH/RHW/RHW-2": {
+    "14": {
+     "area_mm2": 18.9,
+     "od_mm": 4.902
+    },
+    "12": {
+     "area_mm2": 22.77,
+     "od_mm": 5.385
+    },
+    "10": {
+     "area_mm2": 28.19,
+     "od_mm": 5.994
+    },
+    "8": {
+     "area_mm2": 53.87,
+     "od_mm": 8.28
+    },
+    "6": {
+     "area_mm2": 67.16,
+     "od_mm": 9.246
+    },
+    "4": {
+     "area_mm2": 86.0,
+     "od_mm": 10.46
+    },
+    "3": {
+     "area_mm2": 98.13,
+     "od_mm": 11.18
+    },
+    "2": {
+     "area_mm2": 112.9,
+     "od_mm": 11.99
+    },
+    "1": {
+     "area_mm2": 171.6,
+     "od_mm": 14.78
+    },
+    "1/0": {
+     "area_mm2": 196.1,
+     "od_mm": 15.8
+    },
+    "2/0": {
+     "area_mm2": 226.1,
+     "od_mm": 16.97
+    },
+    "3/0": {
+     "area_mm2": 262.7,
+     "od_mm": 18.29
+    },
+    "4/0": {
+     "area_mm2": 306.7,
+     "od_mm": 19.76
+    },
+    "250": {
+     "area_mm2": 405.9,
+     "od_mm": 22.73
+    },
+    "300": {
+     "area_mm2": 457.3,
+     "od_mm": 24.13
+    },
+    "350": {
+     "area_mm2": 507.7,
+     "od_mm": 25.43
+    },
+    "400": {
+     "area_mm2": 556.5,
+     "od_mm": 26.62
+    },
+    "500": {
+     "area_mm2": 650.5,
+     "od_mm": 28.78
+    },
+    "600": {
+     "area_mm2": 782.9,
+     "od_mm": 31.57
+    },
+    "700": {
+     "area_mm2": 874.9,
+     "od_mm": 33.38
+    },
+    "750": {
+     "area_mm2": 920.8,
+     "od_mm": 34.24
+    },
+    "800": {
+     "area_mm2": 965.0,
+     "od_mm": 35.05
+    },
+    "900": {
+     "area_mm2": 1057.0,
+     "od_mm": 36.68
+    },
+    "1000": {
+     "area_mm2": 1143.0,
+     "od_mm": 38.15
+    },
+    "1250": {
+     "area_mm2": 1515.0,
+     "od_mm": 43.92
+    },
+    "1500": {
+     "area_mm2": 1738.0,
+     "od_mm": 47.04
+    },
+    "1750": {
+     "area_mm2": 1959.0,
+     "od_mm": 49.94
+    },
+    "2000": {
+     "area_mm2": 2175.0,
+     "od_mm": 52.63
+    }
+   },
+   "THW/THHW/TW": {
+    "14": {
+     "area_mm2": 8.968,
+     "od_mm": 3.378
+    },
+    "12": {
+     "area_mm2": 11.68,
+     "od_mm": 3.861
+    },
+    "10": {
+     "area_mm2": 15.68,
+     "od_mm": 4.47
+    },
+    "8": {
+     "area_mm2": 28.19,
+     "od_mm": 5.994
+    },
+    "6": {
+     "area_mm2": 46.84,
+     "od_mm": 7.722
+    },
+    "4": {
+     "area_mm2": 62.77,
+     "od_mm": 8.941
+    },
+    "3": {
+     "area_mm2": 73.16,
+     "od_mm": 9.652
+    },
+    "2": {
+     "area_mm2": 86.0,
+     "od_mm": 10.46
+    },
+    "1": {
+     "area_mm2": 122.6,
+     "od_mm": 12.5
+    },
+    "1/0": {
+     "area_mm2": 143.4,
+     "od_mm": 13.51
+    },
+    "2/0": {
+     "area_mm2": 169.3,
+     "od_mm": 14.68
+    },
+    "3/0": {
+     "area_mm2": 201.1,
+     "od_mm": 16.0
+    },
+    "4/0": {
+     "area_mm2": 239.9,
+     "od_mm": 17.48
+    },
+    "250": {
+     "area_mm2": 296.5,
+     "od_mm": 19.43
+    },
+    "300": {
+     "area_mm2": 340.7,
+     "od_mm": 20.83
+    },
+    "350": {
+     "area_mm2": 384.4,
+     "od_mm": 22.12
+    },
+    "400": {
+     "area_mm2": 427.0,
+     "od_mm": 23.32
+    },
+    "500": {
+     "area_mm2": 509.7,
+     "od_mm": 25.48
+    },
+    "600": {
+     "area_mm2": 627.7,
+     "od_mm": 28.27
+    },
+    "700": {
+     "area_mm2": 710.3,
+     "od_mm": 30.07
+    },
+    "750": {
+     "area_mm2": 751.7,
+     "od_mm": 30.94
+    },
+    "800": {
+     "area_mm2": 791.7,
+     "od_mm": 31.75
+    },
+    "900": {
+     "area_mm2": 874.9,
+     "od_mm": 33.38
+    },
+    "1000": {
+     "area_mm2": 953.8,
+     "od_mm": 34.85
+    },
+    "1250": {
+     "area_mm2": 1200.0,
+     "od_mm": 39.09
+    },
+    "1500": {
+     "area_mm2": 1400.0,
+     "od_mm": 42.21
+    },
+    "1750": {
+     "area_mm2": 1598.0,
+     "od_mm": 45.11
+    },
+    "2000": {
+     "area_mm2": 1795.0,
+     "od_mm": 47.8
+    }
+   }
+  }
+ },
+ "conductor": {
+  "ref": "Chapter 9, Table 8",
+  "basis": "DC resistance at 75°C, uncoated copper / aluminum, stranded",
+  "sizes": {
+   "18": {
+    "area_mm2": 0.823,
+    "strands": 7,
+    "dc_ohm_km_cu": 26.1,
+    "dc_ohm_km_al": 42.8
+   },
+   "16": {
+    "area_mm2": 1.31,
+    "strands": 7,
+    "dc_ohm_km_cu": 16.4,
+    "dc_ohm_km_al": 26.9
+   },
+   "14": {
+    "area_mm2": 2.08,
+    "strands": 7,
+    "dc_ohm_km_cu": 10.3,
+    "dc_ohm_km_al": 16.9
+   },
+   "12": {
+    "area_mm2": 3.31,
+    "strands": 7,
+    "dc_ohm_km_cu": 6.5,
+    "dc_ohm_km_al": 10.69
+   },
+   "10": {
+    "area_mm2": 5.261,
+    "strands": 7,
+    "dc_ohm_km_cu": 4.07,
+    "dc_ohm_km_al": 6.679
+   },
+   "8": {
+    "area_mm2": 8.367,
+    "strands": 7,
+    "dc_ohm_km_cu": 2.551,
+    "dc_ohm_km_al": 4.204
+   },
+   "6": {
+    "area_mm2": 13.3,
+    "strands": 7,
+    "dc_ohm_km_cu": 1.608,
+    "dc_ohm_km_al": 2.652
+   },
+   "4": {
+    "area_mm2": 21.15,
+    "strands": 7,
+    "dc_ohm_km_cu": 1.01,
+    "dc_ohm_km_al": 1.666
+   },
+   "3": {
+    "area_mm2": 26.67,
+    "strands": 7,
+    "dc_ohm_km_cu": 0.802,
+    "dc_ohm_km_al": 1.32
+   },
+   "2": {
+    "area_mm2": 33.62,
+    "strands": 7,
+    "dc_ohm_km_cu": 0.634,
+    "dc_ohm_km_al": 1.045
+   },
+   "1": {
+    "area_mm2": 42.41,
+    "strands": 19,
+    "dc_ohm_km_cu": 0.505,
+    "dc_ohm_km_al": 0.829
+   },
+   "1/0": {
+    "area_mm2": 53.49,
+    "strands": 19,
+    "dc_ohm_km_cu": 0.399,
+    "dc_ohm_km_al": 0.66
+   },
+   "2/0": {
+    "area_mm2": 67.43,
+    "strands": 19,
+    "dc_ohm_km_cu": 0.317,
+    "dc_ohm_km_al": 0.523
+   },
+   "3/0": {
+    "area_mm2": 85.01,
+    "strands": 19,
+    "dc_ohm_km_cu": 0.2512,
+    "dc_ohm_km_al": 0.413
+   },
+   "4/0": {
+    "area_mm2": 107.2,
+    "strands": 19,
+    "dc_ohm_km_cu": 0.1996,
+    "dc_ohm_km_al": 0.328
+   },
+   "250": {
+    "area_mm2": 127.0,
+    "strands": 37,
+    "dc_ohm_km_cu": 0.1687,
+    "dc_ohm_km_al": 0.2778
+   },
+   "300": {
+    "area_mm2": 152.0,
+    "strands": 37,
+    "dc_ohm_km_cu": 0.1409,
+    "dc_ohm_km_al": 0.2318
+   },
+   "350": {
+    "area_mm2": 177.0,
+    "strands": 37,
+    "dc_ohm_km_cu": 0.1205,
+    "dc_ohm_km_al": 0.1984
+   },
+   "400": {
+    "area_mm2": 203.0,
+    "strands": 37,
+    "dc_ohm_km_cu": 0.1053,
+    "dc_ohm_km_al": 0.1737
+   },
+   "500": {
+    "area_mm2": 253.0,
+    "strands": 37,
+    "dc_ohm_km_cu": 0.0845,
+    "dc_ohm_km_al": 0.1391
+   },
+   "600": {
+    "area_mm2": 304.0,
+    "strands": 61,
+    "dc_ohm_km_cu": 0.0704,
+    "dc_ohm_km_al": 0.1159
+   },
+   "700": {
+    "area_mm2": 355.0,
+    "strands": 61,
+    "dc_ohm_km_cu": 0.0603,
+    "dc_ohm_km_al": 0.0994
+   },
+   "750": {
+    "area_mm2": 380.0,
+    "strands": 61,
+    "dc_ohm_km_cu": 0.0563,
+    "dc_ohm_km_al": 0.0927
+   },
+   "800": {
+    "area_mm2": 405.0,
+    "strands": 61,
+    "dc_ohm_km_cu": 0.0528,
+    "dc_ohm_km_al": 0.0868
+   },
+   "900": {
+    "area_mm2": 456.0,
+    "strands": 61,
+    "dc_ohm_km_cu": 0.047,
+    "dc_ohm_km_al": 0.077
+   },
+   "1000": {
+    "area_mm2": 507.0,
+    "strands": 61,
+    "dc_ohm_km_cu": 0.0423,
+    "dc_ohm_km_al": 0.0695
+   },
+   "1250": {
+    "area_mm2": 633.0,
+    "strands": 91,
+    "dc_ohm_km_cu": 0.0338,
+    "dc_ohm_km_al": 0.0554
+   },
+   "1500": {
+    "area_mm2": 760.0,
+    "strands": 91,
+    "dc_ohm_km_cu": 0.02814,
+    "dc_ohm_km_al": 0.0464
+   },
+   "1750": {
+    "area_mm2": 887.0,
+    "strands": 127,
+    "dc_ohm_km_cu": 0.0241,
+    "dc_ohm_km_al": 0.0397
+   },
+   "2000": {
+    "area_mm2": 1013.0,
+    "strands": 127,
+    "dc_ohm_km_cu": 0.02109,
+    "dc_ohm_km_al": 0.0348
+   }
+  }
+ },
+ "ac_impedance": {
+  "ref": "Chapter 9, Table 9",
+  "basis": "ohm to neutral per km, 600 V, 3-phase 60 Hz, 75°C, three single conductors in conduit",
+  "sizes": {
+   "14": {
+    "xl_pvc_al": 0.19,
+    "xl_steel": 0.24,
+    "r_cu_pvc": 10.2,
+    "r_cu_al": 10.2,
+    "r_cu_steel": 10.2,
+    "r_al_pvc": null,
+    "r_al_al": null,
+    "r_al_steel": null
+   },
+   "12": {
+    "xl_pvc_al": 0.177,
+    "xl_steel": 0.223,
+    "r_cu_pvc": 6.6,
+    "r_cu_al": 6.6,
+    "r_cu_steel": 6.6,
+    "r_al_pvc": 10.5,
+    "r_al_al": 10.5,
+    "r_al_steel": 10.5
+   },
+   "10": {
+    "xl_pvc_al": 0.164,
+    "xl_steel": 0.207,
+    "r_cu_pvc": 3.9,
+    "r_cu_al": 3.9,
+    "r_cu_steel": 3.9,
+    "r_al_pvc": 6.6,
+    "r_al_al": 6.6,
+    "r_al_steel": 6.6
+   },
+   "8": {
+    "xl_pvc_al": 0.171,
+    "xl_steel": 0.213,
+    "r_cu_pvc": 2.56,
+    "r_cu_al": 2.56,
+    "r_cu_steel": 2.56,
+    "r_al_pvc": 4.3,
+    "r_al_al": 4.3,
+    "r_al_steel": 4.3
+   },
+   "6": {
+    "xl_pvc_al": 0.167,
+    "xl_steel": 0.21,
+    "r_cu_pvc": 1.61,
+    "r_cu_al": 1.61,
+    "r_cu_steel": 1.61,
+    "r_al_pvc": 2.66,
+    "r_al_al": 2.66,
+    "r_al_steel": 2.66
+   },
+   "4": {
+    "xl_pvc_al": 0.157,
+    "xl_steel": 0.197,
+    "r_cu_pvc": 1.02,
+    "r_cu_al": 1.02,
+    "r_cu_steel": 1.02,
+    "r_al_pvc": 1.67,
+    "r_al_al": 1.67,
+    "r_al_steel": 1.67
+   },
+   "3": {
+    "xl_pvc_al": 0.154,
+    "xl_steel": 0.194,
+    "r_cu_pvc": 0.82,
+    "r_cu_al": 0.82,
+    "r_cu_steel": 0.82,
+    "r_al_pvc": 1.31,
+    "r_al_al": 1.35,
+    "r_al_steel": 1.31
+   },
+   "2": {
+    "xl_pvc_al": 0.148,
+    "xl_steel": 0.187,
+    "r_cu_pvc": 0.62,
+    "r_cu_al": 0.66,
+    "r_cu_steel": 0.66,
+    "r_al_pvc": 1.05,
+    "r_al_al": 1.05,
+    "r_al_steel": 1.05
+   },
+   "1": {
+    "xl_pvc_al": 0.151,
+    "xl_steel": 0.187,
+    "r_cu_pvc": 0.49,
+    "r_cu_al": 0.52,
+    "r_cu_steel": 0.52,
+    "r_al_pvc": 0.82,
+    "r_al_al": 0.85,
+    "r_al_steel": 0.82
+   },
+   "1/0": {
+    "xl_pvc_al": 0.144,
+    "xl_steel": 0.18,
+    "r_cu_pvc": 0.39,
+    "r_cu_al": 0.43,
+    "r_cu_steel": 0.39,
+    "r_al_pvc": 0.66,
+    "r_al_al": 0.69,
+    "r_al_steel": 0.66
+   },
+   "2/0": {
+    "xl_pvc_al": 0.141,
+    "xl_steel": 0.177,
+    "r_cu_pvc": 0.33,
+    "r_cu_al": 0.33,
+    "r_cu_steel": 0.33,
+    "r_al_pvc": 0.52,
+    "r_al_al": 0.52,
+    "r_al_steel": 0.52
+   },
+   "3/0": {
+    "xl_pvc_al": 0.138,
+    "xl_steel": 0.171,
+    "r_cu_pvc": 0.253,
+    "r_cu_al": 0.269,
+    "r_cu_steel": 0.259,
+    "r_al_pvc": 0.43,
+    "r_al_al": 0.43,
+    "r_al_steel": 0.43
+   },
+   "4/0": {
+    "xl_pvc_al": 0.135,
+    "xl_steel": 0.167,
+    "r_cu_pvc": 0.203,
+    "r_cu_al": 0.22,
+    "r_cu_steel": 0.207,
+    "r_al_pvc": 0.33,
+    "r_al_al": 0.36,
+    "r_al_steel": 0.33
+   },
+   "250": {
+    "xl_pvc_al": 0.135,
+    "xl_steel": 0.171,
+    "r_cu_pvc": 0.171,
+    "r_cu_al": 0.187,
+    "r_cu_steel": 0.177,
+    "r_al_pvc": 0.279,
+    "r_al_al": 0.295,
+    "r_al_steel": 0.282
+   },
+   "300": {
+    "xl_pvc_al": 0.135,
+    "xl_steel": 0.167,
+    "r_cu_pvc": 0.144,
+    "r_cu_al": 0.161,
+    "r_cu_steel": 0.148,
+    "r_al_pvc": 0.233,
+    "r_al_al": 0.249,
+    "r_al_steel": 0.236
+   },
+   "350": {
+    "xl_pvc_al": 0.131,
+    "xl_steel": 0.164,
+    "r_cu_pvc": 0.125,
+    "r_cu_al": 0.141,
+    "r_cu_steel": 0.128,
+    "r_al_pvc": 0.2,
+    "r_al_al": 0.217,
+    "r_al_steel": 0.207
+   },
+   "400": {
+    "xl_pvc_al": 0.131,
+    "xl_steel": 0.161,
+    "r_cu_pvc": 0.108,
+    "r_cu_al": 0.125,
+    "r_cu_steel": 0.115,
+    "r_al_pvc": 0.177,
+    "r_al_al": 0.194,
+    "r_al_steel": 0.18
+   },
+   "500": {
+    "xl_pvc_al": 0.128,
+    "xl_steel": 0.157,
+    "r_cu_pvc": 0.089,
+    "r_cu_al": 0.105,
+    "r_cu_steel": 0.095,
+    "r_al_pvc": 0.141,
+    "r_al_al": 0.157,
+    "r_al_steel": 0.148
+   },
+   "600": {
+    "xl_pvc_al": 0.128,
+    "xl_steel": 0.157,
+    "r_cu_pvc": 0.075,
+    "r_cu_al": 0.092,
+    "r_cu_steel": 0.082,
+    "r_al_pvc": 0.118,
+    "r_al_al": 0.135,
+    "r_al_steel": 0.125
+   },
+   "750": {
+    "xl_pvc_al": 0.125,
+    "xl_steel": 0.157,
+    "r_cu_pvc": 0.062,
+    "r_cu_al": 0.079,
+    "r_cu_steel": 0.069,
+    "r_al_pvc": 0.095,
+    "r_al_al": 0.112,
+    "r_al_steel": 0.102
+   },
+   "1000": {
+    "xl_pvc_al": 0.121,
+    "xl_steel": 0.151,
+    "r_cu_pvc": 0.049,
+    "r_cu_al": 0.062,
+    "r_cu_steel": 0.059,
+    "r_al_pvc": 0.075,
+    "r_al_al": 0.089,
+    "r_al_steel": 0.082
+   }
+  }
+ },
+ "tray": {
+  "multiconductor": {
+   "ref": "Table 392.22(A)",
+   "rows": [
+    {
+     "width_mm": 50,
+     "col1_mm2": 1500,
+     "col3_mm2": 1200
+    },
+    {
+     "width_mm": 100,
+     "col1_mm2": 3000,
+     "col3_mm2": 2300
+    },
+    {
+     "width_mm": 150,
+     "col1_mm2": 4500,
+     "col3_mm2": 3500
+    },
+    {
+     "width_mm": 200,
+     "col1_mm2": 6000,
+     "col3_mm2": 4500
+    },
+    {
+     "width_mm": 225,
+     "col1_mm2": 6800,
+     "col3_mm2": 5100
+    },
+    {
+     "width_mm": 300,
+     "col1_mm2": 9000,
+     "col3_mm2": 7100
+    },
+    {
+     "width_mm": 400,
+     "col1_mm2": 12000,
+     "col3_mm2": 9400
+    },
+    {
+     "width_mm": 450,
+     "col1_mm2": 13500,
+     "col3_mm2": 10600
+    },
+    {
+     "width_mm": 500,
+     "col1_mm2": 15000,
+     "col3_mm2": 11800
+    },
+    {
+     "width_mm": 600,
+     "col1_mm2": 18000,
+     "col3_mm2": 14200
+    },
+    {
+     "width_mm": 750,
+     "col1_mm2": 22500,
+     "col3_mm2": 17700
+    },
+    {
+     "width_mm": 900,
+     "col1_mm2": 27000,
+     "col3_mm2": 21300
+    }
+   ],
+   "col2_minus_per_mm_sd": 30,
+   "col4_minus_per_mm_sd": 25
+  },
+  "ventilated_channel": {
+   "ref": "Table 392.22(A)(5)",
+   "rows": [
+    {
+     "width_mm": 75,
+     "one_cable_mm2": 1500,
+     "more_cables_mm2": 850
+    },
+    {
+     "width_mm": 100,
+     "one_cable_mm2": 2900,
+     "more_cables_mm2": 1600
+    },
+    {
+     "width_mm": 150,
+     "one_cable_mm2": 4500,
+     "more_cables_mm2": 2450
+    }
+   ]
+  },
+  "solid_channel": {
+   "ref": "Table 392.22(A)(6)",
+   "rows": [
+    {
+     "width_mm": 50,
+     "one_cable_mm2": 850,
+     "more_cables_mm2": 500
+    },
+    {
+     "width_mm": 75,
+     "one_cable_mm2": 1300,
+     "more_cables_mm2": 700
+    },
+    {
+     "width_mm": 100,
+     "one_cable_mm2": 2400,
+     "more_cables_mm2": 1400
+    },
+    {
+     "width_mm": 150,
+     "one_cable_mm2": 3600,
+     "more_cables_mm2": 2100
+    }
+   ]
+  },
+  "single_conductor": {
+   "ref": "Table 392.22(B)(1)",
+   "rows": [
+    {
+     "width_mm": 50,
+     "col1_mm2": 1400
+    },
+    {
+     "width_mm": 100,
+     "col1_mm2": 2800
+    },
+    {
+     "width_mm": 150,
+     "col1_mm2": 4200
+    },
+    {
+     "width_mm": 200,
+     "col1_mm2": 5600
+    },
+    {
+     "width_mm": 225,
+     "col1_mm2": 6100
+    },
+    {
+     "width_mm": 300,
+     "col1_mm2": 8400
+    },
+    {
+     "width_mm": 400,
+     "col1_mm2": 11200
+    },
+    {
+     "width_mm": 450,
+     "col1_mm2": 12600
+    },
+    {
+     "width_mm": 500,
+     "col1_mm2": 14000
+    },
+    {
+     "width_mm": 600,
+     "col1_mm2": 16800
+    },
+    {
+     "width_mm": 750,
+     "col1_mm2": 21000
+    },
+    {
+     "width_mm": 900,
+     "col1_mm2": 25200
+    }
+   ],
+   "col2_minus_per_mm_sd": 28
+  }
+ }
+}

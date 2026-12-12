@@ -23,7 +23,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from . import calculations as calc
-from . import catalog, codes, library, updates
+from . import catalog, codes, library, nec, updates
 from .jobs import JobError, JobStore
 from .bridges.excel import export_clash_report, export_report
 from .bridges.revit import NOT_RUNNING, RevitBridge, RevitBridgeError
@@ -68,6 +68,11 @@ Electrical codes (NEC / NFPA 70, Egyptian code, ...): the user imports their own
 (import_code_document); answer code questions with search_code / get_code_section and
 always quote the section number, edition and page. Never state a code requirement from
 memory as if it were quoted: if the code is not imported, say so.
+NEC 2017 calculations (tables built in): nec_ampacity, nec_select_conductor (load -> size, breaker,
+voltage drop), nec_voltage_drop, nec_egc_size, nec_conduit_fill, nec_tray_fill (392.22). Quote the refs
+each result returns and say they are NEC 2017 (numbers differ in other editions, e.g. Table 310.16 in 2023).
+Metric cables take the values of the next smaller AWG size. size_cable_tray is the company fill-ratio
+method; nec_tray_fill is the NEC 392.22 check: say which one you used.
 """
 
 mcp = MCPServer(
@@ -396,6 +401,134 @@ def get_code_section(
 def list_code_documents() -> dict[str, Any]:
     """Electrical codes the user has imported (code, edition, number of sections)."""
     return {"codes": codes.documents()}
+
+
+# ------------------------------------------------------------------ NEC 2017 calculations
+
+Material = Annotated[Literal["copper", "aluminum"], Field(description="Conductor material")]
+Temp = Literal[60, 75, 90]
+SizeAwg = Annotated[str | None, Field(description="AWG / kcmil, e.g. '12', '4/0', '250'")]
+SizeMm2 = Annotated[float | None, Field(gt=0, description="Metric conductor size in mm2 (instead of size)")]
+
+
+class NecConductor(BaseModel):
+    """A building wire (wire_type + size), a catalog cable (code) or an outside diameter."""
+
+    wire_type: str | None = Field(None, description="Chapter 9 Table 5 type: THHN, THWN, XHHW, RHH, RHW, THW, TW")
+    size: str | None = Field(None, description="AWG / kcmil for wire_type, e.g. '12', '1/0', '250'")
+    code: str | None = Field(None, description="Catalog cable code (counts as one conductor)")
+    od_mm: float | None = Field(None, gt=0, description="Outside diameter, mm")
+    qty: int = Field(1, ge=1)
+
+
+class NecTrayCable(BaseModel):
+    """A cable in a tray: catalog code, or od_mm + cores + size_mm2."""
+
+    code: str | None = Field(None, description="Catalog code, e.g. CU-XLPE-4C-95 (gives OD, cores, size, voltage)")
+    od_mm: float | None = Field(None, gt=0)
+    cores: int | None = Field(None, ge=1, description="1 = single-conductor cable")
+    size_mm2: float | None = Field(None, gt=0, description="Conductor size, mm2")
+    control: bool | None = Field(None, description="Control / signal cable (catalog signal cables are by default)")
+    voltage: str | None = Field(None, description="Rating, e.g. '0.6/1 kV' (over 2000 V uses 392.22(C))")
+    qty: int = Field(1, ge=1)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def nec_ampacity(
+    size: SizeAwg = None,
+    size_mm2: SizeMm2 = None,
+    material: Material = "copper",
+    insulation_c: Annotated[Temp, Field(description="Conductor insulation rating, °C (THHN/XHHW-2 = 90)")] = 90,
+    ambient_c: float = 30,
+    current_carrying: Annotated[int, Field(ge=1, description="Current-carrying conductors in the raceway / cable")] = 3,
+    termination_c: Annotated[Temp | None, Field(description="Terminal rating if the equipment is marked; omit = 110.14(C)(1)")] = None,
+) -> dict[str, Any]:
+    """NEC 2017 conductor ampacity: Table 310.15(B)(16) x ambient correction x adjustment for more than
+    three conductors, limited by the terminal temperature (110.14(C)), with the 240.4(D) limit."""
+    return _run(nec.ampacity, size, size_mm2, material, insulation_c, ambient_c, current_carrying, termination_c)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def nec_select_conductor(
+    continuous_a: Annotated[float, Field(ge=0, description="Continuous load, A (3 hours or more)")] = 0,
+    noncontinuous_a: Annotated[float, Field(ge=0, description="Noncontinuous load, A")] = 0,
+    circuit: Literal["branch", "feeder"] = "branch",
+    material: Material = "copper",
+    insulation_c: Temp = 90,
+    ambient_c: float = 30,
+    current_carrying: Annotated[int, Field(ge=1)] = 3,
+    termination_c: Temp | None = None,
+    ocpd_a: Annotated[float | None, Field(gt=0, description="Breaker / fuse rating; omit = smallest standard rating for the load")] = None,
+    parallel_sets: Annotated[int, Field(ge=1, le=20)] = 1,
+    length_m: Annotated[float | None, Field(gt=0, description="One-way length, to check voltage drop")] = None,
+    voltage: Annotated[float | None, Field(gt=0, description="System voltage (line-to-line for 3-phase)")] = None,
+    phases: Literal[1, 3] = 3,
+    power_factor: Annotated[float, Field(gt=0, le=1)] = 0.85,
+    conduit: Literal["pvc", "aluminum", "steel"] = "pvc",
+    frequency_hz: Annotated[float, Field(description="60 = Table 9 as printed; 50 scales the reactance")] = 60,
+    max_drop_percent: float = 3,
+) -> dict[str, Any]:
+    """NEC 2017: smallest conductor for a load: 210.19(A)(1) / 215.2(A)(1) (a) 125% of continuous at the
+    terminal column and (b) the load after correction / adjustment, overcurrent protection (240.4, 240.6),
+    and voltage drop when length and voltage are given. Also gives the metric equivalent size."""
+    return _run(nec.select_conductor, continuous_a, noncontinuous_a, material, insulation_c, ambient_c,
+                current_carrying, termination_c, ocpd_a, circuit, parallel_sets, length_m, voltage, phases,
+                power_factor, conduit, frequency_hz, max_drop_percent)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def nec_voltage_drop(
+    current_a: Annotated[float, Field(gt=0)],
+    length_m: Annotated[float, Field(gt=0, description="One-way length")],
+    voltage: Annotated[float, Field(gt=0, description="Line-to-line for 3-phase")],
+    size: SizeAwg = None,
+    size_mm2: SizeMm2 = None,
+    phases: Literal[1, 3] = 3,
+    power_factor: Annotated[float, Field(gt=0, le=1)] = 0.85,
+    material: Material = "copper",
+    conduit: Literal["pvc", "aluminum", "steel"] = "pvc",
+    frequency_hz: float = 60,
+    parallel_sets: Annotated[int, Field(ge=1)] = 1,
+    limit_percent: float = 3,
+) -> dict[str, Any]:
+    """Voltage drop with NEC Chapter 9 Table 9 (R and XL, effective Z at the power factor)."""
+    return _run(nec.voltage_drop, current_a, length_m, voltage, size, size_mm2, phases, power_factor, material,
+                conduit, frequency_hz, parallel_sets, limit_percent)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def nec_egc_size(
+    ocpd_a: Annotated[float, Field(gt=0, description="Rating of the breaker / fuse ahead of the circuit")],
+    material: Material = "copper",
+    phase_size: Annotated[str | None, Field(description="Installed phase conductor size (AWG / kcmil)")] = None,
+    phase_size_for_ampacity: Annotated[str | None, Field(description="Minimum phase size for ampacity, when it was increased (e.g. for voltage drop)")] = None,
+) -> dict[str, Any]:
+    """Equipment grounding conductor size: Table 250.122, increased in proportion per 250.122(B)."""
+    return _run(nec.egc_size, ocpd_a, material, phase_size, phase_size_for_ampacity)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def nec_conduit_fill(
+    conductors: Annotated[list[NecConductor], Field(min_length=1)],
+    conduit_type: Annotated[str, Field(description="EMT, IMC, RMC, PVC 40, PVC 80, ENT, FMC, LFMC, LFNC-A/B/C, ...")] = "EMT",
+    trade_size: Annotated[str | None, Field(description="Check this size (e.g. '1', '1-1/4' or metric 35); omit = choose")] = None,
+    nipple: Annotated[bool, Field(description="Nipple of 600 mm or less (60% fill)")] = False,
+) -> dict[str, Any]:
+    """NEC Chapter 9 conduit fill: Table 1 percentages, Table 4 conduit areas, Table 5 wire areas
+    (cables by their OD)."""
+    return _run(nec.conduit_fill, [c.model_dump() for c in conductors], conduit_type, trade_size, nipple)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def nec_tray_fill(
+    cables: Annotated[list[NecTrayCable], Field(min_length=1)],
+    tray_type: Literal["ladder", "ventilated_trough", "wire_mesh", "solid_bottom", "ventilated_channel", "solid_channel"] = "ladder",
+    width_mm: Annotated[float | None, Field(gt=0, description="Check this inside width; omit = smallest that passes")] = None,
+    depth_mm: Annotated[float | None, Field(gt=0, description="Usable inside depth (needed for control / signal cables only)")] = None,
+) -> dict[str, Any]:
+    """NEC 2017 392.22 cable tray fill (multiconductor (A), single-conductor (B), over 2000 V (C)):
+    chooses the rule from the cable sizes and gives the limit and the width that passes."""
+    return _run(nec.tray_fill, [c.model_dump() for c in cables], tray_type, width_mm, depth_mm)
 
 
 # ------------------------------------------------------------------ sizing
@@ -1022,7 +1155,7 @@ LIGHT_TOOLS = {
     "revit_apply_containment_sizes", "revit_clash_run", "revit_clash_summary", "revit_clash_list",
     "revit_clash_show", "revit_clash_export_excel",
     "list_rules", "remember_rule", "set_default", "save_command", "list_commands", "run_command",
-    "search_code", "get_code_section",
+    "search_code", "get_code_section", "nec_select_conductor", "nec_voltage_drop", "nec_tray_fill",
 }
 
 # They only touch the user's own library file, and a command can only reach the tools that are left.

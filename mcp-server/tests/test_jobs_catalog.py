@@ -161,7 +161,7 @@ def test_light_and_read_only_profiles(monkeypatch):
         names = server.configure("light", read_only=True)
         assert "revit_clash_run" in names and "size_cable_tray" in names
         assert "revit_apply_containment_sizes" not in names  # changes the model
-        assert "revit_clash_update" not in names and len(names) < 30
+        assert "revit_clash_update" not in names and len(names) < 33
     finally:
         mcp._tool_manager._tools.clear()
         mcp._tool_manager._tools.update(saved)
