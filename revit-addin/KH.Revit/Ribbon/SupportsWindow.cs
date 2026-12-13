@@ -1,0 +1,235 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using KH.Revit.Commands;
+using KH.Revit.Supports;
+using Newtonsoft.Json.Linq;
+
+namespace KH.Revit.Ribbon
+{
+    public sealed class SupportsWindow : Window
+    {
+        const string Simple = "KH simple support (Generic Model, no family needed)";
+        readonly Autodesk.Revit.UI.UIApplication _uiapp;
+        readonly string _project;
+        readonly RadioButton _scopeSel, _scopeView, _scopeAll;
+        readonly Dictionary<string, CheckBox> _systems = new Dictionary<string, CheckBox>();
+        readonly Dictionary<string, ObservableCollection<SupportRule>> _rules = new Dictionary<string, ObservableCollection<SupportRule>>();
+        readonly ComboBox _family = new ComboBox { MinWidth = 380 };
+        readonly TextBox _widthParam = new TextBox { Text = "Width", Width = 120 };
+        readonly TextBox _rodParam = new TextBox { Text = "Rod Length", Width = 120 };
+        readonly CheckBox _links = new CheckBox { Content = "Look for slabs and beams in linked models too", IsChecked = true };
+        readonly CheckBox _replace = new CheckBox { Content = "Replace the KH supports already on these runs", IsChecked = true };
+        readonly TextBox _maxRod = new TextBox { Text = "6", Width = 50 };
+        readonly TextBlock _result = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8), FontSize = 13 };
+        readonly TabControl _tabs = new TabControl { Height = 190 };
+
+        public JObject Args { get; private set; }
+
+        public SupportsWindow(Autodesk.Revit.UI.UIApplication uiapp, string project, int selected, List<string> familyTypes)
+        {
+            _uiapp = uiapp;
+            _project = project;
+            Title = "KH MEP Supports";
+            Width = 820;
+            SizeToContent = SizeToContent.Height;
+            WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            FontFamily = new FontFamily("Segoe UI");
+
+            var root = new StackPanel { Margin = new Thickness(14) };
+
+            // runs
+            _scopeSel = new RadioButton { Content = $"Selected runs ({selected})", IsEnabled = selected > 0, IsChecked = selected > 0, Margin = new Thickness(0, 0, 16, 0) };
+            _scopeView = new RadioButton { Content = "Everything in the active view", IsChecked = selected == 0, Margin = new Thickness(0, 0, 16, 0) };
+            _scopeAll = new RadioButton { Content = "Whole model" };
+            root.Children.Add(Heading("Runs"));
+            root.Children.Add(Row(_scopeSel, _scopeView, _scopeAll));
+            var systems = new[] { ("duct", "Ducts"), ("pipe", "Pipes"), ("tray", "Cable trays"), ("conduit", "Conduits") };
+            var sysRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+            foreach (var (key, label) in systems)
+            {
+                var cb = new CheckBox { Content = label, IsChecked = true, Margin = new Thickness(0, 0, 16, 0) };
+                _systems[key] = cb;
+                sysRow.Children.Add(cb);
+            }
+            root.Children.Add(sysRow);
+
+            // rules
+            root.Children.Add(Heading("Maximum spacing (per system and size)"));
+            var all = SupportRules.For(project);
+            foreach (var (key, label) in systems)
+            {
+                _rules[key] = new ObservableCollection<SupportRule>(all[key]);
+                _tabs.Items.Add(new TabItem { Header = label, Content = RulesGrid(_rules[key]) });
+            }
+            root.Children.Add(_tabs);
+            var save = new Button { Content = "Save for this project", Padding = new Thickness(8, 2, 8, 2) };
+            var saveAll = new Button { Content = "Save as my default", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(6, 0, 0, 0) };
+            var reset = new Button { Content = "Back to standard", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(6, 0, 0, 0) };
+            save.Click += (s, e) => SaveRules(_project);
+            saveAll.Click += (s, e) => SaveRules(null);
+            reset.Click += (s, e) => ResetRules();
+            root.Children.Add(Row(save, saveAll, reset));
+            root.Children.Add(new TextBlock
+            {
+                Text = "Size = nominal diameter (pipes, conduits, round ducts) or width (rectangular ducts, trays). The first matching row is used; " +
+                       "'Match' limits a row to types whose name contains it (e.g. PVC). Conduits: NEC 2017; trays, ducts and pipes: project defaults, set yours.",
+                TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray, FontSize = 11, Margin = new Thickness(0, 4, 0, 0),
+            });
+
+            // support type
+            root.Children.Add(Heading("Support"));
+            _family.Items.Add(Simple);
+            foreach (var t in familyTypes) _family.Items.Add(t);
+            _family.SelectedIndex = 0;
+            root.Children.Add(_family);
+            root.Children.Add(Row(new TextBlock { Text = "Width parameter:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _widthParam,
+                                  new TextBlock { Text = "   Rod length parameter:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _rodParam));
+            root.Children.Add(new TextBlock
+            {
+                Text = "Your family: origin at the centre of the top of the support bar (underside of the run), X axis across the run.",
+                Foreground = Brushes.Gray, FontSize = 11, TextWrapping = TextWrapping.Wrap,
+            });
+            root.Children.Add(Row(_links));
+            root.Children.Add(Row(new TextBlock { Text = "Longest rod (m):", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _maxRod,
+                                  new TextBlock { Text = "   " }, _replace));
+
+            root.Children.Add(_result);
+            var preview = new Button { Content = "Preview", Padding = new Thickness(14, 4, 14, 4) };
+            var place = new Button { Content = "Place supports", Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0), IsDefault = true };
+            var export = new Button { Content = "Export supports to Excel", Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0) };
+            var cancel = new Button { Content = "Close", Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0), IsCancel = true };
+            preview.Click += (s, e) => Preview();
+            place.Click += (s, e) => { if (Build() is JObject a) { Args = a; DialogResult = true; } };
+            export.Click += (s, e) => Export();
+            root.Children.Add(Row(preview, place, export, cancel));
+            Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 900 };
+        }
+
+        static TextBlock Heading(string text) => new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, FontSize = 14, Margin = new Thickness(0, 12, 0, 4) };
+
+        static StackPanel Row(params UIElement[] items)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+            foreach (var i in items) row.Children.Add(i);
+            return row;
+        }
+
+        static DataGrid RulesGrid(ObservableCollection<SupportRule> rows)
+        {
+            var grid = new DataGrid { ItemsSource = rows, AutoGenerateColumns = false, CanUserAddRows = true, CanUserDeleteRows = true, HeadersVisibility = DataGridHeadersVisibility.Column };
+            grid.Columns.Add(new DataGridTextColumn { Header = "Match (type name)", Binding = new System.Windows.Data.Binding("Match"), Width = 120 });
+            grid.Columns.Add(new DataGridTextColumn { Header = "Up to size (mm)", Binding = new System.Windows.Data.Binding("MaxSizeMm") { TargetNullValue = "" }, Width = 100 });
+            grid.Columns.Add(new DataGridTextColumn { Header = "Spacing (m)", Binding = new System.Windows.Data.Binding("SpacingM"), Width = 80 });
+            grid.Columns.Add(new DataGridTextColumn { Header = "From ends (m)", Binding = new System.Windows.Data.Binding("EndM"), Width = 90 });
+            grid.Columns.Add(new DataGridTextColumn { Header = "Source", Binding = new System.Windows.Data.Binding("Source"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+            return grid;
+        }
+
+        bool ValidRules(out string error)
+        {
+            foreach (var kv in _rules)
+                foreach (var r in kv.Value)
+                    if (r.SpacingM < 0.1 || r.SpacingM > 20 || r.EndM < 0 || r.EndM > r.SpacingM)
+                    {
+                        error = $"{kv.Key}: spacing 0.1-20 m and 'from ends' between 0 and the spacing ({r.Describe}).";
+                        return false;
+                    }
+            error = null;
+            return true;
+        }
+
+        void SaveRules(string project)
+        {
+            if (!ValidRules(out var error)) { _result.Text = error; return; }
+            foreach (var kv in _rules)
+                SupportRules.Save(kv.Key, kv.Value.ToList(), project);
+            _result.Text = project == null ? "Saved as your default rules (all projects)." : $"Saved for project {project}.";
+        }
+
+        void ResetRules()
+        {
+            foreach (var key in _rules.Keys.ToList())
+            {
+                SupportRules.Save(key, null, _project);
+                SupportRules.Save(key, null, null);
+            }
+            var all = SupportRules.For(_project);
+            foreach (var kv in _rules)
+            {
+                kv.Value.Clear();
+                foreach (var r in all[kv.Key]) kv.Value.Add(r);
+            }
+            _result.Text = "Back to the standard rules (your saved rules for this project and your defaults were removed).";
+        }
+
+                JObject Build()
+        {
+            if (!ValidRules(out var error)) { _result.Text = error; return null; }
+            var systems = _systems.Where(kv => kv.Value.IsChecked == true).Select(kv => kv.Key).ToList();
+            if (systems.Count == 0) { _result.Text = "Tick at least one system."; return null; }
+            if (!double.TryParse(_maxRod.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var maxRod) || maxRod <= 0)
+            {
+                _result.Text = "Longest rod: a number of metres, e.g. 6.";
+                return null;
+            }
+            // the rules on screen are used as they are (saved or not)
+            var rules = new JObject();
+            foreach (var kv in _rules) rules[kv.Key] = new JArray(kv.Value.Select(r => r.ToJson()));
+            var a = new JObject
+            {
+                ["systems"] = new JArray(systems),
+                ["include_links"] = _links.IsChecked == true,
+                ["max_rod_m"] = maxRod,
+                ["replace"] = _replace.IsChecked == true,
+                ["project"] = _project,
+                ["rules"] = rules,
+            };
+            if (_scopeView.IsChecked == true) a["view"] = true;
+            else if (_scopeAll.IsChecked == true) a["all"] = true;
+            if (_family.SelectedIndex > 0)
+            {
+                a["family_type"] = (string)_family.SelectedItem;
+                a["width_parameter"] = _widthParam.Text.Trim();
+                a["rod_parameter"] = _rodParam.Text.Trim();
+            }
+            return a;
+        }
+
+        void Preview()
+        {
+            var a = Build();
+            if (a == null) return;
+            try
+            {
+                var r = JObject.FromObject(CommandRegistry.Run(_uiapp, "preview_supports", a, Origin.User));
+                var lines = new List<string> { $"{r["supports"]} support(s) on {r["runs"]} run(s):" };
+                foreach (var p in r["by_system"].Children<JProperty>())
+                {
+                    var v = p.Value;
+                    lines.Add($"  {p.Name}: {v["supports"]} on {v["runs"]} run(s), {v["length_m"]} m" +
+                              ((int)v["no_structure"] > 0 ? $", {v["no_structure"]} with no slab / beam above" : "") +
+                              ((int)v["skipped_runs"] > 0 ? $", {v["skipped_runs"]} run(s) skipped (vertical, curved or too short)" : ""));
+                }
+                _result.Text = string.Join("\n", lines);
+            }
+            catch (CommandException ex) { _result.Text = ex.Message; }
+        }
+
+        void Export()
+        {
+            try
+            {
+                var r = JObject.FromObject(CommandRegistry.Run(_uiapp, "export_supports", new JObject(), Origin.User));
+                _result.Text = $"{r["supports"]} support(s) exported to {r["file"]}";
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo((string)r["file"]) { UseShellExecute = true }); }
+                catch (Exception) { /* no Excel: the path is shown */ }
+            }
+            catch (CommandException ex) { _result.Text = ex.Message; }
+        }
+    }
+}

@@ -41,6 +41,10 @@ namespace KH.Revit.Ribbon
             Add<SizeAllCommand>(sizing, "Size\nAll", "ALL", Icons.Orange,
                 "Check every tray, trunking and conduit that has KH_Cables filled in, and fix the ones that are too small, in one go.");
 
+            var supports = Panel(app, tab, "Supports");
+            Add<SupportsCommand>(supports, "MEP\nSupports", "SUP", Icons.Teal,
+                "Place hangers along ducts, pipes, cable trays and conduits at your spacing rules, with rod lengths up to the slab or beam above; replace, delete, export to Excel.");
+
             var data = Panel(app, tab, "Data");
             Add<ViewTakeoffCommand>(data, "View\nTakeoff", "QT", Icons.Blue,
                 "Quantity takeoff of everything visible in the active view, straight to Excel.");

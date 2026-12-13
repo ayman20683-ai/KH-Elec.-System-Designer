@@ -173,3 +173,19 @@ async def test_clash_saved_tests_and_excel(fake_revit, tmp_path, monkeypatch):
     from openpyxl import load_workbook
     wb = load_workbook(out["path"])
     assert wb["Clashes"].max_row == 701 and wb["Clashes"]["A2"].value == "M-0001"
+
+
+async def test_support_tools(fake_revit):
+    async with Client(mcp) as client:
+        res = await client.call_tool("revit_place_supports", {
+            "view": True, "systems": ["duct", "pipe"], "family_type": "Hanger : Rod",
+            "rules": {"duct": [{"spacing_m": 2.0, "end_m": 0.5}]}})
+        assert not res.is_error, res.content
+        assert fake_revit.calls[-1] == {"command": "place_supports", "args": {
+            "view": True, "systems": ["duct", "pipe"], "include_links": True, "max_rod_m": 6,
+            "rules": {"duct": [{"spacing_m": 2.0, "end_m": 0.5}]}, "family_type": "Hanger : Rod",
+            "width_parameter": "Width", "rod_parameter": "Rod Length", "replace": True}}
+        await client.call_tool("revit_delete_supports", {"all_elements": True})
+        assert fake_revit.calls[-1] == {"command": "delete_supports", "args": {"all": True}}
+        await client.call_tool("revit_preview_supports", {"element_ids": [7]})
+        assert fake_revit.calls[-1]["args"]["element_ids"] == [7]

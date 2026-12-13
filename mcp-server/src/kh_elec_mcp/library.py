@@ -15,6 +15,7 @@ sizing defaults from the same file.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
@@ -59,7 +60,8 @@ def _now() -> str:
 
 
 def _empty() -> dict[str, Any]:
-    return {"version": VERSION, "rules": [], "defaults": {"global": {}, "projects": {}}, "commands": []}
+    return {"version": VERSION, "rules": [], "defaults": {"global": {}, "projects": {}}, "commands": [],
+            "support_rules": {"global": {}, "projects": {}}}
 
 
 def _norm_project(project: str | None) -> str | None:
@@ -89,6 +91,8 @@ def load() -> dict[str, Any]:
     base.update({k: v for k, v in data.items() if k in base})
     base["defaults"].setdefault("global", {})
     base["defaults"].setdefault("projects", {})
+    base["support_rules"].setdefault("global", {})
+    base["support_rules"].setdefault("projects", {})
     return base
 
 
@@ -393,3 +397,90 @@ def import_file(path: str, apply: bool = False) -> dict[str, Any]:
         target.update({k: _check_default(k, v) for k, v in (vals or {}).items() if k in DEFAULTS})
     out["saved"] = str(save(data))
     return out
+
+
+# ------------------------------------------------------------------ MEP support spacing rules
+
+SUPPORT_SYSTEMS = ("conduit", "tray", "duct", "pipe")
+
+
+def standard_support_rules() -> dict[str, list[dict[str, Any]]]:
+    from .calculations import _load
+    return _load("support_rules.json")["rules"]
+
+
+def support_rules(project: str | None = None) -> dict[str, Any]:
+    """Per system: the standard rules, replaced by the user's global ones, then by the project's
+    (a saved list replaces the whole list of that system)."""
+    project = _norm_project(project)
+    data = load()["support_rules"]
+    out = {k: [dict(r, origin="standard") for r in v] for k, v in standard_support_rules().items()}
+    for system, rules in data["global"].items():
+        out[system] = [dict(r, origin="yours") for r in rules]
+    if project:
+        for p, systems in data["projects"].items():
+            if _same(p, project):
+                for system, rules in systems.items():
+                    out[system] = [dict(r, origin="project " + p) for r in rules]
+    return out
+
+
+def set_support_rules(system: str, rules: list[dict[str, Any]] | None, project: str | None = None) -> dict[str, Any]:
+    """rules: [{spacing_m, end_m, max_size_mm?, match?, source?}], smallest max_size_mm first;
+    None or [] goes back to the standard rules for that system."""
+    system = (system or "").strip().lower()
+    if system not in SUPPORT_SYSTEMS:
+        raise LibraryError("system must be one of " + ", ".join(SUPPORT_SYSTEMS))
+    clean = []
+    for i, r in enumerate(rules or []):
+        try:
+            spacing = float(r["spacing_m"])
+            end = float(r.get("end_m", 0.6))
+            size = None if r.get("max_size_mm") in (None, "") else float(r["max_size_mm"])
+        except (KeyError, TypeError, ValueError) as e:
+            raise LibraryError(f"rule {i}: needs spacing_m (and end_m, max_size_mm as numbers)") from e
+        if not 0.1 <= spacing <= 20 or not 0 <= end <= spacing or (size is not None and size <= 0):
+            raise LibraryError(f"rule {i}: spacing_m 0.1-20, end_m 0..spacing_m, max_size_mm > 0")
+        rule = {"spacing_m": spacing, "end_m": end}
+        if size is not None:
+            rule["max_size_mm"] = size
+        if r.get("match"):
+            rule["match"] = str(r["match"]).strip()
+        rule["source"] = str(r.get("source") or "your project specification")
+        clean.append(rule)
+    clean.sort(key=lambda r: (r.get("match") is None, r.get("max_size_mm") is None, r.get("max_size_mm") or 0))
+    project = _norm_project(project)
+    data = load()
+    target = data["support_rules"]["global"] if project is None else data["support_rules"]["projects"].setdefault(
+        next((p for p in data["support_rules"]["projects"] if _same(p, project)), project), {})
+    if clean:
+        target[system] = clean
+    else:
+        target.pop(system, None)
+    save(data)
+    return {"system": system, "project": project, "rules": support_rules(project)[system]}
+
+
+def support_rule_for(rules: dict[str, Any], system: str, size_mm: float | None, type_name: str = "") -> dict[str, Any]:
+    """The first rule of the system whose 'match' (if any) is in the type name and whose max_size_mm
+    (if any) is not below the size. The same choice as the Revit add-in makes."""
+    name = (type_name or "").upper()
+    for r in rules.get(system, []):
+        if r.get("match") and r["match"].upper() not in name:
+            continue
+        if r.get("max_size_mm") is not None and size_mm is not None and size_mm > r["max_size_mm"] + 1e-6:
+            continue
+        return r
+    raise LibraryError(f"no support rule for {system} {size_mm} mm {type_name}".strip())
+
+
+def support_positions(length_m: float, spacing_m: float, end_m: float) -> list[float]:
+    """Positions along a straight run: first and last at end_m from the ends, evenly in between,
+    never more than spacing_m apart. A run shorter than 2 x end_m gets one in the middle."""
+    if length_m <= 0:
+        return []
+    if length_m <= 2 * end_m:
+        return [round(length_m / 2, 3)]
+    inner = length_m - 2 * end_m
+    n = max(1, math.ceil(inner / spacing_m - 1e-9))
+    return [round(end_m + inner * i / n, 3) for i in range(n + 1)]

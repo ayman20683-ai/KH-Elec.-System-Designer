@@ -140,7 +140,7 @@ namespace KH.Revit.Sizing
             _stamp = stamp;  // only after everything loaded: a bad file is tried again next time
         }
 
-        static JObject Read(string name)
+        internal static JObject Read(string name)
         {
             var user = Path.Combine(UserDataFolder, name);
             var bundled = Path.Combine(Path.GetDirectoryName(typeof(Catalog).Assembly.Location), "Data", name);

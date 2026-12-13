@@ -1,0 +1,48 @@
+using System.Linq;
+using System.Windows.Interop;
+using Autodesk.Revit.Attributes;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+using KH.Revit.Commands;
+using KH.Revit.Supports;
+using Newtonsoft.Json.Linq;
+
+namespace KH.Revit.Ribbon
+{
+    /// <summary>MEP Supports: choose runs, spacing rules and support type; preview; place; export.</summary>
+    [Transaction(TransactionMode.Manual)]
+    public sealed class SupportsCommand : IExternalCommand
+    {
+        public Result Execute(ExternalCommandData data, ref string message, ElementSet elements)
+        {
+            var uiapp = data.Application;
+            var doc = uiapp.ActiveUIDocument?.Document;
+            if (doc == null) return Result.Cancelled;
+            var selected = uiapp.ActiveUIDocument.Selection.GetElementIds().Count(id => SupportPlanner.SystemOf(doc.GetElement(id)) != null);
+            var window = new SupportsWindow(uiapp, doc.Title, selected, SupportCommands.SupportFamilyTypes(doc));
+            new WindowInteropHelper(window) { Owner = uiapp.MainWindowHandle };
+            if (window.ShowDialog() != true) return Result.Cancelled;
+            try
+            {
+                var result = JObject.FromObject(CommandRegistry.Run(uiapp, "place_supports", window.Args, Origin.User, alreadyConfirmed: true));
+                var placed = result["placed"];
+                var text = $"{placed?["created"]} support(s) placed" +
+                           ((int?)placed?["removed_old"] > 0 ? $", {placed["removed_old"]} old KH support(s) replaced" : "") + ".";
+                if (placed?["parameters_not_found"] is JArray miss && miss.Count > 0)
+                    text += "\n\nParameters not found in the family (left as they are): " + string.Join(", ", miss);
+                if (placed?["failed"] is JArray failed && failed.Count > 0)
+                    text += "\n\nNot placed:\n" + string.Join("\n", failed.Take(8));
+                var none = result["by_system"]?.Children<JProperty>().Sum(p => (int)p.Value["no_structure"]) ?? 0;
+                if (none > 0) text += $"\n\n{none} support(s) found no slab or beam above: they have a 300 mm stub rod. Check them (Comments: rod=none).";
+                TaskDialog.Show("KH MEP Supports", text);
+                return Result.Succeeded;
+            }
+            catch (CommandException ex)
+            {
+                TaskDialog.Show("KH MEP Supports", ex.Message);
+                return Result.Cancelled;
+            }
+        }
+    }
+
+}

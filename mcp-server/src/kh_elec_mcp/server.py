@@ -73,6 +73,10 @@ voltage drop), nec_voltage_drop, nec_egc_size, nec_conduit_fill, nec_tray_fill (
 each result returns and say they are NEC 2017 (numbers differ in other editions, e.g. Table 310.16 in 2023).
 Metric cables take the values of the next smaller AWG size. size_cable_tray is the company fill-ratio
 method; nec_tray_fill is the NEC 392.22 check: say which one you used.
+MEP supports (ducts, pipes, cable trays, conduits): list_support_rules, then revit_preview_supports and,
+after the user agrees, revit_place_supports. Conduit spacing is NEC 2017; tray, duct and pipe spacing are
+project defaults, not code values: ask for the project's spec and save it with set_support_rule.
+mep_support_count works without Revit.
 """
 
 mcp = MCPServer(
@@ -851,6 +855,126 @@ async def revit_export_containment_sizes(
         element_ids, all_elements, system, None, formation, method, fill_limit, spare, project, file_name=file_name)))
 
 
+# ------------------------------------------------------------------ MEP supports
+
+SupportSystem = Literal["duct", "pipe", "tray", "conduit"]
+SupportIds = Annotated[list[int] | None, Field(description="Duct / pipe / cable tray / conduit ids; omit to use the selection "
+                                                           "(or view / all_elements)")]
+
+
+class SupportRuleIn(BaseModel):
+    spacing_m: float = Field(description="Maximum distance between supports, m")
+    end_m: float = Field(0.6, description="Distance of the first and last support from the run ends (and fittings), m")
+    max_size_mm: float | None = Field(None, description="Rule applies up to this size (nominal diameter, or width for "
+                                                        "rectangular ducts and trays); omit = any size")
+    match: str | None = Field(None, description="Only types whose name contains this, e.g. 'PVC'")
+    source: str | None = Field(None, description="Where the value comes from, e.g. 'Project spec 23 05 29'")
+
+
+def _support_args(element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules=None, **extra):
+    return _args(element_ids=element_ids, view=view or None, all=all_elements or None, systems=systems,
+                 include_links=include_links, max_rod_m=max_rod_m, project=project,
+                 rules={k: [r.model_dump(exclude_none=True) for r in v] for k, v in rules.items()} if rules else None,
+                 **extra)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def list_support_rules(project: Project = None) -> dict[str, Any]:
+    """Support (hanger) spacing per MEP system and size: conduit = NEC 2017 (358.30, 342.30, 344.30, Table 352.30);
+    tray, duct and pipe = PROJECT DEFAULTS, not code values, until the user saves their own (set_support_rule).
+    Each rule says its source and origin (standard / yours / project)."""
+    return {"rules": _lib(library.support_rules, project),
+            "note": "Tray spacing per NEC 392.30(A) follows the manufacturer's instructions; duct and pipe spacing follow "
+                    "the project specification (e.g. SMACNA, MSS SP-58). Confirm them with the user."}
+
+
+@mcp.tool(annotations=LOCAL_WRITE)
+def set_support_rule(
+    system: SupportSystem,
+    rules: Annotated[list[SupportRuleIn] | None, Field(description="The whole list for this system; empty = back to standard")] = None,
+    project: Project = None,
+) -> dict[str, Any]:
+    """Save the user's support spacing for one system (whole list, smallest size first), for a project or globally.
+    The Revit MEP Supports window and revit_place_supports use it."""
+    return _lib(library.set_support_rules, system, [r.model_dump() for r in rules] if rules else None, project)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def mep_support_count(
+    system: SupportSystem,
+    length_m: Annotated[float, Field(description="Length of a straight run, m")],
+    size_mm: Annotated[float | None, Field(description="Nominal diameter, or width for rectangular ducts and trays")] = None,
+    type_name: Annotated[str, Field(description="Type name, e.g. 'PVC Schedule 40' (rules with 'match')")] = "",
+    project: Project = None,
+) -> dict[str, Any]:
+    """How many supports a straight run needs and where (m from the start), with the rule used. No Revit needed."""
+    rule = _lib(library.support_rule_for, _lib(library.support_rules, project), system, size_mm, type_name)
+    pos = library.support_positions(length_m, rule["spacing_m"], rule.get("end_m", 0.6))
+    return {"system": system, "length_m": length_m, "size_mm": size_mm, "supports": len(pos), "positions_m": pos,
+            "rule": rule}
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_preview_supports(
+    element_ids: SupportIds = None,
+    view: Annotated[bool, Field(description="Every run in the active view")] = False,
+    all_elements: Annotated[bool, Field(description="Every run in the model")] = False,
+    systems: Annotated[list[SupportSystem] | None, Field(description="Omit = all four")] = None,
+    include_links: Annotated[bool, Field(description="Find slabs / beams above in linked models too")] = True,
+    max_rod_m: Annotated[float, Field(description="Longest rod searched for structure above, m")] = 6,
+    project: Annotated[str | None, Field(description="Project name, for its saved support rules")] = None,
+    rules: Annotated[dict[SupportSystem, list[SupportRuleIn]] | None,
+                     Field(description="Override the saved spacing for this call only")] = None,
+) -> Any:
+    """MEP supports PREVIEW in Revit: supports per run and per system, rule used, rod length from the slab / beam
+    above to the underside of each run, runs with no structure above, runs skipped (vertical, curved, too short).
+    Changes nothing."""
+    return await _revit(revit.call("preview_supports", _support_args(
+        element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules)))
+
+
+@mcp.tool(annotations=MODIFIES)
+async def revit_place_supports(
+    element_ids: SupportIds = None,
+    view: bool = False,
+    all_elements: bool = False,
+    systems: list[SupportSystem] | None = None,
+    include_links: bool = True,
+    max_rod_m: float = 6,
+    project: str | None = None,
+    rules: dict[SupportSystem, list[SupportRuleIn]] | None = None,
+    family_type: Annotated[str | None, Field(description="'Family : Type' of the user's hanger family (origin at the top "
+                                                         "centre of the support bar, X across the run); omit = simple "
+                                                         "Generic Model supports")] = None,
+    width_parameter: str = "Width",
+    rod_parameter: str = "Rod Length",
+    replace: Annotated[bool, Field(description="Remove this tool's earlier supports on the same runs first")] = True,
+) -> Any:
+    """Place MEP supports (hangers, trapezes for trays and rectangular ducts) along ducts, pipes, cable trays and
+    conduits. Run revit_preview_supports first and tell the user the count and the spacing rules (say which are
+    project defaults, not code values). CHANGES THE MODEL (confirmed in Revit, one undo)."""
+    return await _revit(revit.call("place_supports", _support_args(
+        element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules,
+        family_type=family_type, width_parameter=width_parameter, rod_parameter=rod_parameter, replace=replace)))
+
+
+@mcp.tool(annotations=MODIFIES)
+async def revit_delete_supports(
+    element_ids: SupportIds = None,
+    all_elements: Annotated[bool, Field(description="Every support this tool placed in the model")] = False,
+) -> Any:
+    """Delete the supports this tool placed (Comments start with KH-SUPPORT) on the given runs, or all of them.
+    CHANGES THE MODEL (confirmed in Revit, one undo)."""
+    return await _revit(revit.call("delete_supports", _args(element_ids=element_ids, all=all_elements or None)))
+
+
+@mcp.tool(annotations=WRITES_FILE)
+async def revit_export_supports(file_name: str | None = None) -> Any:
+    """Excel list of the KH supports in the model (run, system, size, rod length, level, position) with totals
+    per system. Returns the path."""
+    return await _revit(revit.call("export_supports", _args(file_name=file_name)))
+
+
 @mcp.tool(annotations=MODIFIES)
 async def revit_add_kh_parameters() -> Any:
     """Add the KH_Cables and KH_Fill text parameters to Cable Trays and Conduits (once per project).
@@ -1156,6 +1280,7 @@ LIGHT_TOOLS = {
     "revit_clash_show", "revit_clash_export_excel",
     "list_rules", "remember_rule", "set_default", "save_command", "list_commands", "run_command",
     "search_code", "get_code_section", "nec_select_conductor", "nec_voltage_drop", "nec_tray_fill",
+    "revit_preview_supports", "revit_place_supports",
 }
 
 # They only touch the user's own library file, and a command can only reach the tools that are left.

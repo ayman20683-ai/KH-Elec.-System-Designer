@@ -149,3 +149,42 @@ def test_read_only_keeps_library_but_commands_cannot_reach_model(monkeypatch):
     finally:
         mcp._tool_manager._tools.clear()
         mcp._tool_manager._tools.update(saved)
+
+
+async def test_support_rules(library_dir):
+    std = library.support_rules()
+    assert set(std) == {"conduit", "tray", "duct", "pipe"}
+    rules = std
+    # conduit: NEC 2017 (PVC Table 352.30; EMT 358.30(A))
+    assert library.support_rule_for(rules, "conduit", 25, "PVC Sch 40")["spacing_m"] == 0.9
+    assert library.support_rule_for(rules, "conduit", 63, "PVC Sch 40")["spacing_m"] == 1.8
+    assert library.support_rule_for(rules, "conduit", 25, "EMT")["spacing_m"] == 3.0
+    assert "352.30" in library.support_rule_for(rules, "conduit", 25, "PVC")["source"]
+    assert "project default" in library.support_rule_for(rules, "duct", 600)["source"].lower()
+    assert library.support_rule_for(rules, "pipe", 80)["spacing_m"] == 3.0
+    assert library.support_rule_for(rules, "pipe", 300)["spacing_m"] == 4.2
+
+    assert library.support_positions(10, 3, 0.9) == [0.9, 3.633, 6.367, 9.1]
+    assert library.support_positions(1.0, 3, 0.9) == [0.5]
+    assert library.support_positions(6.8, 2.5, 0.9) == [0.9, 3.4, 5.9]
+    assert library.support_positions(0, 3, 0.9) == []
+
+    async with Client(mcp) as c:
+        saved = data(await c.call_tool("set_support_rule", {
+            "system": "duct", "project": "Tower",
+            "rules": [{"spacing_m": 2.0, "end_m": 0.5, "source": "Spec 23 31 13"},
+                      {"spacing_m": 3.0, "end_m": 0.5, "max_size_mm": 400}]}))
+        assert [r["spacing_m"] for r in saved["rules"]] == [3.0, 2.0]  # sized rule first
+        tower = data(await c.call_tool("list_support_rules", {"project": "tower.rvt"}))["rules"]
+        assert tower["duct"][0]["origin"].startswith("project") and tower["pipe"][0]["origin"] == "standard"
+        assert data(await c.call_tool("list_support_rules", {}))["rules"]["duct"][0]["origin"] == "standard"
+
+        n = data(await c.call_tool("mep_support_count", {"system": "duct", "length_m": 10, "size_mm": 800, "project": "Tower"}))
+        assert n["rule"]["spacing_m"] == 2.0 and n["supports"] == 6 and n["positions_m"][0] == 0.5
+        n = data(await c.call_tool("mep_support_count", {"system": "conduit", "length_m": 10, "size_mm": 20, "type_name": "PVC"}))
+        assert n["rule"]["spacing_m"] == 0.9 and n["supports"] == 11
+
+        bad = await c.call_tool("set_support_rule", {"system": "duct", "rules": [{"spacing_m": 1, "end_m": 2}]})
+        assert "end_m" in error(bad)
+        reset = data(await c.call_tool("set_support_rule", {"system": "duct", "project": "Tower"}))
+        assert reset["rules"][0]["origin"] == "standard"

@@ -1,0 +1,27 @@
+{
+ "_note": "Maximum spacing between MEP supports and the distance of the first / last support from each end of a run (fitting, box or termination). Conduit values are NEC 2017 (checked against the NEC Handbook 2017). Cable tray, duct and pipe values are NOT code values: they are starting project defaults; set yours from the project specification (set_support_rule, or the MEP Supports window).",
+ "units": "size_mm = nominal diameter (pipe, conduit, round duct) or width (rectangular duct, cable tray); spacing_m and end_m in metres",
+ "rules": {
+  "conduit": [
+   {"match": "PVC", "max_size_mm": 27, "spacing_m": 0.9, "end_m": 0.9, "source": "NEC 2017 Table 352.30 (1/2-1), 352.30(A)"},
+   {"match": "PVC", "max_size_mm": 53, "spacing_m": 1.5, "end_m": 0.9, "source": "NEC 2017 Table 352.30 (1-1/4 - 2), 352.30(A)"},
+   {"match": "PVC", "max_size_mm": 78, "spacing_m": 1.8, "end_m": 0.9, "source": "NEC 2017 Table 352.30 (2-1/2 - 3), 352.30(A)"},
+   {"match": "PVC", "max_size_mm": 129, "spacing_m": 2.1, "end_m": 0.9, "source": "NEC 2017 Table 352.30 (3-1/2 - 5), 352.30(A)"},
+   {"match": "PVC", "spacing_m": 2.5, "end_m": 0.9, "source": "NEC 2017 Table 352.30 (6), 352.30(A)"},
+   {"spacing_m": 3.0, "end_m": 0.9, "source": "NEC 2017 358.30(A) EMT, 342.30 IMC, 344.30 RMC: every 3 m and within 900 mm of each box / termination"}
+  ],
+  "tray": [
+   {"spacing_m": 1.5, "end_m": 0.6, "source": "Project default (NEC 392.30(A): per the tray manufacturer's installation instructions)"}
+  ],
+  "duct": [
+   {"spacing_m": 2.4, "end_m": 0.6, "source": "Project default, not a code value: set from the project specification (e.g. SMACNA)"}
+  ],
+  "pipe": [
+   {"max_size_mm": 25, "spacing_m": 1.8, "end_m": 0.6, "source": "Project default, not a code value: set from the project specification (e.g. MSS SP-58)"},
+   {"max_size_mm": 50, "spacing_m": 2.4, "end_m": 0.6, "source": "Project default, not a code value: set from the project specification (e.g. MSS SP-58)"},
+   {"max_size_mm": 100, "spacing_m": 3.0, "end_m": 0.6, "source": "Project default, not a code value: set from the project specification (e.g. MSS SP-58)"},
+   {"max_size_mm": 150, "spacing_m": 3.6, "end_m": 0.6, "source": "Project default, not a code value: set from the project specification (e.g. MSS SP-58)"},
+   {"spacing_m": 4.2, "end_m": 0.6, "source": "Project default, not a code value: set from the project specification (e.g. MSS SP-58)"}
+  ]
+ }
+}

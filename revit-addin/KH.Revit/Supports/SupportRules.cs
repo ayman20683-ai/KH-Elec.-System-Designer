@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using KH.Revit.Sizing;
+using Newtonsoft.Json.Linq;
+
+namespace KH.Revit.Supports
+{
+    /// <summary>One spacing rule: applies to sizes up to MaxSizeMm (null = any) and, when Match is set,
+    /// only to types whose name contains it (e.g. "PVC").</summary>
+    public sealed class SupportRule
+    {
+        public string Match { get; set; }
+        public double? MaxSizeMm { get; set; }
+        public double SpacingM { get; set; }
+        public double EndM { get; set; }
+        public string Source { get; set; }
+        public string Origin { get; set; }
+
+        public string Describe =>
+            (Match != null ? Match + " " : "") + (MaxSizeMm.HasValue ? "up to " + MaxSizeMm + " mm" : "any size") +
+            $": every {SpacingM:0.##} m, {EndM:0.##} m from ends";
+
+        internal JObject ToJson()
+        {
+            var o = new JObject { ["spacing_m"] = SpacingM, ["end_m"] = EndM, ["source"] = Source ?? "your project specification" };
+            if (MaxSizeMm.HasValue) o["max_size_mm"] = MaxSizeMm.Value;
+            if (!string.IsNullOrEmpty(Match)) o["match"] = Match;
+            return o;
+        }
+
+        internal static SupportRule From(JToken t, string origin) => new SupportRule
+        {
+            Match = t["match"]?.Type == JTokenType.String ? (string)t["match"] : null,
+            MaxSizeMm = t["max_size_mm"] == null || t["max_size_mm"].Type == JTokenType.Null ? (double?)null : (double)t["max_size_mm"],
+            SpacingM = (double)t["spacing_m"],
+            EndM = t["end_m"] == null ? 0.6 : (double)t["end_m"],
+            Source = (string)t["source"],
+            Origin = origin,
+        };
+    }
+
+    /// <summary>
+    /// Support spacing per MEP system (conduit, tray, duct, pipe): the bundled support_rules.json
+    /// (conduit = NEC 2017; tray, duct, pipe = project defaults), replaced per system by the user's
+    /// rules in the KH library (library.json "support_rules": global, then the project's). The MCP
+    /// server (set_support_rule) and this add-in read and write the same file.
+    /// </summary>
+    public static class SupportRules
+    {
+        public static readonly string[] Systems = { "conduit", "tray", "duct", "pipe" };
+
+        public static Dictionary<string, List<SupportRule>> For(string project)
+        {
+            var standard = Catalog.Read("support_rules.json")["rules"] as JObject;
+            var rules = Systems.ToDictionary(s => s, s => ((standard?[s] as JArray) ?? new JArray())
+                .Select(t => SupportRule.From(t, "standard")).ToList());
+            var lib = Library();
+            if (lib?["global"] is JObject global)
+                foreach (var kv in global)
+                    if (rules.ContainsKey(kv.Key)) rules[kv.Key] = ((JArray)kv.Value).Select(t => SupportRule.From(t, "yours")).ToList();
+            if (lib?["projects"] is JObject projects)
+                foreach (var p in projects)
+                    if (UserDefaults.ProjectKey(p.Key) == UserDefaults.ProjectKey(project) && p.Value is JObject systems)
+                        foreach (var kv in systems)
+                            if (rules.ContainsKey(kv.Key)) rules[kv.Key] = ((JArray)kv.Value).Select(t => SupportRule.From(t, "project")).ToList();
+            return rules;
+        }
+
+        /// <summary>Same choice as library.support_rule_for in the MCP server.</summary>
+        public static SupportRule RuleFor(Dictionary<string, List<SupportRule>> rules, string system, double? sizeMm, string typeName)
+        {
+            var name = (typeName ?? "").ToUpperInvariant();
+            foreach (var r in rules.TryGetValue(system, out var list) ? list : new List<SupportRule>())
+            {
+                if (!string.IsNullOrEmpty(r.Match) && !name.Contains(r.Match.ToUpperInvariant())) continue;
+                if (r.MaxSizeMm.HasValue && sizeMm.HasValue && sizeMm.Value > r.MaxSizeMm.Value + 1e-6) continue;
+                return r;
+            }
+            return null;
+        }
+
+        /// <summary>Positions (m from the start) along a straight run; same as library.support_positions.</summary>
+        public static List<double> Positions(double lengthM, double spacingM, double endM)
+        {
+            var list = new List<double>();
+            if (lengthM <= 0) return list;
+            if (lengthM <= 2 * endM) { list.Add(lengthM / 2); return list; }
+            var inner = lengthM - 2 * endM;
+            var n = Math.Max(1, (int)Math.Ceiling(inner / spacingM - 1e-9));
+            for (var i = 0; i <= n; i++) list.Add(endM + inner * i / n);
+            return list;
+        }
+
+        // ------------------------------------------------------------ the user's rules in library.json
+
+        static JObject Library()
+        {
+            try
+            {
+                var file = UserDefaults.LibraryFile;
+                return File.Exists(file) ? JObject.Parse(File.ReadAllText(file, Encoding.UTF8))["support_rules"] as JObject : null;
+            }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>Save the rules of one system (globally or for the project); null/empty = back to standard.</summary>
+        public static void Save(string system, IList<SupportRule> rules, string project)
+        {
+            var file = UserDefaults.LibraryFile;
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            var root = File.Exists(file) ? JObject.Parse(File.ReadAllText(file, Encoding.UTF8)) : new JObject { ["version"] = 1 };
+            var sr = root["support_rules"] as JObject ?? new JObject();
+            root["support_rules"] = sr;
+            var global = sr["global"] as JObject ?? new JObject();
+            var projects = sr["projects"] as JObject ?? new JObject();
+            sr["global"] = global;
+            sr["projects"] = projects;
+            JObject target = global;
+            if (!string.IsNullOrEmpty(project))
+            {
+                var key = projects.Properties().FirstOrDefault(p => UserDefaults.ProjectKey(p.Name) == UserDefaults.ProjectKey(project))?.Name ?? project;
+                target = projects[key] as JObject ?? new JObject();
+                projects[key] = target;
+            }
+            if (rules == null || rules.Count == 0) target.Remove(system);
+            else target[system] = new JArray(rules.Select(r => r.ToJson()));
+            if (File.Exists(file)) File.Copy(file, Path.ChangeExtension(file, ".json.bak"), true);
+            var tmp = file + ".tmp";
+            File.WriteAllText(tmp, root.ToString(), new UTF8Encoding(false));
+            if (File.Exists(file)) File.Delete(file);
+            File.Move(tmp, file);
+        }
+    }
+}
