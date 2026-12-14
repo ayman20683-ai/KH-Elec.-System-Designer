@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Autodesk.Revit.DB;
 using KH.Revit.Supports;
 using KH.Revit.Util;
@@ -27,8 +28,10 @@ namespace KH.Revit.Commands
             {
                 Name = "place_supports",
                 Description = "Place MEP supports along ducts, pipes, cable trays and conduits. " + ArgsHelp +
-                              "; family_type? ('Family : Type' of your hanger family; omit = simple Generic Model supports); " +
-                              "width_parameter? (default Width); rod_parameter? (default Rod Length); replace? (remove this tool's earlier supports on these runs, default true)",
+                              "; kh_families? (true = the KH support families: CT-01 trays, DT-01 / DT-05 rectangular / round ducts, PP-01 pipes, CN-03 conduits; " +
+                              "run create_support_families first); family_types? {tray|duct|duct_round|pipe|conduit: KH code like 'PP-02' or 'Family : Type'}; " +
+                              "family_type? (one 'Family : Type' for every system); omit all = simple Generic Model supports; " +
+                              "width_parameter? / rod_parameter? (for your own families: default Width / Rod Length); replace? (remove this tool's earlier supports on these runs, default true)",
                 Modifies = true,
                 Describe = ctx =>
                 {
@@ -49,6 +52,34 @@ namespace KH.Revit.Commands
                     var doomed = ToDelete(ctx);
                     EditCommands.InTransaction(ctx.Doc, "Delete MEP supports", () => ctx.Doc.Delete(doomed.Select(e => e.Id).ToList()));
                     return new { deleted = doomed.Count };
+                },
+            });
+            CommandRegistry.Add(new BridgeCommand
+            {
+                Name = "create_support_families",
+                Description = "Build the KH MEP support families (57 types: CT, PP, DT, CN, MS, EQ, SB, FX) as parametric Generic Model " +
+                              ".rfa files from the Revit Generic Model template, and load them into the model. Takes about a minute for all. " +
+                              "args: codes? (e.g. ['CT-01','PP-02']; omit = all); folder? (default %LOCALAPPDATA%\\KH-Elec\\families\\Revit <version>); " +
+                              "template_path? (Metric Generic Model.rft, found automatically); load? (default true)",
+                Modifies = true,
+                Describe = ctx => $"Build {Recipes(ctx).Count} KH support families" + (ctx.Bool("load", true) ? " and load them into the model" : ""),
+                Run = CreateFamilies,
+            });
+            CommandRegistry.Add(new BridgeCommand
+            {
+                Name = "list_support_families",
+                Description = "The KH support families loaded in the model (code, family, type, mount) and the ones not loaded yet.",
+                Run = ctx =>
+                {
+                    var loaded = FamilyBuilder.Loaded(ctx.Doc);
+                    var all = FamilyBuilder.Library()["families"].Children<JObject>().ToList();
+                    return new
+                    {
+                        loaded = loaded.Select(kv => new { code = kv.Key, family = kv.Value.FamilyName, type = kv.Value.Name, mount = SupportPlanner.KhMount(kv.Value) })
+                                       .OrderBy(x => x.code).ToList(),
+                        not_loaded = all.Select(f => (string)f["code"]).Where(c => !loaded.ContainsKey(c)).ToList(),
+                        defaults = FamilyBuilder.Library()["defaults"],
+                    };
                 },
             });
             CommandRegistry.Add(new BridgeCommand
@@ -110,13 +141,7 @@ namespace KH.Revit.Commands
         static object Place(CommandContext ctx)
         {
             var doc = ctx.Doc;
-            FamilySymbol symbol = null;
-            var familyType = ctx.Str("family_type");
-            if (!string.IsNullOrWhiteSpace(familyType))
-            {
-                symbol = FindSymbol(doc, familyType)
-                         ?? throw new CommandException($"Family type '{familyType}' is not loaded. Use 'Family : Type' as shown in the Project Browser.");
-            }
+            var symbols = Symbols(ctx);
             var widthParam = ctx.Str("width_parameter", "Width");
             var rodParam = ctx.Str("rod_parameter", "Rod Length");
             var missing = new HashSet<string>();
@@ -139,6 +164,7 @@ namespace KH.Revit.Commands
                     {
                         try
                         {
+                            var symbol = SymbolFor(symbols, plan);
                             ids.Add(symbol == null
                                 ? SupportPlanner.PlaceShape(doc, plan, p)
                                 : SupportPlanner.PlaceFamily(doc, plan, p, symbol, widthParam, rodParam, missing));
@@ -154,11 +180,103 @@ namespace KH.Revit.Commands
             {
                 created = created.Count,
                 removed_old = removed,
-                as_family = symbol == null ? null : symbol.FamilyName + " : " + symbol.Name,
+                families = symbols.Where(kv => kv.Value != null).ToDictionary(kv => kv.Key, kv => kv.Value.FamilyName + " : " + kv.Value.Name),
                 parameters_not_found = missing.Count > 0 ? missing.ToList() : null,
                 failed = failed.Count > 0 ? failed : null,
                 ids = created.Take(500).Select(id => id.Id()).ToList(),
             });
+        }
+
+        static readonly string[] Keys = { "tray", "duct", "duct_round", "pipe", "conduit" };
+
+        static FamilySymbol SymbolFor(Dictionary<string, FamilySymbol> symbols, HostPlan plan)
+        {
+            var key = plan.System == "duct" && plan.Round ? "duct_round" : plan.System;
+            return symbols.TryGetValue(key, out var s) && s != null ? s
+                 : key == "duct_round" && symbols.TryGetValue("duct", out var d) ? d : null;
+        }
+
+        /// <summary>The family type per system (null = simple Generic Model support), from kh_families / family_types / family_type.</summary>
+        internal static Dictionary<string, FamilySymbol> Symbols(CommandContext ctx)
+        {
+            var doc = ctx.Doc;
+            var result = Keys.ToDictionary(k => k, k => (FamilySymbol)null);
+            var loaded = FamilyBuilder.Loaded(doc);
+
+            FamilySymbol Resolve(string what)
+            {
+                if (string.IsNullOrWhiteSpace(what)) return null;
+                if (loaded.TryGetValue(what.Trim(), out var kh)) return kh;
+                var s = FindSymbol(doc, what);
+                if (s != null) return s;
+                if (Regex.IsMatch(what.Trim(), @"^[A-Za-z]{2}-\d{2}$"))
+                    throw new CommandException($"KH support family {what} is not loaded: run create_support_families (MEP Supports > Create KH families) first.");
+                throw new CommandException($"Family type '{what}' is not loaded. Use 'Family : Type' as shown in the Project Browser, or a KH code like PP-02.");
+            }
+
+            var one = ctx.Str("family_type");
+            if (!string.IsNullOrWhiteSpace(one))
+            {
+                var s = Resolve(one);
+                foreach (var k in Keys) result[k] = s;
+            }
+            if (ctx.Bool("kh_families"))
+            {
+                var defaults = (JObject)FamilyBuilder.Library()["defaults"];
+                foreach (var k in Keys) result[k] = Resolve((string)defaults[k]);
+            }
+            if (ctx.Args?["family_types"] is JObject given)
+                foreach (var kv in given)
+                {
+                    var key = kv.Key.ToLowerInvariant();
+                    if (key.EndsWith("s") && key != "duct_round") key = key.TrimEnd('s');
+                    if (!result.ContainsKey(key)) throw new CommandException("family_types keys: " + string.Join(", ", Keys));
+                    result[key] = Resolve((string)kv.Value);
+                }
+            foreach (var kv in result.Where(kv => kv.Value != null))
+            {
+                var mount = SupportPlanner.KhMount(kv.Value);
+                if (mount != null && mount != "ceiling" && mount != "floor")
+                    throw new CommandException($"{kv.Value.FamilyName} is a {mount} support: it is placed by hand, not along runs. " +
+                                               "Along runs: ceiling (hangers, trapezes) or floor (stands, frames) types.");
+            }
+            return result;
+        }
+
+        static List<JObject> Recipes(CommandContext ctx)
+        {
+            var all = FamilyBuilder.Library()["families"].Children<JObject>().ToList();
+            var codes = ctx.StrList("codes");
+            if (codes.Count == 0) return all;
+            var wanted = new HashSet<string>(codes.Select(c => c.Trim()), StringComparer.OrdinalIgnoreCase);
+            var chosen = all.Where(f => wanted.Contains((string)f["code"]) || wanted.Contains((string)f["name"])).ToList();
+            var unknown = wanted.Where(c => !all.Any(f => string.Equals((string)f["code"], c, StringComparison.OrdinalIgnoreCase) ||
+                                                          string.Equals((string)f["name"], c, StringComparison.OrdinalIgnoreCase))).ToList();
+            if (unknown.Count > 0) throw new CommandException("Unknown support family: " + string.Join(", ", unknown) + ". Codes look like CT-01, PP-03, FX-04.");
+            return chosen;
+        }
+
+        static object CreateFamilies(CommandContext ctx)
+        {
+            var app = ctx.UiApp.Application;
+            var recipes = Recipes(ctx);
+            var template = FamilyBuilder.FindTemplate(app, ctx.Str("template_path"));
+            var folder = ctx.Str("folder") ?? FamilyBuilder.DefaultFolder(app);
+            var results = FamilyBuilder.BuildAll(app, recipes, template, folder);
+            if (ctx.Bool("load", true) && results.Any(r => r.Status != "failed"))
+                EditCommands.InTransaction(ctx.Doc, "Load KH support families", () => { FamilyBuilder.Load(ctx.Doc, results); return 0; });
+            return new
+            {
+                built = results.Count(r => r.Status != "failed"),
+                failed = results.Count(r => r.Status == "failed"),
+                with_warnings = results.Count(r => r.Warnings.Count > 0),
+                folder,
+                template,
+                shared_parameter_file = FamilyBuilder.SharedParameterFile,
+                families = results.Select(r => r.ToJson()).ToList(),
+                note = "Schematic geometry at typical hardware sizes (41x41 channel, M10 rod). KH parameters are shared parameters " +
+                       "(file above) and can be scheduled. Families in the folder open only in this Revit version or later.",
+            };
         }
 
         internal static FamilySymbol FindSymbol(Document doc, string name)
@@ -166,9 +284,23 @@ namespace KH.Revit.Commands
             var parts = name.Split(new[] { ':' }, 2);
             var fam = parts.Length == 2 ? parts[0].Trim() : null;
             var type = parts[parts.Length - 1].Trim();
-            return new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).Cast<FamilySymbol>()
-                .FirstOrDefault(s => string.Equals(s.Name, type, StringComparison.OrdinalIgnoreCase) &&
-                                     (fam == null || string.Equals(s.FamilyName, fam, StringComparison.OrdinalIgnoreCase)));
+            var symbols = new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).Cast<FamilySymbol>().ToList();
+            return symbols.FirstOrDefault(s => string.Equals(s.Name, type, StringComparison.OrdinalIgnoreCase) &&
+                                               (fam == null || string.Equals(s.FamilyName, fam, StringComparison.OrdinalIgnoreCase)))
+                   // a family name alone: its first type
+                   ?? (fam == null ? symbols.FirstOrDefault(s => string.Equals(s.FamilyName, type, StringComparison.OrdinalIgnoreCase)) : null);
+        }
+
+        /// <summary>Choices for the window: the KH families loaded (value = code), then other family types (value = 'Family : Type').</summary>
+        internal static List<(string Label, string Value)> FamilyOptions(Document doc)
+        {
+            var kh = FamilyBuilder.Loaded(doc);
+            var list = kh.Where(kv => SupportPlanner.KhMount(kv.Value) == "ceiling" || SupportPlanner.KhMount(kv.Value) == "floor")
+                .OrderBy(kv => kv.Key)
+                .Select(kv => ($"{kv.Key}  {kv.Value.FamilyName.Replace('_', ' ')}  [{SupportPlanner.KhMount(kv.Value)}]", kv.Key)).ToList();
+            var khNames = new HashSet<string>(kh.Values.Select(s => s.FamilyName));
+            list.AddRange(SupportFamilyTypes(doc).Where(t => !khNames.Contains(t.Split(new[] { " : " }, StringSplitOptions.None)[0])).Select(t => (t, t)));
+            return list;
         }
 
         /// <summary>Family types offered for supports: Generic Models, Pipe / Duct Accessories, Mechanical and Specialty Equipment.</summary>

@@ -158,7 +158,16 @@
 - الـ **Conduits** من الـ NEC 2017: EMT و IMC و RMC كل 3 متر وفي حدود 900 mm من كل علبة (358.30(A)، 342.30، 344.30)، والـ PVC من Table 352.30 حسب المقاس.
 - الـ **Trays والدكت والمواسير** أرقام البداية دي **مش من كود**، دي project defaults: الـ NEC 392.30(A) بيقول الـ tray حسب تعليمات المصنّع، والدكت والمواسير حسب مواصفات المشروع (SMACNA، MSS SP-58 ...). عدّلها في الجدول من مواصفات مشروعك واضغط **Save for this project** أو **Save as my default**. و **Back to standard** بيرجّع الأصلي.
 
-**عيلة السبورت بتاعتك:** من غيرها البرنامج بيعمل سبورت بسيط (Generic Model) ينفع للتنسيق والحصر. لو عندك family اختارها من القائمة، بشرط: الـ origin في نص أعلى الـ support bar (تحت الـ run على طول)، ومحور X بالعرض على الـ run. ولو فيها parameters للعرض وطول الـ rod اكتب أساميهم (افتراضياً Width و Rod Length).
+**فاميليز KH (57 نوع):** زرار **Create KH support families…** في نفس الشباك بيبني كل الأنواع اللي في مكتبة KH MEP Supports كـ families حقيقية (Generic Model) من الـ template بتاع Revit، ويحفظها .rfa في `%LOCALAPPDATA%\KH-Elec\families\Revit <الإصدار>` ويحمّلها في الموديل. بياخد حوالي دقيقة.
+
+- الأنواع: CT (trays) و PP (مواسير) و DT (دكت) و CN (conduits) و MS (multi-service) و EQ (معدات) و SB (seismic bracing) و FX (fixings)، بنفس الأسامي اللي في المكتبة (مثلاً `KH_PP_01_Clevis_Hanger`).
+- الفاميلي parametric: `KH Width` و `KH Height` و `KH Service OD` و `KH Rod Length` و `KH Leg Height` و `KH Arm Length` ... كلها shared parameters تقدر تعملها schedule. الكلامب بيختار مقاسه لوحده من `KH Service OD` (`KH Clamp Size`).
+- في الشباك تختار فاميلي لكل سيستم (trays، دكت مستطيل، دكت دائري، مواسير، conduits)؛ الافتراضي CT-01 و DT-01 و DT-05 و PP-01 و CN-03. أنواع الـ floor (CT-05، CT-08، DT-07، PP-09، MS-03، MS-04) البرنامج بيحسبلها `KH Leg Height` لحد الأرض اللي تحت.
+- أنواع الحيطة والـ risers والـ racks والمعدات والـ bracing والـ fixings بتتحط باليد (Generic Model عادي)، مش أوتوماتيك على الـ runs.
+- الشكل schematic زي المكتبة (channel 41×41، rod M10): راجع الهاردوير الحقيقي من كتالوج المورّد ومواصفات المشروع.
+- لو فاميلي معيّنة طلع عليها warning ("did not flex" أو "cannot lock")، البرنامج بيقولك اسمها؛ ابعتلي الرسالة.
+
+**عيلة السبورت بتاعتك:** لو عندك family تانية اختارها من القائمة، بشرط: الـ origin في نص أعلى الـ support bar (تحت الـ run على طول)، ومحور X بالعرض على الـ run. ولو فيها parameters للعرض وطول الـ rod اكتب أساميهم (افتراضياً Width و Rod Length).
 
 السبورتات اللي البرنامج حطها عليها Comments بتبدأ بـ `KH-SUPPORT`. لو شغّلت تاني على نفس الـ runs بيمسح القديم ويحط الجديد (Replace)، وتقدر تمسحهم بالـ AI: «امسح سبورتات KH من الدور ده».
 

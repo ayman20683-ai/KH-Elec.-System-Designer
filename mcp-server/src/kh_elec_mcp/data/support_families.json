@@ -1,0 +1,6161 @@
+{
+ "_note": "KH MEP support families. The Revit add-in builds them as parametric Generic Model families (MEP Supports > Create KH families). Schematic geometry at typical hardware sizes (41x41 channel, M10 rod); check the real hardware against the project specification and the manufacturer's data. Units mm; X across the run, Y along it, Z up.",
+ "clamp_lists": {
+  "pipe": [
+   21.3,
+   26.9,
+   33.7,
+   42.4,
+   48.3,
+   60.3,
+   76.1,
+   88.9,
+   114.3,
+   139.7,
+   168.3,
+   219.1,
+   273,
+   323.9,
+   355.6,
+   406.4,
+   457,
+   508,
+   610
+  ],
+  "conduit": [
+   16,
+   20,
+   25,
+   32,
+   40,
+   50,
+   63,
+   75,
+   90,
+   110
+  ],
+  "duct": [
+   100,
+   125,
+   150,
+   160,
+   200,
+   250,
+   300,
+   315,
+   355,
+   400,
+   450,
+   500,
+   560,
+   630,
+   710,
+   800,
+   900,
+   1000,
+   1250
+  ]
+ },
+ "defaults": {
+  "tray": "CT-01",
+  "duct": "DT-01",
+  "duct_round": "DT-05",
+  "pipe": "PP-01",
+  "conduit": "CN-03"
+ },
+ "families": [
+  {
+   "code": "CT-01",
+   "name": "KH_CT_01_Trapeze_Support",
+   "title": "Trapeze Support",
+   "group": "Cable Tray & Ladder",
+   "systems": [
+    "tray"
+   ],
+   "mount": "ceiling",
+   "description": "41x41 channel under the tray on two M10 drop rods.",
+   "params": {
+    "KH Width": 300,
+    "KH Height": 100,
+    "KH Rod Length": 500
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 45 mm",
+      "KH Width / 2 + 55 mm"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 55 mm)",
+      "-(KH Width / 2 + 45 mm)"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 38 mm",
+      "KH Width / 2 + 62 mm"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 62 mm)",
+      "-(KH Width / 2 + 38 mm)"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CT-02",
+   "name": "KH_CT_02_Cantilever_Support",
+   "title": "Cantilever Support",
+   "group": "Cable Tray & Ladder",
+   "systems": [
+    "tray"
+   ],
+   "mount": "wall",
+   "description": "Wall-mounted channel arm with a diagonal strut; the tray sits on the arm.",
+   "params": {
+    "KH Arm Length": 450
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "0",
+      "10"
+     ],
+     "y": [
+      "-50.5",
+      "50.5"
+     ],
+     "z": [
+      "-180",
+      "30"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "10",
+      "KH Arm Length"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "strut",
+     "pts": [
+      [
+       10,
+       -170
+      ],
+      [
+       280,
+       -41
+      ]
+     ],
+     "a": 30,
+     "y": [
+      "-15.5",
+      "15.5"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CT-03",
+   "name": "KH_CT_03_Single_Rod_Support",
+   "title": "Single Rod Support",
+   "group": "Cable Tray & Ladder",
+   "systems": [
+    "tray"
+   ],
+   "mount": "ceiling",
+   "description": "Channel under the tray hung from one centre rod through a strap bridle.",
+   "params": {
+    "KH Width": 300,
+    "KH Height": 100,
+    "KH Rod Length": 500
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 50 mm)",
+      "KH Width / 2 + 50 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 45 mm",
+      "KH Width / 2 + 50 mm"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "-41",
+      "KH Height + 65 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 50 mm)",
+      "-(KH Width / 2 + 45 mm)"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "-41",
+      "KH Height + 65 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 50 mm)",
+      "KH Width / 2 + 50 mm"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "KH Height + 60 mm",
+      "KH Height + 65 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-12",
+      "12"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "KH Height + 65 mm",
+      "KH Height + 73 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "KH Height + 73 mm",
+      "if(KH Rod Length > KH Height + 73 mm + 20 mm, KH Rod Length, KH Height + 73 mm + 20 mm)"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CT-04",
+   "name": "KH_CT_04_Multi_Tier_Support",
+   "title": "Multi-Tier Support",
+   "group": "Cable Tray & Ladder",
+   "systems": [
+    "tray"
+   ],
+   "mount": "ceiling",
+   "description": "Two channel tiers on common drop rods; KH Tier Spacing = underside of lower tray to underside of upper tray.",
+   "params": {
+    "KH Width": 300,
+    "KH Height": 100,
+    "KH Rod Length": 500,
+    "KH Tier Spacing": 300
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "KH Tier Spacing - 41 mm",
+      "KH Tier Spacing"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 45 mm",
+      "KH Width / 2 + 55 mm"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 55 mm)",
+      "-(KH Width / 2 + 45 mm)"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 38 mm",
+      "KH Width / 2 + 62 mm"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 62 mm)",
+      "-(KH Width / 2 + 38 mm)"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CT-05",
+   "name": "KH_CT_05_Floor_Mounted_Support",
+   "title": "Floor Mounted Support",
+   "group": "Cable Tray & Ladder",
+   "systems": [
+    "tray"
+   ],
+   "mount": "floor",
+   "description": "Channel frame standing on the floor, legs on base plates.",
+   "params": {
+    "KH Width": 300,
+    "KH Height": 100,
+    "KH Leg Height": 400
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 29.5 mm",
+      "KH Width / 2 + 70.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 70.5 mm)",
+      "-(KH Width / 2 + 29.5 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "-(KH Width / 2)"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CT-06",
+   "name": "KH_CT_06_Vertical_Riser_Support",
+   "title": "Vertical Riser Support",
+   "group": "Cable Tray & Ladder",
+   "systems": [
+    "tray"
+   ],
+   "mount": "riser",
+   "description": "Wall brackets with clamps for a vertical tray; KH Width along the wall, KH Height out from it.",
+   "params": {
+    "KH Width": 300,
+    "KH Height": 100,
+    "KH Wall Distance": 250,
+    "KH Bracket Spacing": 1000
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "KH Height / 2",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "-(KH Height / 2)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "KH Width / 2",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "-(KH Width / 2)"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Height / 2",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "KH Bracket Spacing",
+      "KH Bracket Spacing + 50 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "-(KH Height / 2)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "KH Bracket Spacing",
+      "KH Bracket Spacing + 50 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "KH Width / 2",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "KH Bracket Spacing",
+      "KH Bracket Spacing + 50 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "-(KH Width / 2)"
+     ],
+     "z": [
+      "KH Bracket Spacing",
+      "KH Bracket Spacing + 50 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Height / 2 + 80 mm"
+     ],
+     "y": [
+      "KH Width / 2 + 5 mm",
+      "KH Width / 2 + 46 mm"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Height / 2 + 80 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 46 mm)",
+      "-(KH Width / 2 + 5 mm)"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Height / 2 + 80 mm"
+     ],
+     "y": [
+      "KH Width / 2 + 5 mm",
+      "KH Width / 2 + 46 mm"
+     ],
+     "z": [
+      "KH Bracket Spacing - 41 mm",
+      "KH Bracket Spacing"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Height / 2 + 80 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 46 mm)",
+      "-(KH Width / 2 + 5 mm)"
+     ],
+     "z": [
+      "KH Bracket Spacing - 41 mm",
+      "KH Bracket Spacing"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "-(KH Wall Distance - 10 mm)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 70 mm)",
+      "KH Width / 2 + 70 mm"
+     ],
+     "z": [
+      "-120",
+      "40"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "-(KH Wall Distance - 10 mm)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 70 mm)",
+      "KH Width / 2 + 70 mm"
+     ],
+     "z": [
+      "KH Bracket Spacing - 120 mm",
+      "KH Bracket Spacing + 40 mm"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CT-07",
+   "name": "KH_CT_07_Direct_Ceiling_Support",
+   "title": "Direct Ceiling Support",
+   "group": "Cable Tray & Ladder",
+   "systems": [
+    "tray"
+   ],
+   "mount": "ceiling",
+   "description": "Channel close under the slab on short threaded studs.",
+   "params": {
+    "KH Width": 300,
+    "KH Height": 100,
+    "KH Rod Length": 120
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 45 mm",
+      "KH Width / 2 + 55 mm"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 55 mm)",
+      "-(KH Width / 2 + 45 mm)"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 38 mm",
+      "KH Width / 2 + 62 mm"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 62 mm)",
+      "-(KH Width / 2 + 38 mm)"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CT-08",
+   "name": "KH_CT_08_Portal_Frame_Support",
+   "title": "Portal Frame Support",
+   "group": "Cable Tray & Ladder",
+   "systems": [
+    "tray"
+   ],
+   "mount": "floor",
+   "description": "Floor portal frame, legs at the ends of the beam.",
+   "params": {
+    "KH Width": 300,
+    "KH Height": 100,
+    "KH Leg Height": 400
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100.5 mm)",
+      "KH Width / 2 + 100.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 59.5 mm",
+      "KH Width / 2 + 100.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100.5 mm)",
+      "-(KH Width / 2 + 59.5 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 30 mm",
+      "KH Width / 2 + 130 mm"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 130 mm)",
+      "-(KH Width / 2 + 30 mm)"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-01",
+   "name": "KH_PP_01_Clevis_Hanger",
+   "title": "Clevis Hanger",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "ceiling",
+   "description": "Clevis around the pipe on one M10 rod.",
+   "params": {
+    "KH Service OD": 88.9,
+    "KH Rod Length": 500
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "bottom",
+     "t": 6,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-20",
+      "20"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2",
+      "KH Clamp Size / 2 + 6 mm"
+     ],
+     "y": [
+      "-20",
+      "20"
+     ],
+     "z": [
+      "KH Clamp Size / 2",
+      "KH Clamp Size + 30 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 6 mm)",
+      "-(KH Clamp Size / 2)"
+     ],
+     "y": [
+      "-20",
+      "20"
+     ],
+     "z": [
+      "KH Clamp Size / 2",
+      "KH Clamp Size + 30 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 6 mm)",
+      "KH Clamp Size / 2 + 6 mm"
+     ],
+     "y": [
+      "-20",
+      "20"
+     ],
+     "z": [
+      "KH Clamp Size + 30 mm",
+      "KH Clamp Size + 36 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-10",
+      "10"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size + 36 mm",
+      "KH Clamp Size + 44 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "KH Clamp Size + 44 mm",
+      "if(KH Rod Length > KH Clamp Size + 44 mm + 20 mm, KH Rod Length, KH Clamp Size + 44 mm + 20 mm)"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "pipe"
+   },
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-02",
+   "name": "KH_PP_02_Split_Ring_Hanger",
+   "title": "Split Ring Hanger",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "ceiling",
+   "description": "Split ring clamp on one M10 rod.",
+   "params": {
+    "KH Service OD": 88.9,
+    "KH Rod Length": 500
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "full",
+     "t": 5,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-15",
+      "15"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 5 mm",
+      "KH Clamp Size / 2 + 17 mm"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 + 4 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 17 mm)",
+      "-(KH Clamp Size / 2 + 5 mm)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 + 4 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-8",
+      "8"
+     ],
+     "y": [
+      "-8",
+      "8"
+     ],
+     "z": [
+      "KH Clamp Size + 5 mm",
+      "KH Clamp Size + 15 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "KH Clamp Size + 15 mm",
+      "if(KH Rod Length > KH Clamp Size + 15 mm + 20 mm, KH Rod Length, KH Clamp Size + 15 mm + 20 mm)"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "pipe"
+   },
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-03",
+   "name": "KH_PP_03_Swivel_Ring_Hanger",
+   "title": "Swivel Ring Hanger",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "ceiling",
+   "description": "Ring hanger with swivel nut on one M10 rod.",
+   "params": {
+    "KH Service OD": 88.9,
+    "KH Rod Length": 500
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "full",
+     "t": 5,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-15",
+      "15"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-12",
+      "12"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "KH Clamp Size + 5 mm",
+      "KH Clamp Size + 29 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "KH Clamp Size + 29 mm",
+      "if(KH Rod Length > KH Clamp Size + 29 mm + 20 mm, KH Rod Length, KH Clamp Size + 29 mm + 20 mm)"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "pipe"
+   },
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-04",
+   "name": "KH_PP_04_Trapeze_Pipe_Support",
+   "title": "Trapeze Pipe Support",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "ceiling",
+   "description": "Channel on two rods carrying one or more pipes; KH Width = width of the pipe group.",
+   "params": {
+    "KH Width": 400,
+    "KH Rod Length": 500
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 45 mm",
+      "KH Width / 2 + 55 mm"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 55 mm)",
+      "-(KH Width / 2 + 45 mm)"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 38 mm",
+      "KH Width / 2 + 62 mm"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 62 mm)",
+      "-(KH Width / 2 + 38 mm)"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-05",
+   "name": "KH_PP_05_Wall_Bracket_Support",
+   "title": "Wall Bracket Support",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "wall",
+   "description": "Wall-mounted channel arm with diagonal strut.",
+   "params": {
+    "KH Arm Length": 450
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "0",
+      "10"
+     ],
+     "y": [
+      "-50.5",
+      "50.5"
+     ],
+     "z": [
+      "-180",
+      "30"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "10",
+      "KH Arm Length"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "strut",
+     "pts": [
+      [
+       10,
+       -170
+      ],
+      [
+       280,
+       -41
+      ]
+     ],
+     "a": 30,
+     "y": [
+      "-15.5",
+      "15.5"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-06",
+   "name": "KH_PP_06_Riser_Clamp",
+   "title": "Riser Clamp",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "riser",
+   "description": "Clamps on wall brackets for a vertical pipe.",
+   "params": {
+    "KH Service OD": 88.9,
+    "KH Wall Distance": 250,
+    "KH Bracket Spacing": 1000
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "z",
+     "part": "full",
+     "t": 6,
+     "gap": 0,
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "ring",
+     "axis": "z",
+     "part": "full",
+     "t": 6,
+     "gap": 0,
+     "z": [
+      "KH Bracket Spacing",
+      "KH Bracket Spacing + 50 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Clamp Size / 2 + 80 mm"
+     ],
+     "y": [
+      "KH Clamp Size / 2 + 6 mm",
+      "KH Clamp Size / 2 + 47 mm"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Clamp Size / 2 + 80 mm"
+     ],
+     "y": [
+      "-(KH Clamp Size / 2 + 47 mm)",
+      "-(KH Clamp Size / 2 + 6 mm)"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Clamp Size / 2 + 80 mm"
+     ],
+     "y": [
+      "KH Clamp Size / 2 + 6 mm",
+      "KH Clamp Size / 2 + 47 mm"
+     ],
+     "z": [
+      "KH Bracket Spacing - 41 mm",
+      "KH Bracket Spacing"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Clamp Size / 2 + 80 mm"
+     ],
+     "y": [
+      "-(KH Clamp Size / 2 + 47 mm)",
+      "-(KH Clamp Size / 2 + 6 mm)"
+     ],
+     "z": [
+      "KH Bracket Spacing - 41 mm",
+      "KH Bracket Spacing"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "-(KH Wall Distance - 10 mm)"
+     ],
+     "y": [
+      "-(KH Clamp Size / 2 + 70 mm)",
+      "KH Clamp Size / 2 + 70 mm"
+     ],
+     "z": [
+      "-120",
+      "40"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "-(KH Wall Distance - 10 mm)"
+     ],
+     "y": [
+      "-(KH Clamp Size / 2 + 70 mm)",
+      "KH Clamp Size / 2 + 70 mm"
+     ],
+     "z": [
+      "KH Bracket Spacing - 120 mm",
+      "KH Bracket Spacing + 40 mm"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "pipe"
+   },
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-07",
+   "name": "KH_PP_07_Pipe_Shoe_Support",
+   "title": "Pipe Shoe Support",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "rack",
+   "description": "Shoe under the pipe resting on steel (origin at the pipe bottom, steel 110 mm below).",
+   "params": {
+    "KH Service OD": 88.9
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-40",
+      "40"
+     ],
+     "y": [
+      "-100",
+      "100"
+     ],
+     "z": [
+      "-100",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-80",
+      "80"
+     ],
+     "y": [
+      "-120",
+      "120"
+     ],
+     "z": [
+      "-110",
+      "-100"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-08",
+   "name": "KH_PP_08_Roller_Support",
+   "title": "Roller Support",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "rack",
+   "description": "Pipe on two rollers on a base plate, for thermal movement.",
+   "params": {
+    "KH Service OD": 88.9
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-70",
+      "70"
+     ],
+     "y": [
+      "-60",
+      "60"
+     ],
+     "z": [
+      "-110",
+      "-100"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "10",
+      "46"
+     ],
+     "y": [
+      "-55",
+      "55"
+     ],
+     "z": [
+      "-100",
+      "-38"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-46",
+      "-10"
+     ],
+     "y": [
+      "-55",
+      "55"
+     ],
+     "z": [
+      "-100",
+      "-38"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "cyl",
+     "axis": "y",
+     "x": 28,
+     "z": -20,
+     "r": 18,
+     "y": [
+      "-50",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "cyl",
+     "axis": "y",
+     "x": -28,
+     "z": -20,
+     "r": 18,
+     "y": [
+      "-50",
+      "50"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-09",
+   "name": "KH_PP_09_Adjustable_Floor_Stand",
+   "title": "Adjustable Floor Stand",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "floor",
+   "description": "Floor stand frame under the pipe.",
+   "params": {
+    "KH Service OD": 88.9,
+    "KH Leg Height": 400
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Service OD / 2 + 150 mm)",
+      "KH Service OD / 2 + 150 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Service OD / 2 + 109.5 mm",
+      "KH Service OD / 2 + 150.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Service OD / 2 + 150.5 mm)",
+      "-(KH Service OD / 2 + 109.5 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Service OD / 2 + 80 mm",
+      "KH Service OD / 2 + 180 mm"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Service OD / 2 + 180 mm)",
+      "-(KH Service OD / 2 + 80 mm)"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-10",
+   "name": "KH_PP_10_Insulated_Pipe_Support",
+   "title": "Insulated Pipe Support",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "ceiling",
+   "description": "Clamp around the insulation with a protection shield; KH Service OD = outside of the insulation.",
+   "params": {
+    "KH Service OD": 140,
+    "KH Rod Length": 500
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "full",
+     "t": 5,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-15",
+      "15"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "bottom",
+     "t": 4,
+     "gap": 5,
+     "z0": 0,
+     "y": [
+      "-75",
+      "75"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-8",
+      "8"
+     ],
+     "y": [
+      "-8",
+      "8"
+     ],
+     "z": [
+      "KH Clamp Size + 5 mm",
+      "KH Clamp Size + 15 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "KH Clamp Size + 15 mm",
+      "if(KH Rod Length > KH Clamp Size + 15 mm + 20 mm, KH Rod Length, KH Clamp Size + 15 mm + 20 mm)"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "pipe"
+   },
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-11",
+   "name": "KH_PP_11_Guide_Support",
+   "title": "Guide Support",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "rack",
+   "description": "Pipe shoe between two guide stops: free to slide along the pipe only.",
+   "params": {
+    "KH Service OD": 88.9
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-40",
+      "40"
+     ],
+     "y": [
+      "-100",
+      "100"
+     ],
+     "z": [
+      "-100",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-80",
+      "80"
+     ],
+     "y": [
+      "-120",
+      "120"
+     ],
+     "z": [
+      "-110",
+      "-100"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "85",
+      "110"
+     ],
+     "y": [
+      "-60",
+      "60"
+     ],
+     "z": [
+      "-110",
+      "-50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-110",
+      "-85"
+     ],
+     "y": [
+      "-60",
+      "60"
+     ],
+     "z": [
+      "-110",
+      "-50"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-12",
+   "name": "KH_PP_12_Fixed_Anchor_Support",
+   "title": "Fixed Anchor Support",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "rack",
+   "description": "Pipe shoe welded to stops: no movement.",
+   "params": {
+    "KH Service OD": 88.9
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-40",
+      "40"
+     ],
+     "y": [
+      "-100",
+      "100"
+     ],
+     "z": [
+      "-100",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-80",
+      "80"
+     ],
+     "y": [
+      "-120",
+      "120"
+     ],
+     "z": [
+      "-110",
+      "-100"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "85",
+      "110"
+     ],
+     "y": [
+      "-60",
+      "60"
+     ],
+     "z": [
+      "-110",
+      "-50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-110",
+      "-85"
+     ],
+     "y": [
+      "-60",
+      "60"
+     ],
+     "z": [
+      "-110",
+      "-50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "strut",
+     "pts": [
+      [
+       40,
+       -20
+      ],
+      [
+       95,
+       -60
+      ]
+     ],
+     "a": 10,
+     "y": [
+      "-60",
+      "60"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "strut",
+     "pts": [
+      [
+       -40,
+       -20
+      ],
+      [
+       -95,
+       -60
+      ]
+     ],
+     "a": 10,
+     "y": [
+      "-60",
+      "60"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "DT-01",
+   "name": "KH_DT_01_Trapeze_Hanger",
+   "title": "Trapeze Hanger",
+   "group": "HVAC Duct",
+   "systems": [
+    "duct"
+   ],
+   "mount": "ceiling",
+   "description": "41x41 channel under the duct on two M10 rods.",
+   "params": {
+    "KH Width": 600,
+    "KH Height": 400,
+    "KH Rod Length": 800
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 45 mm",
+      "KH Width / 2 + 55 mm"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 55 mm)",
+      "-(KH Width / 2 + 45 mm)"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 38 mm",
+      "KH Width / 2 + 62 mm"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 62 mm)",
+      "-(KH Width / 2 + 38 mm)"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "DT-02",
+   "name": "KH_DT_02_L_Bracket_Hanger",
+   "title": "L-Bracket Hanger",
+   "group": "HVAC Duct",
+   "systems": [
+    "duct"
+   ],
+   "mount": "ceiling",
+   "description": "Angle brackets fixed to the duct sides, hung on two rods.",
+   "params": {
+    "KH Width": 600,
+    "KH Height": 400,
+    "KH Rod Length": 800
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2",
+      "KH Width / 2 + 4 mm"
+     ],
+     "y": [
+      "-25",
+      "25"
+     ],
+     "z": [
+      "KH Height - 120 mm",
+      "KH Height - 40 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 4 mm)",
+      "-(KH Width / 2)"
+     ],
+     "y": [
+      "-25",
+      "25"
+     ],
+     "z": [
+      "KH Height - 120 mm",
+      "KH Height - 40 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2",
+      "KH Width / 2 + 60 mm"
+     ],
+     "y": [
+      "-25",
+      "25"
+     ],
+     "z": [
+      "KH Height - 44 mm",
+      "KH Height - 40 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 60 mm)",
+      "-(KH Width / 2)"
+     ],
+     "y": [
+      "-25",
+      "25"
+     ],
+     "z": [
+      "KH Height - 44 mm",
+      "KH Height - 40 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 40 mm",
+      "KH Width / 2 + 50 mm"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "KH Height - 52 mm",
+      "if(KH Rod Length > KH Height - 52 mm + 20 mm, KH Rod Length, KH Height - 52 mm + 20 mm)"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 50 mm)",
+      "-(KH Width / 2 + 40 mm)"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "KH Height - 52 mm",
+      "if(KH Rod Length > KH Height - 52 mm + 20 mm, KH Rod Length, KH Height - 52 mm + 20 mm)"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 33 mm",
+      "KH Width / 2 + 57 mm"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "KH Height - 52 mm",
+      "KH Height - 44 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 57 mm)",
+      "-(KH Width / 2 + 33 mm)"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "KH Height - 52 mm",
+      "KH Height - 44 mm"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "DT-03",
+   "name": "KH_DT_03_Z_Bracket_Hanger",
+   "title": "Z-Bracket Hanger",
+   "group": "HVAC Duct",
+   "systems": [
+    "duct"
+   ],
+   "mount": "ceiling",
+   "description": "Z brackets taking the duct bottom corners, hung on two rods.",
+   "params": {
+    "KH Width": 600,
+    "KH Height": 400,
+    "KH Rod Length": 800
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2",
+      "KH Width / 2 + 60 mm"
+     ],
+     "y": [
+      "-25",
+      "25"
+     ],
+     "z": [
+      "KH Height - 44 mm",
+      "KH Height - 40 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 60 mm)",
+      "-(KH Width / 2)"
+     ],
+     "y": [
+      "-25",
+      "25"
+     ],
+     "z": [
+      "KH Height - 44 mm",
+      "KH Height - 40 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2",
+      "KH Width / 2 + 4 mm"
+     ],
+     "y": [
+      "-25",
+      "25"
+     ],
+     "z": [
+      "-4",
+      "KH Height - 40 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 4 mm)",
+      "-(KH Width / 2)"
+     ],
+     "y": [
+      "-25",
+      "25"
+     ],
+     "z": [
+      "-4",
+      "KH Height - 40 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 - 30 mm",
+      "KH Width / 2 + 4 mm"
+     ],
+     "y": [
+      "-25",
+      "25"
+     ],
+     "z": [
+      "-4",
+      "0"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 4 mm)",
+      "-(KH Width / 2 - 30 mm)"
+     ],
+     "y": [
+      "-25",
+      "25"
+     ],
+     "z": [
+      "-4",
+      "0"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 40 mm",
+      "KH Width / 2 + 50 mm"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "KH Height - 52 mm",
+      "if(KH Rod Length > KH Height - 52 mm + 20 mm, KH Rod Length, KH Height - 52 mm + 20 mm)"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 50 mm)",
+      "-(KH Width / 2 + 40 mm)"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "KH Height - 52 mm",
+      "if(KH Rod Length > KH Height - 52 mm + 20 mm, KH Rod Length, KH Height - 52 mm + 20 mm)"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 33 mm",
+      "KH Width / 2 + 57 mm"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "KH Height - 52 mm",
+      "KH Height - 44 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 57 mm)",
+      "-(KH Width / 2 + 33 mm)"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "KH Height - 52 mm",
+      "KH Height - 44 mm"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "DT-04",
+   "name": "KH_DT_04_Strap_Hanger",
+   "title": "Strap Hanger",
+   "group": "HVAC Duct",
+   "systems": [
+    "duct"
+   ],
+   "mount": "ceiling",
+   "description": "Galvanised straps under and up the sides of the duct, screwed to it.",
+   "params": {
+    "KH Width": 600,
+    "KH Height": 400,
+    "KH Rod Length": 800
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 1.5 mm)",
+      "KH Width / 2 + 1.5 mm"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "-1.5",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2",
+      "KH Width / 2 + 1.5 mm"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "-1.5",
+      "if(KH Rod Length > -1.5 + 20 mm, KH Rod Length, -1.5 + 20 mm)"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 1.5 mm)",
+      "-(KH Width / 2)"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "-1.5",
+      "if(KH Rod Length > -1.5 + 20 mm, KH Rod Length, -1.5 + 20 mm)"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 1.5 mm",
+      "KH Width / 2 + 9.5 mm"
+     ],
+     "y": [
+      "-4",
+      "4"
+     ],
+     "z": [
+      "KH Height / 2 - 4 mm",
+      "KH Height / 2 + 4 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 9.5 mm)",
+      "-(KH Width / 2 + 1.5 mm)"
+     ],
+     "y": [
+      "-4",
+      "4"
+     ],
+     "z": [
+      "KH Height / 2 - 4 mm",
+      "KH Height / 2 + 4 mm"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "DT-05",
+   "name": "KH_DT_05_Circular_Duct_Clamp",
+   "title": "Circular Duct Clamp",
+   "group": "HVAC Duct",
+   "systems": [
+    "duct"
+   ],
+   "mount": "ceiling",
+   "description": "Ring clamp around a round duct on one M10 rod.",
+   "params": {
+    "KH Service OD": 315,
+    "KH Rod Length": 500
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "full",
+     "t": 8,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-20",
+      "20"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 8 mm",
+      "KH Clamp Size / 2 + 20 mm"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 + 4 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 20 mm)",
+      "-(KH Clamp Size / 2 + 8 mm)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 + 4 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-8",
+      "8"
+     ],
+     "y": [
+      "-8",
+      "8"
+     ],
+     "z": [
+      "KH Clamp Size + 8 mm",
+      "KH Clamp Size + 18 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "KH Clamp Size + 18 mm",
+      "if(KH Rod Length > KH Clamp Size + 18 mm + 20 mm, KH Rod Length, KH Clamp Size + 18 mm + 20 mm)"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "duct"
+   },
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "DT-06",
+   "name": "KH_DT_06_Wall_Mounted_Support",
+   "title": "Wall Mounted Support",
+   "group": "HVAC Duct",
+   "systems": [
+    "duct"
+   ],
+   "mount": "wall",
+   "description": "Wall-mounted arm with diagonal strut.",
+   "params": {
+    "KH Arm Length": 700
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "0",
+      "10"
+     ],
+     "y": [
+      "-50.5",
+      "50.5"
+     ],
+     "z": [
+      "-180",
+      "30"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "10",
+      "KH Arm Length"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "strut",
+     "pts": [
+      [
+       10,
+       -170
+      ],
+      [
+       280,
+       -41
+      ]
+     ],
+     "a": 30,
+     "y": [
+      "-15.5",
+      "15.5"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "DT-07",
+   "name": "KH_DT_07_Floor___Roof_Support",
+   "title": "Floor / Roof Support",
+   "group": "HVAC Duct",
+   "systems": [
+    "duct"
+   ],
+   "mount": "floor",
+   "description": "Frame standing on the floor or roof.",
+   "params": {
+    "KH Width": 600,
+    "KH Height": 400,
+    "KH Leg Height": 400
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100.5 mm)",
+      "KH Width / 2 + 100.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 59.5 mm",
+      "KH Width / 2 + 100.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100.5 mm)",
+      "-(KH Width / 2 + 59.5 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 30 mm",
+      "KH Width / 2 + 130 mm"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 130 mm)",
+      "-(KH Width / 2 + 30 mm)"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "DT-08",
+   "name": "KH_DT_08_Vertical_Duct_Support",
+   "title": "Vertical Duct Support",
+   "group": "HVAC Duct",
+   "systems": [
+    "duct"
+   ],
+   "mount": "riser",
+   "description": "Wall brackets with frames for a vertical rectangular duct.",
+   "params": {
+    "KH Width": 600,
+    "KH Height": 400,
+    "KH Wall Distance": 400,
+    "KH Bracket Spacing": 1500
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "KH Height / 2",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "-(KH Height / 2)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "KH Width / 2",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "-(KH Width / 2)"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Height / 2",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "KH Bracket Spacing",
+      "KH Bracket Spacing + 50 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "-(KH Height / 2)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "KH Bracket Spacing",
+      "KH Bracket Spacing + 50 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "KH Width / 2",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "KH Bracket Spacing",
+      "KH Bracket Spacing + 50 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "-(KH Width / 2)"
+     ],
+     "z": [
+      "KH Bracket Spacing",
+      "KH Bracket Spacing + 50 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Height / 2 + 80 mm"
+     ],
+     "y": [
+      "KH Width / 2 + 5 mm",
+      "KH Width / 2 + 46 mm"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Height / 2 + 80 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 46 mm)",
+      "-(KH Width / 2 + 5 mm)"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Height / 2 + 80 mm"
+     ],
+     "y": [
+      "KH Width / 2 + 5 mm",
+      "KH Width / 2 + 46 mm"
+     ],
+     "z": [
+      "KH Bracket Spacing - 41 mm",
+      "KH Bracket Spacing"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Height / 2 + 80 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 46 mm)",
+      "-(KH Width / 2 + 5 mm)"
+     ],
+     "z": [
+      "KH Bracket Spacing - 41 mm",
+      "KH Bracket Spacing"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "-(KH Wall Distance - 10 mm)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 70 mm)",
+      "KH Width / 2 + 70 mm"
+     ],
+     "z": [
+      "-120",
+      "40"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "-(KH Wall Distance - 10 mm)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 70 mm)",
+      "KH Width / 2 + 70 mm"
+     ],
+     "z": [
+      "KH Bracket Spacing - 120 mm",
+      "KH Bracket Spacing + 40 mm"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CN-01",
+   "name": "KH_CN_01_One_Hole_Strap",
+   "title": "One Hole Strap",
+   "group": "Electrical Conduit",
+   "systems": [
+    "conduit"
+   ],
+   "mount": "surface",
+   "description": "One-hole saddle on the surface (origin at the conduit bottom on the surface).",
+   "params": {
+    "KH Service OD": 25
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "top",
+     "t": 2.5,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-10",
+      "10"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2",
+      "KH Clamp Size / 2 + 2.5 mm"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "0",
+      "KH Clamp Size / 2"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 2.5 mm)",
+      "-(KH Clamp Size / 2)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "0",
+      "KH Clamp Size / 2"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 28 mm)",
+      "-(KH Clamp Size / 2 + 2.5 mm)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "0",
+      "2.5"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 20 mm)",
+      "-(KH Clamp Size / 2 + 12 mm)"
+     ],
+     "y": [
+      "-4",
+      "4"
+     ],
+     "z": [
+      "-25",
+      "4"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "conduit"
+   },
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CN-02",
+   "name": "KH_CN_02_Two_Hole_Strap",
+   "title": "Two Hole Strap",
+   "group": "Electrical Conduit",
+   "systems": [
+    "conduit"
+   ],
+   "mount": "surface",
+   "description": "Two-hole saddle on the surface.",
+   "params": {
+    "KH Service OD": 25
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "top",
+     "t": 2.5,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-10",
+      "10"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2",
+      "KH Clamp Size / 2 + 2.5 mm"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "0",
+      "KH Clamp Size / 2"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 2.5 mm)",
+      "-(KH Clamp Size / 2)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "0",
+      "KH Clamp Size / 2"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 2.5 mm",
+      "KH Clamp Size / 2 + 28 mm"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "0",
+      "2.5"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 28 mm)",
+      "-(KH Clamp Size / 2 + 2.5 mm)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "0",
+      "2.5"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 12 mm",
+      "KH Clamp Size / 2 + 20 mm"
+     ],
+     "y": [
+      "-4",
+      "4"
+     ],
+     "z": [
+      "-25",
+      "4"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 20 mm)",
+      "-(KH Clamp Size / 2 + 12 mm)"
+     ],
+     "y": [
+      "-4",
+      "4"
+     ],
+     "z": [
+      "-25",
+      "4"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "conduit"
+   },
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CN-03",
+   "name": "KH_CN_03_Single_Rod_Hanger",
+   "title": "Single Rod Hanger",
+   "group": "Electrical Conduit",
+   "systems": [
+    "conduit"
+   ],
+   "mount": "ceiling",
+   "description": "Ring clamp on one M10 rod.",
+   "params": {
+    "KH Service OD": 25,
+    "KH Rod Length": 500
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "full",
+     "t": 3,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-10",
+      "10"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 3 mm",
+      "KH Clamp Size / 2 + 15 mm"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 + 4 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 15 mm)",
+      "-(KH Clamp Size / 2 + 3 mm)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 + 4 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-8",
+      "8"
+     ],
+     "y": [
+      "-8",
+      "8"
+     ],
+     "z": [
+      "KH Clamp Size + 3 mm",
+      "KH Clamp Size + 13 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "KH Clamp Size + 13 mm",
+      "if(KH Rod Length > KH Clamp Size + 13 mm + 20 mm, KH Rod Length, KH Clamp Size + 13 mm + 20 mm)"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "conduit"
+   },
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CN-04",
+   "name": "KH_CN_04_Conduit_Trapeze",
+   "title": "Conduit Trapeze",
+   "group": "Electrical Conduit",
+   "systems": [
+    "conduit"
+   ],
+   "mount": "ceiling",
+   "description": "Channel on two rods for a group of conduits; KH Width = width of the group.",
+   "params": {
+    "KH Width": 300,
+    "KH Rod Length": 500
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 45 mm",
+      "KH Width / 2 + 55 mm"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 55 mm)",
+      "-(KH Width / 2 + 45 mm)"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 38 mm",
+      "KH Width / 2 + 62 mm"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 62 mm)",
+      "-(KH Width / 2 + 38 mm)"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CN-05",
+   "name": "KH_CN_05_Strut_Mounted_Clamp",
+   "title": "Strut Mounted Clamp",
+   "group": "Electrical Conduit",
+   "systems": [
+    "conduit"
+   ],
+   "mount": "ceiling",
+   "description": "Channel on two rods with a strut clamp over the conduit.",
+   "params": {
+    "KH Width": 300,
+    "KH Service OD": 25,
+    "KH Rod Length": 500
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 45 mm",
+      "KH Width / 2 + 55 mm"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 55 mm)",
+      "-(KH Width / 2 + 45 mm)"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 38 mm",
+      "KH Width / 2 + 62 mm"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 62 mm)",
+      "-(KH Width / 2 + 38 mm)"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "top",
+     "t": 2.5,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-10",
+      "10"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "conduit"
+   },
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CN-06",
+   "name": "KH_CN_06_Vertical_Conduit_Support",
+   "title": "Vertical Conduit Support",
+   "group": "Electrical Conduit",
+   "systems": [
+    "conduit"
+   ],
+   "mount": "riser",
+   "description": "Clamps on wall brackets for a vertical conduit.",
+   "params": {
+    "KH Service OD": 25,
+    "KH Wall Distance": 150,
+    "KH Bracket Spacing": 1500
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "z",
+     "part": "full",
+     "t": 3,
+     "gap": 0,
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "ring",
+     "axis": "z",
+     "part": "full",
+     "t": 3,
+     "gap": 0,
+     "z": [
+      "KH Bracket Spacing",
+      "KH Bracket Spacing + 50 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Clamp Size / 2 + 80 mm"
+     ],
+     "y": [
+      "KH Clamp Size / 2 + 3 mm",
+      "KH Clamp Size / 2 + 44 mm"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Clamp Size / 2 + 80 mm"
+     ],
+     "y": [
+      "-(KH Clamp Size / 2 + 44 mm)",
+      "-(KH Clamp Size / 2 + 3 mm)"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Clamp Size / 2 + 80 mm"
+     ],
+     "y": [
+      "KH Clamp Size / 2 + 3 mm",
+      "KH Clamp Size / 2 + 44 mm"
+     ],
+     "z": [
+      "KH Bracket Spacing - 41 mm",
+      "KH Bracket Spacing"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Clamp Size / 2 + 80 mm"
+     ],
+     "y": [
+      "-(KH Clamp Size / 2 + 44 mm)",
+      "-(KH Clamp Size / 2 + 3 mm)"
+     ],
+     "z": [
+      "KH Bracket Spacing - 41 mm",
+      "KH Bracket Spacing"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "-(KH Wall Distance - 10 mm)"
+     ],
+     "y": [
+      "-(KH Clamp Size / 2 + 70 mm)",
+      "KH Clamp Size / 2 + 70 mm"
+     ],
+     "z": [
+      "-120",
+      "40"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "-(KH Wall Distance - 10 mm)"
+     ],
+     "y": [
+      "-(KH Clamp Size / 2 + 70 mm)",
+      "KH Clamp Size / 2 + 70 mm"
+     ],
+     "z": [
+      "KH Bracket Spacing - 120 mm",
+      "KH Bracket Spacing + 40 mm"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "conduit"
+   },
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "MS-01",
+   "name": "KH_MS_01_Combined_Trapeze",
+   "title": "Combined Trapeze",
+   "group": "Multi-Service",
+   "systems": [
+    "duct",
+    "pipe",
+    "tray",
+    "conduit"
+   ],
+   "mount": "ceiling",
+   "description": "One trapeze for several services; KH Width = width of the group.",
+   "params": {
+    "KH Width": 900,
+    "KH Rod Length": 500
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 45 mm",
+      "KH Width / 2 + 55 mm"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 55 mm)",
+      "-(KH Width / 2 + 45 mm)"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 38 mm",
+      "KH Width / 2 + 62 mm"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 62 mm)",
+      "-(KH Width / 2 + 38 mm)"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "MS-02",
+   "name": "KH_MS_02_Multi_Level_Support",
+   "title": "Multi-Level Support",
+   "group": "Multi-Service",
+   "systems": [
+    "duct",
+    "pipe",
+    "tray",
+    "conduit"
+   ],
+   "mount": "ceiling",
+   "description": "Two-level trapeze for several services.",
+   "params": {
+    "KH Width": 900,
+    "KH Tier Spacing": 400,
+    "KH Rod Length": 500
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "KH Tier Spacing - 41 mm",
+      "KH Tier Spacing"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 45 mm",
+      "KH Width / 2 + 55 mm"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 55 mm)",
+      "-(KH Width / 2 + 45 mm)"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 38 mm",
+      "KH Width / 2 + 62 mm"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 62 mm)",
+      "-(KH Width / 2 + 38 mm)"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "MS-03",
+   "name": "KH_MS_03_Modular_Portal_Frame",
+   "title": "Modular Portal Frame",
+   "group": "Multi-Service",
+   "systems": [
+    "duct",
+    "pipe",
+    "tray",
+    "conduit"
+   ],
+   "mount": "floor",
+   "description": "Floor portal frame for several services.",
+   "params": {
+    "KH Width": 900,
+    "KH Leg Height": 500
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100.5 mm)",
+      "KH Width / 2 + 100.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 59.5 mm",
+      "KH Width / 2 + 100.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100.5 mm)",
+      "-(KH Width / 2 + 59.5 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 30 mm",
+      "KH Width / 2 + 130 mm"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 130 mm)",
+      "-(KH Width / 2 + 30 mm)"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "MS-04",
+   "name": "KH_MS_04_Prefabricated_MEP_Rack",
+   "title": "Prefabricated MEP Rack",
+   "group": "Multi-Service",
+   "systems": [
+    "duct",
+    "pipe",
+    "tray",
+    "conduit"
+   ],
+   "mount": "floor",
+   "description": "Two-level floor rack.",
+   "params": {
+    "KH Width": 900,
+    "KH Leg Height": 500,
+    "KH Tier Spacing": 400
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100.5 mm)",
+      "KH Width / 2 + 100.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100.5 mm)",
+      "KH Width / 2 + 100.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "KH Tier Spacing - 41 mm",
+      "KH Tier Spacing"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 59.5 mm",
+      "KH Width / 2 + 100.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "KH Tier Spacing"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100.5 mm)",
+      "-(KH Width / 2 + 59.5 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "KH Tier Spacing"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 30 mm",
+      "KH Width / 2 + 130 mm"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 130 mm)",
+      "-(KH Width / 2 + 30 mm)"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "EQ-01",
+   "name": "KH_EQ_01_Suspended_FCU_Support",
+   "title": "Suspended FCU Support",
+   "group": "Equipment & Vibration",
+   "systems": [],
+   "mount": "equipment",
+   "description": "Two channels under the unit on four rods (origin at the centre of the underside of the unit).",
+   "params": {
+    "KH Width": 800,
+    "KH Length": 1200,
+    "KH Rod Length": 500
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "KH Length / 2 - 120.5 mm",
+      "KH Length / 2 - 79.5 mm"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-(KH Length / 2 - 79.5 mm)",
+      "-(KH Length / 2 - 120.5 mm)"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 45 mm",
+      "KH Width / 2 + 55 mm"
+     ],
+     "y": [
+      "KH Length / 2 - 105 mm",
+      "KH Length / 2 - 95 mm"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 55 mm)",
+      "-(KH Width / 2 + 45 mm)"
+     ],
+     "y": [
+      "KH Length / 2 - 105 mm",
+      "KH Length / 2 - 95 mm"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 45 mm",
+      "KH Width / 2 + 55 mm"
+     ],
+     "y": [
+      "-(KH Length / 2 - 95 mm)",
+      "-(KH Length / 2 - 105 mm)"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 55 mm)",
+      "-(KH Width / 2 + 45 mm)"
+     ],
+     "y": [
+      "-(KH Length / 2 - 95 mm)",
+      "-(KH Length / 2 - 105 mm)"
+     ],
+     "z": [
+      "-49",
+      "KH Rod Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 38 mm",
+      "KH Width / 2 + 62 mm"
+     ],
+     "y": [
+      "KH Length / 2 - 112 mm",
+      "KH Length / 2 - 88 mm"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 62 mm)",
+      "-(KH Width / 2 + 38 mm)"
+     ],
+     "y": [
+      "KH Length / 2 - 112 mm",
+      "KH Length / 2 - 88 mm"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 38 mm",
+      "KH Width / 2 + 62 mm"
+     ],
+     "y": [
+      "-(KH Length / 2 - 88 mm)",
+      "-(KH Length / 2 - 112 mm)"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 62 mm)",
+      "-(KH Width / 2 + 38 mm)"
+     ],
+     "y": [
+      "-(KH Length / 2 - 88 mm)",
+      "-(KH Length / 2 - 112 mm)"
+     ],
+     "z": [
+      "-49",
+      "-41"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "EQ-02",
+   "name": "KH_EQ_02_Spring_Hanger",
+   "title": "Spring Hanger",
+   "group": "Equipment & Vibration",
+   "systems": [],
+   "mount": "equipment",
+   "description": "Spring isolation hanger on the rod (origin at the attachment on top of the unit; KH Rod Length up to the structure).",
+   "params": {
+    "KH Rod Length": 800
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "0",
+      "120"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-45",
+      "45"
+     ],
+     "y": [
+      "-45",
+      "45"
+     ],
+     "z": [
+      "120",
+      "128"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-30",
+      "30"
+     ],
+     "y": [
+      "-30",
+      "30"
+     ],
+     "z": [
+      "128",
+      "292"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-45",
+      "45"
+     ],
+     "y": [
+      "-45",
+      "45"
+     ],
+     "z": [
+      "292",
+      "300"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "300",
+      "if(KH Rod Length > 300 + 20 mm, KH Rod Length, 300 + 20 mm)"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "EQ-03",
+   "name": "KH_EQ_03_Anti_Vibration_Pad",
+   "title": "Anti-Vibration Pad",
+   "group": "Equipment & Vibration",
+   "systems": [],
+   "mount": "equipment",
+   "description": "Four pads under the unit corners.",
+   "params": {
+    "KH Width": 800,
+    "KH Length": 1200
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 - 100 mm",
+      "KH Width / 2 - 20 mm"
+     ],
+     "y": [
+      "KH Length / 2 - 100 mm",
+      "KH Length / 2 - 20 mm"
+     ],
+     "z": [
+      "-30",
+      "0"
+     ],
+     "mat": "rubber"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 - 20 mm)",
+      "-(KH Width / 2 - 100 mm)"
+     ],
+     "y": [
+      "KH Length / 2 - 100 mm",
+      "KH Length / 2 - 20 mm"
+     ],
+     "z": [
+      "-30",
+      "0"
+     ],
+     "mat": "rubber"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 - 100 mm",
+      "KH Width / 2 - 20 mm"
+     ],
+     "y": [
+      "-(KH Length / 2 - 20 mm)",
+      "-(KH Length / 2 - 100 mm)"
+     ],
+     "z": [
+      "-30",
+      "0"
+     ],
+     "mat": "rubber"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 - 20 mm)",
+      "-(KH Width / 2 - 100 mm)"
+     ],
+     "y": [
+      "-(KH Length / 2 - 20 mm)",
+      "-(KH Length / 2 - 100 mm)"
+     ],
+     "z": [
+      "-30",
+      "0"
+     ],
+     "mat": "rubber"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "EQ-04",
+   "name": "KH_EQ_04_Inertia_Base_Support",
+   "title": "Inertia Base Support",
+   "group": "Equipment & Vibration",
+   "systems": [],
+   "mount": "equipment",
+   "description": "Concrete inertia base on four spring mounts (floor 250 mm under the unit).",
+   "params": {
+    "KH Width": 800,
+    "KH Length": 1200
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-(KH Length / 2 + 100 mm)",
+      "KH Length / 2 + 100 mm"
+     ],
+     "z": [
+      "-150",
+      "0"
+     ],
+     "mat": "concrete"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 20 mm",
+      "KH Width / 2 + 80 mm"
+     ],
+     "y": [
+      "KH Length / 2 + 20 mm",
+      "KH Length / 2 + 80 mm"
+     ],
+     "z": [
+      "-250",
+      "-150"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 80 mm)",
+      "-(KH Width / 2 + 20 mm)"
+     ],
+     "y": [
+      "KH Length / 2 + 20 mm",
+      "KH Length / 2 + 80 mm"
+     ],
+     "z": [
+      "-250",
+      "-150"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 20 mm",
+      "KH Width / 2 + 80 mm"
+     ],
+     "y": [
+      "-(KH Length / 2 + 80 mm)",
+      "-(KH Length / 2 + 20 mm)"
+     ],
+     "z": [
+      "-250",
+      "-150"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 80 mm)",
+      "-(KH Width / 2 + 20 mm)"
+     ],
+     "y": [
+      "-(KH Length / 2 + 80 mm)",
+      "-(KH Length / 2 + 20 mm)"
+     ],
+     "z": [
+      "-250",
+      "-150"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "EQ-05",
+   "name": "KH_EQ_05_Equipment_Wall_Bracket",
+   "title": "Equipment Wall Bracket",
+   "group": "Equipment & Vibration",
+   "systems": [],
+   "mount": "wall",
+   "description": "Two wall arms with struts (origin at the wall face, top of the arms; KH Length along the wall).",
+   "params": {
+    "KH Length": 600,
+    "KH Arm Length": 600
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "10",
+      "KH Arm Length"
+     ],
+     "y": [
+      "KH Length / 2 - 120.5 mm",
+      "KH Length / 2 - 79.5 mm"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "0",
+      "10"
+     ],
+     "y": [
+      "KH Length / 2 - 150 mm",
+      "KH Length / 2 - 50 mm"
+     ],
+     "z": [
+      "-180",
+      "30"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "strut",
+     "pts": [
+      [
+       10,
+       -170
+      ],
+      [
+       280,
+       -41
+      ]
+     ],
+     "a": 30,
+     "y": [
+      "KH Length / 2 - 115 mm",
+      "KH Length / 2 - 85 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "10",
+      "KH Arm Length"
+     ],
+     "y": [
+      "-(KH Length / 2 - 79.5 mm)",
+      "-(KH Length / 2 - 120.5 mm)"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "0",
+      "10"
+     ],
+     "y": [
+      "-(KH Length / 2 - 50 mm)",
+      "-(KH Length / 2 - 150 mm)"
+     ],
+     "z": [
+      "-180",
+      "30"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "strut",
+     "pts": [
+      [
+       10,
+       -170
+      ],
+      [
+       280,
+       -41
+      ]
+     ],
+     "a": 30,
+     "y": [
+      "-(KH Length / 2 - 85 mm)",
+      "-(KH Length / 2 - 115 mm)"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "EQ-06",
+   "name": "KH_EQ_06_Equipment_Steel_Frame",
+   "title": "Equipment Steel Frame",
+   "group": "Equipment & Vibration",
+   "systems": [],
+   "mount": "floor",
+   "description": "Steel frame on four legs under the unit.",
+   "params": {
+    "KH Width": 800,
+    "KH Length": 1200,
+    "KH Leg Height": 400
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2",
+      "KH Width / 2 + 50 mm"
+     ],
+     "y": [
+      "KH Length / 2",
+      "KH Length / 2 + 50 mm"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-50"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 50 mm)",
+      "-(KH Width / 2)"
+     ],
+     "y": [
+      "KH Length / 2",
+      "KH Length / 2 + 50 mm"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-50"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2",
+      "KH Width / 2 + 50 mm"
+     ],
+     "y": [
+      "-(KH Length / 2 + 50 mm)",
+      "-(KH Length / 2)"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-50"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 50 mm)",
+      "-(KH Width / 2)"
+     ],
+     "y": [
+      "-(KH Length / 2 + 50 mm)",
+      "-(KH Length / 2)"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-50"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 50 mm)",
+      "KH Width / 2 + 50 mm"
+     ],
+     "y": [
+      "KH Length / 2",
+      "KH Length / 2 + 50 mm"
+     ],
+     "z": [
+      "-50",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 50 mm)",
+      "KH Width / 2 + 50 mm"
+     ],
+     "y": [
+      "-(KH Length / 2 + 50 mm)",
+      "-(KH Length / 2)"
+     ],
+     "z": [
+      "-50",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2",
+      "KH Width / 2 + 50 mm"
+     ],
+     "y": [
+      "-(KH Length / 2)",
+      "KH Length / 2"
+     ],
+     "z": [
+      "-50",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 50 mm)",
+      "-(KH Width / 2)"
+     ],
+     "y": [
+      "-(KH Length / 2)",
+      "KH Length / 2"
+     ],
+     "z": [
+      "-50",
+      "0"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "SB-01",
+   "name": "KH_SB_01_Lateral_Bracing",
+   "title": "Lateral Bracing",
+   "group": "Seismic Bracing",
+   "systems": [],
+   "mount": "bracing",
+   "description": "45 degree channel brace across the run (origin at the trapeze end).",
+   "params": {
+    "KH Brace Length": 1000
+   },
+   "parts": [
+    {
+     "shape": "brace",
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "dir": [
+      0.7071,
+      0,
+      0.7071
+     ],
+     "a": 41,
+     "s": [
+      "0",
+      "KH Brace Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "brace",
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "dir": [
+      0.7071,
+      0,
+      0.7071
+     ],
+     "a": 60,
+     "s": [
+      "0",
+      "40"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "brace",
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "dir": [
+      0.7071,
+      0,
+      0.7071
+     ],
+     "a": 60,
+     "s": [
+      "KH Brace Length - 40 mm",
+      "KH Brace Length"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "SB-02",
+   "name": "KH_SB_02_Longitudinal_Bracing",
+   "title": "Longitudinal Bracing",
+   "group": "Seismic Bracing",
+   "systems": [],
+   "mount": "bracing",
+   "description": "45 degree channel brace along the run.",
+   "params": {
+    "KH Brace Length": 1000
+   },
+   "parts": [
+    {
+     "shape": "brace",
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "dir": [
+      0,
+      0.7071,
+      0.7071
+     ],
+     "a": 41,
+     "s": [
+      "0",
+      "KH Brace Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "brace",
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "dir": [
+      0,
+      0.7071,
+      0.7071
+     ],
+     "a": 60,
+     "s": [
+      "0",
+      "40"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "brace",
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "dir": [
+      0,
+      0.7071,
+      0.7071
+     ],
+     "a": 60,
+     "s": [
+      "KH Brace Length - 40 mm",
+      "KH Brace Length"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "SB-03",
+   "name": "KH_SB_03_Cable_Bracing",
+   "title": "Cable Bracing",
+   "group": "Seismic Bracing",
+   "systems": [],
+   "mount": "bracing",
+   "description": "Steel cable brace at 45 degrees; place in pairs.",
+   "params": {
+    "KH Brace Length": 1000
+   },
+   "parts": [
+    {
+     "shape": "brace",
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "dir": [
+      0.7071,
+      0,
+      0.7071
+     ],
+     "a": 8,
+     "s": [
+      "0",
+      "KH Brace Length"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "brace",
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "dir": [
+      0.7071,
+      0,
+      0.7071
+     ],
+     "a": 20,
+     "s": [
+      "0",
+      "30"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "brace",
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "dir": [
+      0.7071,
+      0,
+      0.7071
+     ],
+     "a": 20,
+     "s": [
+      "KH Brace Length - 30 mm",
+      "KH Brace Length"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "SB-04",
+   "name": "KH_SB_04_Rod_Stiffener",
+   "title": "Rod Stiffener",
+   "group": "Seismic Bracing",
+   "systems": [],
+   "mount": "bracing",
+   "description": "Channel clamped to a hanger rod (origin at the rod, at the bottom of the stiffener).",
+   "params": {
+    "KH Stiffener Length": 600
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "5",
+      "26"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "0",
+      "KH Stiffener Length"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-8",
+      "30"
+     ],
+     "y": [
+      "-24",
+      "24"
+     ],
+     "z": [
+      "50",
+      "80"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-8",
+      "30"
+     ],
+     "y": [
+      "-24",
+      "24"
+     ],
+     "z": [
+      "KH Stiffener Length - 80 mm",
+      "KH Stiffener Length - 50 mm"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "FX-01",
+   "name": "KH_FX_01_Expansion_Anchor",
+   "title": "Expansion Anchor",
+   "group": "Structural Fixings",
+   "systems": [],
+   "mount": "fixing",
+   "description": "Torque-controlled expansion anchor in concrete with the rod below (origin at the soffit).",
+   "params": {
+    "KH Rod Length": 300
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-7",
+      "7"
+     ],
+     "y": [
+      "-7",
+      "7"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-10",
+      "10"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "50",
+      "70"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
+      "50"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-12",
+      "12"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm) - 8 mm)"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "FX-02",
+   "name": "KH_FX_02_Drop_in_Anchor",
+   "title": "Drop-in Anchor",
+   "group": "Structural Fixings",
+   "systems": [],
+   "mount": "fixing",
+   "description": "Drop-in anchor with the rod below.",
+   "params": {
+    "KH Rod Length": 300
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-9",
+      "9"
+     ],
+     "y": [
+      "-9",
+      "9"
+     ],
+     "z": [
+      "0",
+      "40"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
+      "30"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-12",
+      "12"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm) - 8 mm)"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "FX-03",
+   "name": "KH_FX_03_Chemical_Anchor",
+   "title": "Chemical Anchor",
+   "group": "Structural Fixings",
+   "systems": [],
+   "mount": "fixing",
+   "description": "Bonded (resin) anchor with the rod below.",
+   "params": {
+    "KH Rod Length": 300
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-8",
+      "8"
+     ],
+     "y": [
+      "-8",
+      "8"
+     ],
+     "z": [
+      "0",
+      "90"
+     ],
+     "mat": "resin"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
+      "85"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-12",
+      "12"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm) - 8 mm)"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "FX-04",
+   "name": "KH_FX_04_Beam_Clamp",
+   "title": "Beam Clamp",
+   "group": "Structural Fixings",
+   "systems": [],
+   "mount": "fixing",
+   "description": "Clamp on the beam flange with the rod below (origin at the underside of the flange).",
+   "params": {
+    "KH Rod Length": 300,
+    "KH Flange Thickness": 15
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-30",
+      "30"
+     ],
+     "y": [
+      "-20",
+      "20"
+     ],
+     "z": [
+      "-25",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "25",
+      "35"
+     ],
+     "y": [
+      "-20",
+      "20"
+     ],
+     "z": [
+      "-25",
+      "KH Flange Thickness + 10 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "5",
+      "35"
+     ],
+     "y": [
+      "-20",
+      "20"
+     ],
+     "z": [
+      "KH Flange Thickness",
+      "KH Flange Thickness + 10 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
+      "-25"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-12",
+      "12"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm) - 8 mm)"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "FX-05",
+   "name": "KH_FX_05_Cast_in_Channel",
+   "title": "Cast-in Channel",
+   "group": "Structural Fixings",
+   "systems": [],
+   "mount": "fixing",
+   "description": "Channel cast into the slab, T-bolt and rod (KH Length = channel length).",
+   "params": {
+    "KH Rod Length": 300,
+    "KH Length": 300
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Length / 2)",
+      "KH Length / 2"
+     ],
+     "y": [
+      "-20",
+      "20"
+     ],
+     "z": [
+      "0",
+      "30"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-15",
+      "15"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "5",
+      "15"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
+      "15"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-12",
+      "12"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm) - 8 mm)"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "FX-06",
+   "name": "KH_FX_06_Base_Plate",
+   "title": "Base Plate",
+   "group": "Structural Fixings",
+   "systems": [],
+   "mount": "fixing",
+   "description": "Base plate with four anchors and a post (origin at the floor).",
+   "params": {
+    "KH Plate Size": 200,
+    "KH Post Height": 300
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Plate Size / 2)",
+      "KH Plate Size / 2"
+     ],
+     "y": [
+      "-(KH Plate Size / 2)",
+      "KH Plate Size / 2"
+     ],
+     "z": [
+      "0",
+      "15"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-50",
+      "50"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "15",
+      "KH Post Height + 15 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Plate Size / 2 - 35 mm",
+      "KH Plate Size / 2 - 25 mm"
+     ],
+     "y": [
+      "KH Plate Size / 2 - 35 mm",
+      "KH Plate Size / 2 - 25 mm"
+     ],
+     "z": [
+      "-80",
+      "30"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Plate Size / 2 - 25 mm)",
+      "-(KH Plate Size / 2 - 35 mm)"
+     ],
+     "y": [
+      "KH Plate Size / 2 - 35 mm",
+      "KH Plate Size / 2 - 25 mm"
+     ],
+     "z": [
+      "-80",
+      "30"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Plate Size / 2 - 35 mm",
+      "KH Plate Size / 2 - 25 mm"
+     ],
+     "y": [
+      "-(KH Plate Size / 2 - 25 mm)",
+      "-(KH Plate Size / 2 - 35 mm)"
+     ],
+     "z": [
+      "-80",
+      "30"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Plate Size / 2 - 25 mm)",
+      "-(KH Plate Size / 2 - 35 mm)"
+     ],
+     "y": [
+      "-(KH Plate Size / 2 - 25 mm)",
+      "-(KH Plate Size / 2 - 35 mm)"
+     ],
+     "z": [
+      "-80",
+      "30"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "FX-07",
+   "name": "KH_FX_07_Purlin_Clamp",
+   "title": "Purlin Clamp",
+   "group": "Structural Fixings",
+   "systems": [],
+   "mount": "fixing",
+   "description": "Clamp on a purlin flange with the rod below.",
+   "params": {
+    "KH Rod Length": 300,
+    "KH Flange Thickness": 8
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-25",
+      "25"
+     ],
+     "y": [
+      "-15",
+      "15"
+     ],
+     "z": [
+      "-20",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-30",
+      "-20"
+     ],
+     "y": [
+      "-15",
+      "15"
+     ],
+     "z": [
+      "-20",
+      "KH Flange Thickness + 8 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-30",
+      "-5"
+     ],
+     "y": [
+      "-15",
+      "15"
+     ],
+     "z": [
+      "KH Flange Thickness",
+      "KH Flange Thickness + 8 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
+      "-20"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-12",
+      "12"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm) - 8 mm)"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "FX-08",
+   "name": "KH_FX_08_Direct_Fastening",
+   "title": "Direct Fastening",
+   "group": "Structural Fixings",
+   "systems": [],
+   "mount": "fixing",
+   "description": "Powder-actuated fastener with a rod hanger.",
+   "params": {
+    "KH Rod Length": 300
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-3",
+      "3"
+     ],
+     "y": [
+      "-3",
+      "3"
+     ],
+     "z": [
+      "0",
+      "30"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-15",
+      "15"
+     ],
+     "y": [
+      "-15",
+      "15"
+     ],
+     "z": [
+      "-5",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
+      "-5"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-12",
+      "12"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm) - 8 mm)"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "FX-09",
+   "name": "KH_FX_09_Deck_Attachment",
+   "title": "Deck Attachment",
+   "group": "Structural Fixings",
+   "systems": [],
+   "mount": "fixing",
+   "description": "Insert in the metal deck rib with the rod below (origin at the deck soffit).",
+   "params": {
+    "KH Rod Length": 300
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-25",
+      "25"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "0",
+      "15"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-5",
+      "5"
+     ],
+     "y": [
+      "-5",
+      "5"
+     ],
+     "z": [
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
+      "5"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-12",
+      "12"
+     ],
+     "y": [
+      "-12",
+      "12"
+     ],
+     "z": [
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
+      "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm) - 8 mm)"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  }
+ ]
+}

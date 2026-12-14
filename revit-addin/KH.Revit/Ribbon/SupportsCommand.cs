@@ -19,7 +19,7 @@ namespace KH.Revit.Ribbon
             var doc = uiapp.ActiveUIDocument?.Document;
             if (doc == null) return Result.Cancelled;
             var selected = uiapp.ActiveUIDocument.Selection.GetElementIds().Count(id => SupportPlanner.SystemOf(doc.GetElement(id)) != null);
-            var window = new SupportsWindow(uiapp, doc.Title, selected, SupportCommands.SupportFamilyTypes(doc));
+            var window = new SupportsWindow(uiapp, doc.Title, selected, () => SupportCommands.FamilyOptions(doc));
             new WindowInteropHelper(window) { Owner = uiapp.MainWindowHandle };
             if (window.ShowDialog() != true) return Result.Cancelled;
             try

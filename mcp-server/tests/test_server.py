@@ -189,3 +189,13 @@ async def test_support_tools(fake_revit):
         assert fake_revit.calls[-1] == {"command": "delete_supports", "args": {"all": True}}
         await client.call_tool("revit_preview_supports", {"element_ids": [7]})
         assert fake_revit.calls[-1]["args"]["element_ids"] == [7]
+
+
+async def test_support_family_tools(fake_revit):
+    async with Client(mcp) as client:
+        await client.call_tool("revit_place_supports", {"all_elements": True, "kh_families": True,
+                                                        "family_types": {"pipe": "PP-02"}})
+        args = fake_revit.calls[-1]["args"]
+        assert args["kh_families"] is True and args["family_types"] == {"pipe": "PP-02"} and args["all"] is True
+        await client.call_tool("revit_create_support_families", {"codes": ["CT-01"]})
+        assert fake_revit.calls[-1] == {"command": "create_support_families", "args": {"codes": ["CT-01"], "load": True}}

@@ -19,7 +19,12 @@ namespace KH.Revit.Ribbon
         readonly RadioButton _scopeSel, _scopeView, _scopeAll;
         readonly Dictionary<string, CheckBox> _systems = new Dictionary<string, CheckBox>();
         readonly Dictionary<string, ObservableCollection<SupportRule>> _rules = new Dictionary<string, ObservableCollection<SupportRule>>();
-        readonly ComboBox _family = new ComboBox { MinWidth = 380 };
+        readonly Dictionary<string, ComboBox> _families = new Dictionary<string, ComboBox>();
+        readonly Func<List<(string Label, string Value)>> _options;
+        static readonly (string Key, string Label)[] FamilyRows =
+        {
+            ("tray", "Cable trays"), ("duct", "Rectangular ducts"), ("duct_round", "Round ducts"), ("pipe", "Pipes"), ("conduit", "Conduits"),
+        };
         readonly TextBox _widthParam = new TextBox { Text = "Width", Width = 120 };
         readonly TextBox _rodParam = new TextBox { Text = "Rod Length", Width = 120 };
         readonly CheckBox _links = new CheckBox { Content = "Look for slabs and beams in linked models too", IsChecked = true };
@@ -30,8 +35,9 @@ namespace KH.Revit.Ribbon
 
         public JObject Args { get; private set; }
 
-        public SupportsWindow(Autodesk.Revit.UI.UIApplication uiapp, string project, int selected, List<string> familyTypes)
+        public SupportsWindow(Autodesk.Revit.UI.UIApplication uiapp, string project, int selected, Func<List<(string Label, string Value)>> options)
         {
+            _options = options;
             _uiapp = uiapp;
             _project = project;
             Title = "KH MEP Supports";
@@ -82,16 +88,37 @@ namespace KH.Revit.Ribbon
             });
 
             // support type
-            root.Children.Add(Heading("Support"));
-            _family.Items.Add(Simple);
-            foreach (var t in familyTypes) _family.Items.Add(t);
-            _family.SelectedIndex = 0;
-            root.Children.Add(_family);
-            root.Children.Add(Row(new TextBlock { Text = "Width parameter:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _widthParam,
+            root.Children.Add(Heading("Support family per system"));
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            foreach (var (key, label) in FamilyRows)
+            {
+                grid.RowDefinitions.Add(new RowDefinition());
+                var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
+                var combo = new ComboBox { Margin = new Thickness(0, 2, 0, 2) };
+                Grid.SetRow(text, grid.RowDefinitions.Count - 1);
+                Grid.SetRow(combo, grid.RowDefinitions.Count - 1);
+                Grid.SetColumn(combo, 1);
+                grid.Children.Add(text);
+                grid.Children.Add(combo);
+                _families[key] = combo;
+            }
+            root.Children.Add(grid);
+            FillFamilies();
+            var create = new Button { Content = "Create KH support families…", Padding = new Thickness(8, 2, 8, 2) };
+            create.Click += (s, e) => CreateFamilies();
+            root.Children.Add(Row(create, new TextBlock
+            {
+                Text = "   Builds the 57 KH families (trapezes, clevis, rings, straps, frames, brackets, bracing, fixings) and loads them.",
+                Foreground = Brushes.Gray, FontSize = 11, VerticalAlignment = VerticalAlignment.Center,
+            }));
+            root.Children.Add(Row(new TextBlock { Text = "Other families - width parameter:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _widthParam,
                                   new TextBlock { Text = "   Rod length parameter:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _rodParam));
             root.Children.Add(new TextBlock
             {
-                Text = "Your family: origin at the centre of the top of the support bar (underside of the run), X axis across the run.",
+                Text = "Your own family: origin at the centre of the top of the support bar (underside of the run), X axis across the run. " +
+                       "KH families set their own parameters (KH Width, KH Service OD, KH Rod Length / KH Leg Height).",
                 Foreground = Brushes.Gray, FontSize = 11, TextWrapping = TextWrapping.Wrap,
             });
             root.Children.Add(Row(_links));
@@ -191,9 +218,12 @@ namespace KH.Revit.Ribbon
             };
             if (_scopeView.IsChecked == true) a["view"] = true;
             else if (_scopeAll.IsChecked == true) a["all"] = true;
-            if (_family.SelectedIndex > 0)
+            var types = new JObject();
+            foreach (var kv in _families)
+                if ((kv.Value.SelectedItem as ComboBoxItem)?.Tag is string value) types[kv.Key] = value;
+            if (types.Count > 0)
             {
-                a["family_type"] = (string)_family.SelectedItem;
+                a["family_types"] = types;
                 a["width_parameter"] = _widthParam.Text.Trim();
                 a["rod_parameter"] = _rodParam.Text.Trim();
             }
@@ -218,6 +248,39 @@ namespace KH.Revit.Ribbon
                 _result.Text = string.Join("\n", lines);
             }
             catch (CommandException ex) { _result.Text = ex.Message; }
+        }
+
+        void FillFamilies()
+        {
+            var options = _options();
+            var defaults = (JObject)FamilyBuilder.Library()["defaults"];
+            foreach (var (key, _) in FamilyRows)
+            {
+                var combo = _families[key];
+                var keep = (combo.SelectedItem as ComboBoxItem)?.Tag as string;
+                combo.Items.Clear();
+                combo.Items.Add(new ComboBoxItem { Content = Simple, Tag = null });
+                foreach (var (label, value) in options) combo.Items.Add(new ComboBoxItem { Content = label, Tag = value });
+                var want = keep ?? (string)defaults[key];
+                var match = combo.Items.Cast<ComboBoxItem>().FirstOrDefault(i => i.Tag is string t && string.Equals(t, want, StringComparison.OrdinalIgnoreCase));
+                combo.SelectedItem = match ?? combo.Items[0];
+            }
+        }
+
+        void CreateFamilies()
+        {
+            try
+            {
+                Cursor = System.Windows.Input.Cursors.Wait;
+                var r = JObject.FromObject(CommandRegistry.Run(_uiapp, "create_support_families", new JObject(), Origin.User));
+                var lines = new List<string> { $"{r["built"]} KH families built and loaded, {r["failed"]} failed, {r["with_warnings"]} with warnings. Folder: {r["folder"]}" };
+                foreach (var f in r["families"].Children<JObject>().Where(f => (string)f["status"] != "ok").Take(8))
+                    lines.Add($"  {f["code"]}: {f["status"]} {f["message"]} {string.Join("; ", (f["warnings"] as JArray)?.Take(2).Select(w => (string)w) ?? new string[0])}");
+                _result.Text = string.Join("\n", lines);
+                FillFamilies();
+            }
+            catch (CommandException ex) { _result.Text = ex.Message; }
+            finally { Cursor = null; }
         }
 
         void Export()

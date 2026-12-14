@@ -19,12 +19,16 @@ namespace KH.Revit.Supports
         public bool Trapeze;         // ducts and trays: two rods and a channel; pipes and conduits: one rod
         public double[] RodX;        // rod offsets across the run (ft)
         public double?[] StructureZ; // underside of the slab / beam above each rod, null = nothing found
+        public double? FloorZ;       // top of the floor / beam below, for floor-standing supports
         public double PositionM;
 
         /// <summary>From the structure to the underside of the run (the longest rod), mm.</summary>
         public double? RodMm => StructureZ.All(z => z.HasValue)
             ? Mm(StructureZ.Max(z => z.Value) - Bottom.Z)
             : (double?)null;
+
+        /// <summary>From the floor / beam below to the underside of the run, mm.</summary>
+        public double? LegMm => FloorZ.HasValue ? Mm(Bottom.Z - FloorZ.Value) : (double?)null;
 
         internal static double Mm(double ft) => Math.Round(UnitUtils.ConvertFromInternalUnits(ft, UnitTypeId.Millimeters));
     }
@@ -36,6 +40,7 @@ namespace KH.Revit.Supports
         public long Id;
         public string System, Type, Level;
         public double? SizeMm;
+        public bool Round;              // pipes, conduits, round ducts
         public double LengthM;
         public SupportRule Rule;
         public List<SupportPoint> Points = new List<SupportPoint>();
@@ -126,16 +131,17 @@ namespace KH.Revit.Supports
         }
 
         /// <summary>Outside width and height (ft, insulation included) and the size the rules use (mm).</summary>
-        static (double W, double H, double? SizeMm) Dimensions(Element e, string system)
+        static (double W, double H, double? SizeMm, bool Round) Dimensions(Element e, string system)
         {
             double? w, h, size;
+            var round = system != "tray";
             switch (system)
             {
                 case "duct":
                     var dw = P(e, BuiltInParameter.RBS_CURVE_WIDTH_PARAM);
                     var dh = P(e, BuiltInParameter.RBS_CURVE_HEIGHT_PARAM);
                     var dd = P(e, BuiltInParameter.RBS_CURVE_DIAMETER_PARAM);
-                    if (dw.HasValue && dh.HasValue) { w = dw; h = dh; size = dw; }
+                    if (dw.HasValue && dh.HasValue) { w = dw; h = dh; size = dw; round = false; }
                     else { w = h = size = dd; }
                     break;
                 case "pipe":
@@ -154,7 +160,7 @@ namespace KH.Revit.Supports
             }
             var ins = (system == "duct" || system == "pipe") ? P(e, BuiltInParameter.RBS_REFERENCE_INSULATION_THICKNESS) ?? 0 : 0;
             return ((w ?? Ft(50)) + 2 * ins, (h ?? Ft(50)) + 2 * ins,
-                    size.HasValue ? SupportPoint.Mm(size.Value) : (double?)null);
+                    size.HasValue ? SupportPoint.Mm(size.Value) : (double?)null, round);
         }
 
         public static List<HostPlan> Plan(Document doc, IEnumerable<Element> hosts, Dictionary<string, List<SupportRule>> rules,
@@ -180,8 +186,9 @@ namespace KH.Revit.Supports
                 var line = (e.Location as LocationCurve)?.Curve as Line;
                 if (line == null) { Skip(plan, "not a straight run"); continue; }
                 plan.LengthM = line.Length * 0.3048;
-                var (w, h, size) = Dimensions(e, system);
+                var (w, h, size, round) = Dimensions(e, system);
                 plan.SizeMm = size;
+                plan.Round = round;
                 var dir = line.Direction;
                 var horizontal = Math.Sqrt(dir.X * dir.X + dir.Y * dir.Y);
                 if (horizontal < 0.3) { Skip(plan, "vertical run (riser supports are not placed)"); continue; }
@@ -209,6 +216,12 @@ namespace KH.Revit.Supports
                             return hit != null && hit.Proximity <= maxRod ? from.Z + hit.Proximity : (double?)null;
                         }).ToArray(),
                     };
+                    if (ray != null)
+                    {
+                        var below = new XYZ(c.X, c.Y, pt.Bottom.Z - Ft(5));
+                        var hit = ray.FindNearest(below, -XYZ.BasisZ);
+                        if (hit != null && hit.Proximity <= maxRod) pt.FloorZ = below.Z - hit.Proximity;
+                    }
                     plan.Points.Add(pt);
                 }
                 if (plan.Points.Any(p => p.RodMm == null))
@@ -258,10 +271,10 @@ namespace KH.Revit.Supports
 
         // ------------------------------------------------------------ placing
 
-        public static string Comment(HostPlan plan, SupportPoint p) =>
-            string.Format(CultureInfo.InvariantCulture, "{0} host={1} system={2} size={3} rod={4} at={5:0.00}m",
-                Tag, plan.Id, plan.System, plan.SizeMm?.ToString(CultureInfo.InvariantCulture) ?? "?",
-                p.RodMm?.ToString(CultureInfo.InvariantCulture) ?? "none", p.PositionM);
+        public static string Comment(HostPlan plan, SupportPoint p, bool floor = false) =>
+            string.Format(CultureInfo.InvariantCulture, "{0} host={1} system={2} size={3} {4}={5} at={6:0.00}m",
+                Tag, plan.Id, plan.System, plan.SizeMm?.ToString(CultureInfo.InvariantCulture) ?? "?", floor ? "leg" : "rod",
+                (floor ? p.LegMm : p.RodMm)?.ToString(CultureInfo.InvariantCulture) ?? "none", p.PositionM);
 
         /// <summary>The KH supports already in the model (Comments starting with KH-SUPPORT), with their host id.</summary>
         public static List<(Element Element, long Host, string Comment)> Existing(Document doc)
@@ -347,10 +360,33 @@ namespace KH.Revit.Supports
             var angle = Math.Atan2(x.X * p.Across.Y - x.Y * p.Across.X, x.X * p.Across.X + x.Y * p.Across.Y);
             if (Math.Abs(angle) > 1e-6)
                 ElementTransformUtils.RotateElement(doc, fi.Id, Line.CreateBound(p.Bottom, p.Bottom + XYZ.BasisZ), angle);
-            Set(fi, widthParam, p.WidthFt, missing);
-            if (p.RodMm.HasValue) Set(fi, rodParam, Ft(p.RodMm.Value), missing);
-            fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p));
+            var mount = KhMount(symbol);
+            if (mount != null)
+            {
+                // a KH family: its own parameters, by name; the ones the family does not have are skipped
+                SetIf(fi, "KH Width", p.WidthFt);
+                SetIf(fi, "KH Height", p.HeightFt);
+                SetIf(fi, "KH Service OD", p.WidthFt);
+                if (mount == "floor") SetIf(fi, "KH Leg Height", Ft(p.LegMm ?? 300));
+                else SetIf(fi, "KH Rod Length", Ft(p.RodMm ?? 300));
+            }
+            else
+            {
+                Set(fi, widthParam, p.WidthFt, missing);
+                if (p.RodMm.HasValue) Set(fi, rodParam, Ft(p.RodMm.Value), missing);
+            }
+            fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p, mount == "floor"));
             return fi.Id;
+        }
+
+        /// <summary>The KH Mount of a KH support family type (ceiling, floor, wall, ...), null for other families.</summary>
+        public static string KhMount(FamilySymbol symbol) =>
+            symbol.LookupParameter("KH Code") == null ? null : (symbol.LookupParameter("KH Mount")?.AsString() ?? "ceiling");
+
+        static void SetIf(Element e, string name, double valueFt)
+        {
+            var prm = e.LookupParameter(name);
+            if (prm != null && !prm.IsReadOnly && prm.StorageType == StorageType.Double) prm.Set(valueFt);
         }
 
         static void Set(Element e, string name, double valueFt, ICollection<string> missing)

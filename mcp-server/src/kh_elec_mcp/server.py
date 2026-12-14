@@ -23,7 +23,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from . import calculations as calc
-from . import catalog, codes, library, nec, updates
+from . import catalog, codes, library, nec, support_families, updates
 from .jobs import JobError, JobStore
 from .bridges.excel import export_clash_report, export_report
 from .bridges.revit import NOT_RUNNING, RevitBridge, RevitBridgeError
@@ -76,7 +76,8 @@ method; nec_tray_fill is the NEC 392.22 check: say which one you used.
 MEP supports (ducts, pipes, cable trays, conduits): list_support_rules, then revit_preview_supports and,
 after the user agrees, revit_place_supports. Conduit spacing is NEC 2017; tray, duct and pipe spacing are
 project defaults, not code values: ask for the project's spec and save it with set_support_rule.
-mep_support_count works without Revit.
+mep_support_count works without Revit. Support families: list_support_families (57 KH types), build them in
+Revit with revit_create_support_families, then revit_place_supports(kh_families=true or family_types).
 """
 
 mcp = MCPServer(
@@ -943,9 +944,12 @@ async def revit_place_supports(
     max_rod_m: float = 6,
     project: str | None = None,
     rules: dict[SupportSystem, list[SupportRuleIn]] | None = None,
-    family_type: Annotated[str | None, Field(description="'Family : Type' of the user's hanger family (origin at the top "
-                                                         "centre of the support bar, X across the run); omit = simple "
-                                                         "Generic Model supports")] = None,
+    kh_families: Annotated[bool, Field(description="Use the KH support families (CT-01 trays, DT-01 / DT-05 ducts, PP-01 pipes, "
+                                                   "CN-03 conduits); build them first with revit_create_support_families")] = False,
+    family_types: Annotated[dict[Literal["tray", "duct", "duct_round", "pipe", "conduit"], str] | None,
+                            Field(description="Per system: a KH code like 'PP-02' / 'CT-05', or 'Family : Type'")] = None,
+    family_type: Annotated[str | None, Field(description="One 'Family : Type' for every system (origin at the top centre of the "
+                                                         "support bar, X across the run); omit all = simple Generic Model supports")] = None,
     width_parameter: str = "Width",
     rod_parameter: str = "Rod Length",
     replace: Annotated[bool, Field(description="Remove this tool's earlier supports on the same runs first")] = True,
@@ -955,7 +959,39 @@ async def revit_place_supports(
     project defaults, not code values). CHANGES THE MODEL (confirmed in Revit, one undo)."""
     return await _revit(revit.call("place_supports", _support_args(
         element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules,
-        family_type=family_type, width_parameter=width_parameter, rod_parameter=rod_parameter, replace=replace)))
+        kh_families=kh_families or None, family_types=family_types, family_type=family_type,
+        width_parameter=width_parameter, rod_parameter=rod_parameter, replace=replace)))
+
+
+@mcp.tool(annotations=READ_ONLY)
+def list_support_families(
+    code: Annotated[str | None, Field(description="One family, e.g. 'PP-02'")] = None,
+    system: Annotated[SupportSystem | None, Field(description="Only families for this system")] = None,
+) -> dict[str, Any]:
+    """The 57 KH MEP support families (CT trays, PP pipes, DT ducts, CN conduits, MS multi-service, EQ equipment,
+    SB seismic bracing, FX fixings): what each is, its mount (ceiling / floor types are placed along runs by
+    revit_place_supports; wall, riser, rack, surface, equipment, bracing and fixing types are placed by hand) and
+    its parameters. No Revit needed."""
+    return _lib(support_families.summary, code, system)
+
+
+@mcp.tool(annotations=MODIFIES)
+async def revit_create_support_families(
+    codes: Annotated[list[str] | None, Field(description="e.g. ['CT-01', 'PP-02']; omit = all 57")] = None,
+    folder: Annotated[str | None, Field(description="Where to save the .rfa files; omit = %LOCALAPPDATA%\\KH-Elec\\families\\Revit <version>")] = None,
+    template_path: Annotated[str | None, Field(description="Metric Generic Model.rft; found automatically")] = None,
+    load: bool = True,
+) -> Any:
+    """Build the KH support families in Revit as parametric Generic Model families (.rfa, with KH shared
+    parameters for schedules) and load them into the model. About a minute for all 57; returns the ones that
+    failed or did not flex. CHANGES THE MODEL (loads families; confirmed in Revit)."""
+    return await _revit(revit.call("create_support_families", _args(codes=codes, folder=folder, template_path=template_path, load=load)))
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def revit_list_support_families() -> Any:
+    """KH support families loaded in the open model, and the ones not loaded yet."""
+    return await _revit(revit.call("list_support_families"))
 
 
 @mcp.tool(annotations=MODIFIES)
