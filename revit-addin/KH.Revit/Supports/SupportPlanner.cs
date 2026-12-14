@@ -31,6 +31,7 @@ namespace KH.Revit.Supports
         public SupportPoint Root;    // a tier of a multi-tier support: the lowest tier, which carries the rods
         public List<SupportPoint> Tiers = new List<SupportPoint>();   // on the lowest tier: the tiers above it
         public bool IsTier => Root != null;
+        public bool WallMissing;     // mount = wall, but no wall found near enough: a hanger instead
 
         /// <summary>Wall bracket arm: from the wall, under the run, 50 mm past its far side (mm).</summary>
         public double ArmMm => Mm(WallGapFt + WidthFt + UnitUtils.ConvertToInternalUnits(50, UnitTypeId.Millimeters));
@@ -308,16 +309,26 @@ namespace KH.Revit.Supports
             public bool Trapeze;
         }
 
+        /// <summary>Forced wall brackets: the nearest wall within this distance of the side of the run (m).</summary>
+        public const double ForcedWallSearchM = 3.0;
+
         /// <summary>
-        /// The supports of each run. stack = true: a tray / rectangular duct run directly above another one shares its
+        /// The supports of each run. mount: auto (wall bracket where a wall is within wallGapM, else hanger), ceiling
+        /// (always hangers), wall (always wall brackets on the nearest wall within ForcedWallSearchM). stack = true: a tray / rectangular duct run directly above another one shares its
         /// supports (one multi-tier support: common rods from the structure to the lowest tier, a channel under each
         /// tier), and the upper run gets more supports only where its own spacing needs them.
         /// </summary>
         public static List<HostPlan> Plan(Document doc, IEnumerable<Element> hosts, Dictionary<string, List<SupportRule>> rules,
-                                          View3D view, bool links, double maxRodM, double? wallGapM = null, bool stack = true)
+                                          View3D view, bool links, double maxRodM, double? wallGapM = null, bool stack = true,
+                                          string mount = "auto")
         {
             var up = new Ray(doc, StructureCategories, links);
             var down = new Ray(doc, FloorCategories, links);
+            mount = (mount ?? "auto").Trim().ToLowerInvariant();
+            if (mount != "auto" && mount != "ceiling" && mount != "wall")
+                throw new CommandException("mount: auto (default), ceiling or wall.");
+            if (mount == "ceiling") wallGapM = null;                  // hangers everywhere, even beside a wall
+            if (mount == "wall") wallGapM = ForcedWallSearchM;        // a wall bracket wherever a wall can be reached
             var side = wallGapM.HasValue ? new Ray(doc, WallCategories, links) : null;
             var maxRod = Ft(maxRodM * 1000);
             var wallGap = Ft((wallGapM ?? 0) * 1000);
@@ -365,6 +376,7 @@ namespace KH.Revit.Supports
                 foreach (var m in SupportRules.Fill(plan.LengthM, plan.Rule.SpacingM, plan.Rule.EndM, anchors.Select(a => a.M)))
                 {
                     var pt = MakePoint(run, m, side, wallGap);
+                    pt.WallMissing = mount == "wall" && !pt.Wall;
                     var root = anchors.FirstOrDefault(a => Math.Abs(a.M - m) < 1e-9).Root;
                     if (root != null && !pt.Wall) { pt.Root = root; root.Tiers.Add(pt); }
                     else if (run.Trapeze && !pt.Wall) roots.Add(pt);
@@ -378,6 +390,12 @@ namespace KH.Revit.Supports
                 var below = new XYZ(p.Center.X, p.Center.Y, p.Bottom.Z - Ft(5));
                 var d = down.Nearest(below, -XYZ.BasisZ, maxRod);
                 if (d.HasValue) p.FloorZ = below.Z - d.Value;
+            }
+            foreach (var plan in plans.Where(x => x.Points.Any(p => p.WallMissing)))
+            {
+                plan.Status = "no wall";
+                plan.Message = $"{plan.Points.Count(p => p.WallMissing)} support(s) found no wall within {ForcedWallSearchM:0.#} m of the side " +
+                               "of the run: hangers from the ceiling there";
             }
             foreach (var plan in plans.Where(x => x.Points.Any(p => p.NoStructure)))
             {

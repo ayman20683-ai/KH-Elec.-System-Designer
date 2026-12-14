@@ -15,7 +15,8 @@ namespace KH.Revit.Commands
         const string ArgsHelp = "args: element_ids? | view? (active view) | all? (model) | else the selection; systems? [duct, pipe, tray, conduit]; " +
                                 "include_links? (look for slabs / beams / walls in linked models, default true); max_rod_m? (default 6); " +
                                 "wall_brackets? (default true: a run whose side is within wall_gap_m of a wall gets a wall bracket, not a hanger); " +
-                                "wall_gap_m? (default 0.3); stack_tiers? (default true: trays / rectangular ducts stacked right above each other " +
+                                "wall_gap_m? (default 0.3); mount? (auto = default: wall bracket beside a wall, else hanger; " +
+                                "ceiling = always hangers; wall = always wall brackets on the nearest wall within 3 m); stack_tiers? (default true: trays / rectangular ducts stacked right above each other " +
                                 "share one multi-tier support); project?; " +
                                 "rules? {system: [{max_size_mm?, match?, spacing_m, end_m?}]} to override the saved spacing for this call";
 
@@ -101,7 +102,7 @@ namespace KH.Revit.Commands
             SupportPlanner.Plan(ctx.Doc, SupportPlanner.Targets(ctx), RulesFor(ctx), view,
                                 ctx.Bool("include_links", true), ctx.Double("max_rod_m") ?? 6,
                                 ctx.Bool("wall_brackets", true) ? Math.Max(0, ctx.Double("wall_gap_m") ?? 0.3) : (double?)null,
-                                ctx.Bool("stack_tiers", true));
+                                ctx.Bool("stack_tiers", true), ctx.Str("mount", "auto"));
 
         /// <summary>The saved rules, with any system replaced by args.rules {system: [{max_size_mm?, match?, spacing_m, end_m?}]}.</summary>
         static Dictionary<string, List<SupportRule>> RulesFor(CommandContext ctx)
@@ -130,6 +131,7 @@ namespace KH.Revit.Commands
                 no_structure = g.Sum(p => p.Points.Count(x => x.NoStructure)),
                 wall_brackets = g.Sum(p => p.Points.Count(x => x.Wall)),
                 upper_tiers = g.Sum(p => p.Points.Count(x => x.IsTier)),
+                no_wall = g.Sum(p => p.Points.Count(x => x.WallMissing)),
                 skipped_runs = g.Count(p => p.Status == "skipped"),
                 rules = g.Where(p => p.Rule != null).Select(p => p.Rule.Describe + " [" + p.Rule.Source + "]").Distinct().ToList(),
             });

@@ -874,16 +874,20 @@ class SupportRuleIn(BaseModel):
 
 WallBrackets = Annotated[bool, Field(description="A run whose side is within wall_gap_m of a wall gets a wall bracket "
                                                 "(arm out of the wall), not a hanger from the slab")]
+Mount = Annotated[Literal["auto", "ceiling", "wall"], Field(
+    description="auto (default): wall bracket where a wall is within wall_gap_m, hanger elsewhere; ceiling: always hangers "
+                "from the slab; wall: always wall brackets on the nearest wall within 3 m (hanger where there is none). "
+                "Use ceiling / wall only when the user asks to force it")]
 StackTiers = Annotated[bool, Field(description="Trays / rectangular ducts stacked right above each other share one "
                                               "multi-tier support (common rods to the lowest tier, a channel per tier)")]
 WallGap = Annotated[float, Field(ge=0, le=3, description="Wall face to the side of the run, m, for a wall bracket")]
 
 
 def _support_args(element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules=None,
-                  wall_brackets=True, wall_gap_m=0.3, stack_tiers=True, **extra):
+                  wall_brackets=True, wall_gap_m=0.3, stack_tiers=True, mount="auto", **extra):
     return _args(element_ids=element_ids, view=view or None, all=all_elements or None, systems=systems,
                  include_links=include_links, max_rod_m=max_rod_m, wall_brackets=wall_brackets, wall_gap_m=wall_gap_m,
-                 stack_tiers=stack_tiers,
+                 stack_tiers=stack_tiers, mount=mount,
                  project=project,
                  rules={k: [r.model_dump(exclude_none=True) for r in v] for k, v in rules.items()} if rules else None,
                  **extra)
@@ -939,12 +943,13 @@ async def revit_preview_supports(
     wall_brackets: WallBrackets = True,
     wall_gap_m: WallGap = 0.3,
     stack_tiers: StackTiers = True,
+    mount: Mount = "auto",
 ) -> Any:
     """MEP supports PREVIEW in Revit: supports per run and per system, rule used, rod length from the slab / beam /
     ceiling above to the underside of each run, wall brackets where a wall is close beside the run, runs with no
     structure above, runs skipped (vertical, curved, too short). Changes nothing."""
     return await _revit(revit.call("preview_supports", _support_args(
-        element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules, wall_brackets, wall_gap_m, stack_tiers)))
+        element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules, wall_brackets, wall_gap_m, stack_tiers, mount)))
 
 
 @mcp.tool(annotations=MODIFIES)
@@ -960,6 +965,7 @@ async def revit_place_supports(
     wall_brackets: WallBrackets = True,
     wall_gap_m: WallGap = 0.3,
     stack_tiers: StackTiers = True,
+    mount: Mount = "auto",
     kh_families: Annotated[bool, Field(description="Use the KH support families (CT-01 trays, DT-01 / DT-05 ducts, PP-01 pipes, "
                                                    "CN-03 conduits; by a wall CT-02, DT-06, PP-05); build them first with "
                                                    "revit_create_support_families")] = False,
@@ -976,7 +982,7 @@ async def revit_place_supports(
     conduits. Run revit_preview_supports first and tell the user the count and the spacing rules (say which are
     project defaults, not code values). CHANGES THE MODEL (confirmed in Revit, one undo)."""
     return await _revit(revit.call("place_supports", _support_args(
-        element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules, wall_brackets, wall_gap_m, stack_tiers,
+        element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules, wall_brackets, wall_gap_m, stack_tiers, mount,
         kh_families=kh_families or None, family_types=family_types, family_type=family_type,
         width_parameter=width_parameter, rod_parameter=rod_parameter, replace=replace)))
 

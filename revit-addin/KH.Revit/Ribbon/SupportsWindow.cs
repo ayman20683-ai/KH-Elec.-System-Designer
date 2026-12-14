@@ -29,6 +29,13 @@ namespace KH.Revit.Ribbon
         };
         readonly CheckBox _wall = new CheckBox { Content = "Wall bracket (not a hanger) when a wall is within", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
         readonly TextBox _wallGap = new TextBox { Text = "0.3", Width = 50 };
+        readonly ComboBox _mount = new ComboBox { Width = 430 };
+        static readonly (string Value, string Label)[] Mounts =
+        {
+            ("auto", "Auto: wall bracket beside a wall, hanger from the ceiling elsewhere (default)"),
+            ("ceiling", "Always hang from the ceiling / slab (no wall brackets)"),
+            ("wall", "Always wall brackets (nearest wall within 3 m; hanger where there is none)"),
+        };
         readonly CheckBox _stack = new CheckBox { Content = "Trays / ducts stacked above each other: one multi-tier support (common rods, a channel per tier)", IsChecked = true };
         readonly TextBox _widthParam = new TextBox { Text = "Width", Width = 120 };
         readonly TextBox _rodParam = new TextBox { Text = "Rod Length", Width = 120 };
@@ -126,6 +133,10 @@ namespace KH.Revit.Ribbon
                        "KH families set their own parameters (KH Width, KH Service OD, KH Rod Length / KH Leg Height).",
                 Foreground = Brushes.Gray, FontSize = 11, TextWrapping = TextWrapping.Wrap,
             });
+            foreach (var (value, label) in Mounts) _mount.Items.Add(new ComboBoxItem { Content = label, Tag = value });
+            _mount.SelectedIndex = 0;
+            _mount.SelectionChanged += (s, e) => _wall.IsEnabled = _wallGap.IsEnabled = (string)((ComboBoxItem)_mount.SelectedItem).Tag == "auto";
+            root.Children.Add(Row(new TextBlock { Text = "Support type:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _mount));
             root.Children.Add(Row(_links));
             root.Children.Add(Row(_wall, new TextBlock { Text = " ", VerticalAlignment = VerticalAlignment.Center }, _wallGap,
                                   new TextBlock { Text = " m of the side of the run (rods are not hung there)", VerticalAlignment = VerticalAlignment.Center }));
@@ -228,6 +239,7 @@ namespace KH.Revit.Ribbon
                 ["wall_brackets"] = _wall.IsChecked == true,
                 ["wall_gap_m"] = wallGap,
                 ["stack_tiers"] = _stack.IsChecked == true,
+                ["mount"] = (string)((ComboBoxItem)_mount.SelectedItem).Tag,
                 ["replace"] = _replace.IsChecked == true,
                 ["project"] = _project,
                 ["rules"] = rules,
@@ -259,6 +271,7 @@ namespace KH.Revit.Ribbon
                     var v = p.Value;
                     lines.Add($"  {p.Name}: {v["supports"]} on {v["runs"]} run(s), {v["length_m"]} m" +
                               ((int)v["wall_brackets"] > 0 ? $", {v["wall_brackets"]} wall bracket(s)" : "") +
+                              ((int)v["no_wall"] > 0 ? $", {v["no_wall"]} with no wall within 3 m (hangers there)" : "") +
                               ((int)v["upper_tiers"] > 0 ? $", {v["upper_tiers"]} on a multi-tier support with the run below" : "") +
                               ((int)v["no_structure"] > 0 ? $", {v["no_structure"]} with no slab / beam above" : "") +
                               ((int)v["skipped_runs"] > 0 ? $", {v["skipped_runs"]} run(s) skipped (vertical, curved or too short)" : ""));
