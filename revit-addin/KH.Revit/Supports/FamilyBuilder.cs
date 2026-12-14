@@ -89,9 +89,8 @@ namespace KH.Revit.Supports
         public static string SharedParameterFile => Path.Combine(Paths.Root, "families", "KH_Supports_SharedParameters.txt");
 
         /// <summary>The KH shared parameter definitions (app.SharedParametersFilename must be the KH file).</summary>
-        static Dictionary<string, ExternalDefinition> SharedDefinitions(Application app, IEnumerable<(string Name, ForgeTypeId Spec)> wanted)
+        static Dictionary<string, ExternalDefinition> SharedDefinitions(DefinitionFile defFile, IEnumerable<(string Name, ForgeTypeId Spec)> wanted)
         {
-            var defFile = app.OpenSharedParameterFile() ?? throw new CommandException("Cannot open " + SharedParameterFile);
             var group = defFile.Groups.get_Item(SharedGroup) ?? defFile.Groups.Create(SharedGroup);
             var result = new Dictionary<string, ExternalDefinition>();
             foreach (var (name, spec) in wanted)
@@ -138,14 +137,17 @@ namespace KH.Revit.Supports
             try
             {
                 app.SharedParametersFilename = file;
-                var shared = SharedDefinitions(app, wanted);
                 foreach (var r in recipes)
                 {
                     var res = new Result { Code = (string)r["code"], Family = (string)r["name"] };
                     try
                     {
                         res.File = Path.Combine(folder, res.Family + ".rfa");
+                        // definitions belong to the open definition file: open it for each family and keep it alive
+                        var defFile = app.OpenSharedParameterFile() ?? throw new CommandException("Cannot open " + file);
+                        var shared = SharedDefinitions(defFile, wanted);
                         new Builder(app, r, lib, shared, res).Build(template, res.File);
+                        GC.KeepAlive(defFile);
                         res.Status = res.Warnings.Count == 0 ? "ok" : "built with warnings";
                     }
                     catch (Exception ex)
@@ -386,7 +388,9 @@ namespace KH.Revit.Supports
                 var a = axis == 'x'
                     ? new[] { new XYZ(at, -3, 0), new XYZ(at, 3, 0) }
                     : new[] { new XYZ(-3, at, 0), new XYZ(3, at, 0) };
-                return _doc.FamilyCreate.NewReferencePlane(a[0], a[1], XYZ.BasisZ, _plan);
+                var rp = _doc.FamilyCreate.NewReferencePlane(a[0], a[1], XYZ.BasisZ, _plan);
+                _doc.Regenerate();   // a new plane has no geometric reference until the document is regenerated
+                return rp;
             }
 
             /// <summary>A reference plane at sign x distance-parameter from the centre plane, held by a labelled dimension.</summary>
@@ -405,7 +409,15 @@ namespace KH.Revit.Supports
                 var refs = new ReferenceArray();
                 refs.Append(center.GetReference());
                 refs.Append(rp.GetReference());
-                var dim = _doc.FamilyCreate.NewDimension(_plan, line, refs);
+                Dimension dim = null;
+                Exception last = null;
+                foreach (var view in new[] { _plan, axis == 'x' ? _front : _side }.Distinct())
+                {
+                    try { dim = _doc.FamilyCreate.NewDimension(view, line, refs); break; }
+                    catch (Exception ex) { last = ex; }
+                }
+                if (dim == null) throw new CommandException($"cannot dimension plane {rp.Name}: {last?.Message}");
+                _doc.Regenerate();
                 dim.FamilyLabel = fp;
                 _planes[key] = rp;
                 return rp;
@@ -463,8 +475,15 @@ namespace KH.Revit.Supports
                 foreach (var (c, axis, normal) in new[] { (x[0], 'x', -1), (x[1], 'x', 1), (y[0], 'y', -1), (y[1], 'y', 1) })
                 {
                     if (c.Param == null) continue;
-                    var plane = PlaneFor(axis, c.Sign, c.Param, c.Ft);
-                    Align(e, plane, axis, normal, c.Ft);
+                    try
+                    {
+                        var plane = PlaneFor(axis, c.Sign, c.Param, c.Ft);
+                        Align(e, plane, axis, normal, c.Ft);
+                    }
+                    catch (Exception ex)
+                    {
+                        _res.Warnings.Add($"{axis} face at {N(Mm(c.Ft))} mm does not follow {c.Param.Definition.Name}: {ex.Message}");
+                    }
                 }
             }
 
