@@ -70,16 +70,21 @@ def box(x, y, z, mat="steel"):
     return {"shape": "box", "x": list(x), "y": list(y), "z": list(z), "mat": mat}
 
 
+def rod(x="0", y="0", z=("0", L), d=10, mat="steel"):
+    """A round threaded rod: centre (x, y), from z[0] up to z[1]."""
+    return {"shape": "rod", "x": x, "y": y, "z": list(z), "d": d, "mat": mat}
+
+
 def mx(part):
     """Mirror across the YZ plane (x -> -x)."""
     q = dict(part)
-    q["x"] = [neg(part["x"][1]), neg(part["x"][0])]
+    q["x"] = neg(part["x"]) if part["shape"] == "rod" else [neg(part["x"][1]), neg(part["x"][0])]
     return q
 
 
 def my(part):
     q = dict(part)
-    q["y"] = [neg(part["y"][1]), neg(part["y"][0])]
+    q["y"] = neg(part["y"]) if part["shape"] == "rod" else [neg(part["y"][1]), neg(part["y"][0])]
     return q
 
 
@@ -119,9 +124,9 @@ def trapeze_bar(w=W, ext=100, sec=41):
 
 
 def hanger_rods(w=W, rc=50, bottom=-49, top=L):
-    rod = box([half(w, rc - 5), half(w, rc + 5)], sym(5), [mm(bottom), top])
+    r = rod(half(w, rc), "0", [mm(bottom), top])
     nut = box([half(w, rc - 12), half(w, rc + 12)], sym(12), [mm(bottom), mm(bottom + 8)], "fixing")
-    return both_x(rod) + both_x(nut)
+    return both_x(r) + both_x(nut)
 
 
 def trapeze(w=W):
@@ -158,7 +163,7 @@ def ring_hanger(t=5, band=15, ears=True, swivel=False, rod_gap=5):
         parts += both_x(box([half(C, t), half(C, t + 12)], sym(10), [half(C, -4), half(C, 4)], "fixing"))
     nut_h = 24 if swivel else 10
     parts.append(box(sym(12 if swivel else 8), sym(12 if swivel else 8), [top, plus(C, t + nut_h)], "fixing"))
-    parts.append(box(sym(5), sym(5), [plus(C, t + nut_h), L]))
+    parts.append(rod(z=[plus(C, t + nut_h), L]))
     return parts
 
 
@@ -191,14 +196,14 @@ def shoe():
 
 
 def anchor_rod(top="0"):
-    return [box(sym(5), sym(5), [neg(L), top]),
+    return [rod(z=[neg(L), top]),
             box(sym(12), sym(12), [neg(L), neg(plus(L, -8))], "fixing")]
 
 
 def eq_corner_rods():
-    rod = box([half(W, 45), half(W, 55)], [half(LG, -105), half(LG, -95)], ["-49", L])
+    r = rod(half(W, 50), half(LG, -100), ["-49", L])
     nut = box([half(W, 38), half(W, 62)], [half(LG, -112), half(LG, -88)], ["-49", "-41"], "fixing")
-    return four(rod) + four(nut)
+    return four(r) + four(nut)
 
 
 # ------------------------------------------------------------------ the 57 families
@@ -221,7 +226,7 @@ def guard(parts):
     out = []
     for p in parts:
         q = dict(p)
-        if q["shape"] == "box":
+        if q["shape"] in ("box", "rod"):
             z = [swap.get(v, v) for v in q["z"]]
             if z[1] == L and (not is_num(z[0]) or float(z[0]) > -20):
                 z[1] = at_least(L, plus(z[0], 20))
@@ -254,20 +259,20 @@ def fam(code, title, group, systems, mount, params, parts, description, clamp=No
 def families():
     ct, pp, dt, cn = "Cable Tray & Ladder", "Pipe", "HVAC Duct", "Electrical Conduit"
     ms, eq, sb, fx = "Multi-Service", "Equipment & Vibration", "Seismic Bracing", "Structural Fixings"
-    rod = {L: 500}
+    rl = {L: 500}
     out = [
-        fam("CT-01", "Trapeze Support", ct, ["tray"], "ceiling", {**TRAY, **rod}, trapeze(),
+        fam("CT-01", "Trapeze Support", ct, ["tray"], "ceiling", {**TRAY, **rl}, trapeze(),
             "41x41 channel under the tray on two M10 drop rods."),
         fam("CT-02", "Cantilever Support", ct, ["tray"], "wall", {A: 450}, cantilever(),
             "Wall-mounted channel arm with a diagonal strut; the tray sits on the arm."),
-        fam("CT-03", "Single Rod Support", ct, ["tray"], "ceiling", {**TRAY, **rod},
+        fam("CT-03", "Single Rod Support", ct, ["tray"], "ceiling", {**TRAY, **rl},
             [trapeze_bar(ext=50)]
             + both_x(box([half(W, 45), half(W, 50)], sym(12.5), ["-41", plus(H, 65)]))
             + [box([neg(half(W, 50)), half(W, 50)], sym(12.5), [plus(H, 60), plus(H, 65)]),
                box(sym(12), sym(12), [plus(H, 65), plus(H, 73)], "fixing"),
-               box(sym(5), sym(5), [plus(H, 73), L])],
+               rod(z=[plus(H, 73), L])],
             "Channel under the tray hung from one centre rod through a strap bridle."),
-        fam("CT-04", "Multi-Tier Support", ct, ["tray"], "ceiling", {**TRAY, **rod, S: 300},
+        fam("CT-04", "Multi-Tier Support", ct, ["tray"], "ceiling", {**TRAY, **rl, S: 300},
             [trapeze_bar(), tier_bar()] + hanger_rods(),
             "Two channel tiers on common drop rods; KH Tier Spacing = underside of lower tray to underside of upper tray."),
         fam("CT-05", "Floor Mounted Support", ct, ["tray"], "floor", {**TRAY, G: 400}, floor_frame(),
@@ -279,18 +284,18 @@ def families():
         fam("CT-08", "Portal Frame Support", ct, ["tray"], "floor", {**TRAY, G: 400}, floor_frame(leg=80, ext=100.5, sec=41),
             "Floor portal frame, legs at the ends of the beam."),
 
-        fam("PP-01", "Clevis Hanger", pp, ["pipe"], "ceiling", {D: 88.9, **rod},
+        fam("PP-01", "Clevis Hanger", pp, ["pipe"], "ceiling", {D: 88.9, **rl},
             [ring("bottom", 6, (-20, 20))]
             + both_x(box([half(C), half(C, 6)], sym(20), [half(C), plus(C, 30)]))
             + [box([neg(half(C, 6)), half(C, 6)], sym(20), [plus(C, 30), plus(C, 36)]),
                box(sym(10), sym(10), [plus(C, 36), plus(C, 44)], "fixing"),
-               box(sym(5), sym(5), [plus(C, 44), L])],
+               rod(z=[plus(C, 44), L])],
             "Clevis around the pipe on one M10 rod.", clamp="pipe"),
-        fam("PP-02", "Split Ring Hanger", pp, ["pipe"], "ceiling", {D: 88.9, **rod}, ring_hanger(),
+        fam("PP-02", "Split Ring Hanger", pp, ["pipe"], "ceiling", {D: 88.9, **rl}, ring_hanger(),
             "Split ring clamp on one M10 rod.", clamp="pipe"),
-        fam("PP-03", "Swivel Ring Hanger", pp, ["pipe"], "ceiling", {D: 88.9, **rod}, ring_hanger(ears=False, swivel=True),
+        fam("PP-03", "Swivel Ring Hanger", pp, ["pipe"], "ceiling", {D: 88.9, **rl}, ring_hanger(ears=False, swivel=True),
             "Ring hanger with swivel nut on one M10 rod.", clamp="pipe"),
-        fam("PP-04", "Trapeze Pipe Support", pp, ["pipe"], "ceiling", {W: 400, **rod}, trapeze(),
+        fam("PP-04", "Trapeze Pipe Support", pp, ["pipe"], "ceiling", {W: 400, **rl}, trapeze(),
             "Channel on two rods carrying one or more pipes; KH Width = width of the pipe group."),
         fam("PP-05", "Wall Bracket Support", pp, ["pipe"], "wall", {A: 450}, cantilever(),
             "Wall-mounted channel arm with diagonal strut."),
@@ -306,9 +311,9 @@ def families():
             "Pipe on two rollers on a base plate, for thermal movement."),
         fam("PP-09", "Adjustable Floor Stand", pp, ["pipe"], "floor", {D: 88.9, G: 400}, floor_frame(w=D, leg=130, ext=150),
             "Floor stand frame under the pipe."),
-        fam("PP-10", "Insulated Pipe Support", pp, ["pipe"], "ceiling", {D: 140, **rod},
+        fam("PP-10", "Insulated Pipe Support", pp, ["pipe"], "ceiling", {D: 140, **rl},
             [ring("full", 5, (-15, 15)), ring("bottom", 4, (-75, 75), "fixing", gap=5)]
-            + [box(sym(8), sym(8), [plus(C, 5), plus(C, 15)], "fixing"), box(sym(5), sym(5), [plus(C, 15), L])],
+            + [box(sym(8), sym(8), [plus(C, 5), plus(C, 15)], "fixing"), rod(z=[plus(C, 15), L])],
             "Clamp around the insulation with a protection shield; KH Service OD = outside of the insulation.",
             clamp="pipe"),
         fam("PP-11", "Guide Support", pp, ["pipe"], "rack", {D: 88.9},
@@ -324,14 +329,14 @@ def families():
         fam("DT-02", "L-Bracket Hanger", dt, ["duct"], "ceiling", {**DUCT, L: 800},
             both_x(box([half(W), half(W, 4)], sym(25), [plus(H, -120), plus(H, -40)], "fixing"))
             + both_x(box([half(W), half(W, 60)], sym(25), [plus(H, -44), plus(H, -40)], "fixing"))
-            + both_x(box([half(W, 40), half(W, 50)], sym(5), [plus(H, -52), L]))
+            + both_x(rod(half(W, 45), "0", [plus(H, -52), L]))
             + both_x(box([half(W, 33), half(W, 57)], sym(12), [plus(H, -52), plus(H, -44)], "fixing")),
             "Angle brackets fixed to the duct sides, hung on two rods."),
         fam("DT-03", "Z-Bracket Hanger", dt, ["duct"], "ceiling", {**DUCT, L: 800},
             both_x(box([half(W), half(W, 60)], sym(25), [plus(H, -44), plus(H, -40)], "fixing"))
             + both_x(box([half(W), half(W, 4)], sym(25), ["-4", plus(H, -40)], "fixing"))
             + both_x(box([half(W, -30), half(W, 4)], sym(25), ["-4", "0"], "fixing"))
-            + both_x(box([half(W, 40), half(W, 50)], sym(5), [plus(H, -52), L]))
+            + both_x(rod(half(W, 45), "0", [plus(H, -52), L]))
             + both_x(box([half(W, 33), half(W, 57)], sym(12), [plus(H, -52), plus(H, -44)], "fixing")),
             "Z brackets taking the duct bottom corners, hung on two rods."),
         fam("DT-04", "Strap Hanger", dt, ["duct"], "ceiling", {**DUCT, L: 800},
@@ -339,7 +344,7 @@ def families():
             + both_x(box([half(W), half(W, 1.5)], sym(12.5), ["-1.5", L]))
             + both_x(box([half(W, 1.5), half(W, 9.5)], sym(4), [half(H, -4), half(H, 4)], "fixing")),
             "Galvanised straps under and up the sides of the duct, screwed to it."),
-        fam("DT-05", "Circular Duct Clamp", dt, ["duct"], "ceiling", {D: 315, **rod}, ring_hanger(t=8, band=20),
+        fam("DT-05", "Circular Duct Clamp", dt, ["duct"], "ceiling", {D: 315, **rl}, ring_hanger(t=8, band=20),
             "Ring clamp around a round duct on one M10 rod.", clamp="duct"),
         fam("DT-06", "Wall Mounted Support", dt, ["duct"], "wall", {A: 700}, cantilever(),
             "Wall-mounted arm with diagonal strut."),
@@ -360,19 +365,19 @@ def families():
             + both_x(box([half(C, 2.5), half(C, 28)], sym(10), ["0", "2.5"]))
             + both_x(box([half(C, 12), half(C, 20)], sym(4), ["-25", "4"], "fixing")),
             "Two-hole saddle on the surface.", clamp="conduit"),
-        fam("CN-03", "Single Rod Hanger", cn, ["conduit"], "ceiling", {D: 25, **rod}, ring_hanger(t=3, band=10),
+        fam("CN-03", "Single Rod Hanger", cn, ["conduit"], "ceiling", {D: 25, **rl}, ring_hanger(t=3, band=10),
             "Ring clamp on one M10 rod.", clamp="conduit"),
-        fam("CN-04", "Conduit Trapeze", cn, ["conduit"], "ceiling", {W: 300, **rod}, trapeze(),
+        fam("CN-04", "Conduit Trapeze", cn, ["conduit"], "ceiling", {W: 300, **rl}, trapeze(),
             "Channel on two rods for a group of conduits; KH Width = width of the group."),
-        fam("CN-05", "Strut Mounted Clamp", cn, ["conduit"], "ceiling", {W: 300, D: 25, **rod},
+        fam("CN-05", "Strut Mounted Clamp", cn, ["conduit"], "ceiling", {W: 300, D: 25, **rl},
             trapeze() + [ring("top", 2.5, (-10, 10))],
             "Channel on two rods with a strut clamp over the conduit.", clamp="conduit"),
         fam("CN-06", "Vertical Conduit Support", cn, ["conduit"], "riser", {D: 25, WD: 150, BS: 1500}, round_riser(t=3),
             "Clamps on wall brackets for a vertical conduit.", clamp="conduit"),
 
-        fam("MS-01", "Combined Trapeze", ms, ["duct", "pipe", "tray", "conduit"], "ceiling", {W: 900, **rod}, trapeze(),
+        fam("MS-01", "Combined Trapeze", ms, ["duct", "pipe", "tray", "conduit"], "ceiling", {W: 900, **rl}, trapeze(),
             "One trapeze for several services; KH Width = width of the group."),
-        fam("MS-02", "Multi-Level Support", ms, ["duct", "pipe", "tray", "conduit"], "ceiling", {W: 900, S: 400, **rod},
+        fam("MS-02", "Multi-Level Support", ms, ["duct", "pipe", "tray", "conduit"], "ceiling", {W: 900, S: 400, **rl},
             [trapeze_bar(), tier_bar()] + hanger_rods(),
             "Two-level trapeze for several services."),
         fam("MS-03", "Modular Portal Frame", ms, ["duct", "pipe", "tray", "conduit"], "floor", {W: 900, G: 500},
@@ -382,15 +387,15 @@ def families():
             floor_frame(leg=80, ext=100.5, tiers=(S,)),
             "Two-level floor rack."),
 
-        fam("EQ-01", "Suspended FCU Support", eq, [], "equipment", {**EQUIP, **rod},
+        fam("EQ-01", "Suspended FCU Support", eq, [], "equipment", {**EQUIP, **rl},
             [box([neg(half(W, 100)), half(W, 100)], [half(LG, -120.5), half(LG, -79.5)], ["-41", "0"])]
             + [my(box([neg(half(W, 100)), half(W, 100)], [half(LG, -120.5), half(LG, -79.5)], ["-41", "0"]))]
             + eq_corner_rods(),
             "Two channels under the unit on four rods (origin at the centre of the underside of the unit)."),
         fam("EQ-02", "Spring Hanger", eq, [], "equipment", {L: 800},
-            [box(sym(5), sym(5), ["0", "120"]), box(sym(45), sym(45), ["120", "128"]),
+            [rod(z=["0", "120"]), box(sym(45), sym(45), ["120", "128"]),
              box(sym(30), sym(30), ["128", "292"], "fixing"), box(sym(45), sym(45), ["292", "300"]),
-             box(sym(5), sym(5), ["300", L])],
+             rod(z=["300", L])],
             "Spring isolation hanger on the rod (origin at the attachment on top of the unit; KH Rod Length up to the structure)."),
         fam("EQ-03", "Anti-Vibration Pad", eq, [], "equipment", dict(EQUIP),
             four(box([half(W, -100), half(W, -20)], [half(LG, -100), half(LG, -20)], ["-30", "0"], "rubber")),
@@ -443,7 +448,7 @@ def families():
         fam("FX-04", "Beam Clamp", fx, [], "fixing", {L: 300, FT: 15},
             [box(sym(30), sym(20), ["-25", "0"]), box(["25", "35"], sym(20), ["-25", plus(FT, 10)]),
              box(["5", "35"], sym(20), [FT, plus(FT, 10)])]
-            + [box(sym(5), sym(5), [neg(L), "-25"]), box(sym(12), sym(12), [neg(L), neg(plus(L, -8))], "fixing")],
+            + [rod(z=[neg(L), "-25"]), box(sym(12), sym(12), [neg(L), neg(plus(L, -8))], "fixing")],
             "Clamp on the beam flange with the rod below (origin at the underside of the flange)."),
         fam("FX-05", "Cast-in Channel", fx, [], "fixing", {L: 300, LG: 300},
             [box([neg(half(LG)), half(LG)], sym(20), ["0", "30"]), box(sym(15), sym(10), ["5", "15"], "fixing")]
@@ -457,7 +462,7 @@ def families():
         fam("FX-07", "Purlin Clamp", fx, [], "fixing", {L: 300, FT: 8},
             [box(sym(25), sym(15), ["-20", "0"]), box(["-30", "-20"], sym(15), ["-20", plus(FT, 8)]),
              box(["-30", "-5"], sym(15), [FT, plus(FT, 8)])]
-            + [box(sym(5), sym(5), [neg(L), "-20"]), box(sym(12), sym(12), [neg(L), neg(plus(L, -8))], "fixing")],
+            + [rod(z=[neg(L), "-20"]), box(sym(12), sym(12), [neg(L), neg(plus(L, -8))], "fixing")],
             "Clamp on a purlin flange with the rod below."),
         fam("FX-08", "Direct Fastening", fx, [], "fixing", {L: 300},
             [box(sym(3), sym(3), ["0", "30"], "fixing"), box(sym(15), sym(15), ["-5", "0"])] + anchor_rod("-5"),
@@ -476,7 +481,8 @@ def main(path: str) -> None:
                  "(41x41 channel, M10 rod); check the real hardware against the project specification and "
                  "the manufacturer's data. Units mm; X across the run, Y along it, Z up.",
         "clamp_lists": CLAMP_LISTS,
-        "defaults": {"tray": "CT-01", "duct": "DT-01", "duct_round": "DT-05", "pipe": "PP-01", "conduit": "CN-03"},
+        "defaults": {"tray": "CT-01", "duct": "DT-01", "duct_round": "DT-05", "pipe": "PP-01", "conduit": "CN-03",
+                     "tray_wall": "CT-02", "duct_wall": "DT-06", "pipe_wall": "PP-05", "conduit_wall": "PP-05"},
         "families": families(),
     }
     Path(path).write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

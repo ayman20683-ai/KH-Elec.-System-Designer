@@ -152,7 +152,9 @@
 4. **Place supports**: بيحطهم في transaction واحدة (Undo واحد). الدكت المستطيل والـ trays بياخدوا trapeze (channel وتحته الـ run و 2 rod)، والمواسير والـ conduits بياخدوا rod واحد.
 5. **Export supports to Excel**: كل سبورت برقم الـ run والسيستم والمقاس وطول الـ rod والمنسوب، والإجمالي لكل سيستم (عدد وأطوال rods).
 
-طول الـ rod بيتحسب من أول بلاطة أو سقف أو كمرة فوق الـ run (حتى لو في linked model) لحد تحته. لو مالقاش حاجة في حدود 6 متر بيحط rod قصير 300 mm وتعليق `rod=none` عشان تراجعه.
+طول الـ rod بيتحسب من أول بلاطة (Floor) أو Roof أو كمرة (Structural Framing) أو Ceiling فوق الـ run، حتى لو في linked model، لحد تحته. لو مالقاش حاجة في حدود 6 متر بيحط rod قصير 300 mm وتعليق `rod=none` عشان تراجعه. البحث بيتعمل في 3D view مؤقت من غير view template ولا section box، عشان الـ links والبلاطات تكون ظاهرة.
+
+**Wall brackets:** لو فيه حيطة جنب الـ run والمسافة بين وش الحيطة وجنب الـ run أقل من أو تساوي 0.3 m (تقدر تغيّرها في الشباك)، البرنامج بيحط wall bracket بدل الـ hanger: دراع من الحيطة تحت الـ run، طوله = المسافة + عرض الـ run + 50 mm. الفاميليز الافتراضية: CT-02 للـ trays، و DT-06 للدكت، و PP-05 للمواسير والـ conduits، أو تختار غيرها من صفوف "… by a wall". التعليق بيبقى `on=wall arm=…`. ولو عايز hangers بس، شيل علامة الاختيار.
 
 **المسافات:**
 - الـ **Conduits** من الـ NEC 2017: EMT و IMC و RMC كل 3 متر وفي حدود 900 mm من كل علبة (358.30(A)، 342.30، 344.30)، والـ PVC من Table 352.30 حسب المقاس.
@@ -163,7 +165,8 @@
 - الأنواع: CT (trays) و PP (مواسير) و DT (دكت) و CN (conduits) و MS (multi-service) و EQ (معدات) و SB (seismic bracing) و FX (fixings)، بنفس الأسامي اللي في المكتبة (مثلاً `KH_PP_01_Clevis_Hanger`).
 - الفاميلي parametric: `KH Width` و `KH Height` و `KH Service OD` و `KH Rod Length` و `KH Leg Height` و `KH Arm Length` ... كلها shared parameters تقدر تعملها schedule. الكلامب بيختار مقاسه لوحده من `KH Service OD` (`KH Clamp Size`).
 - في الشباك تختار فاميلي لكل سيستم (trays، دكت مستطيل، دكت دائري، مواسير، conduits)؛ الافتراضي CT-01 و DT-01 و DT-05 و PP-01 و CN-03. أنواع الـ floor (CT-05، CT-08، DT-07، PP-09، MS-03، MS-04) البرنامج بيحسبلها `KH Leg Height` لحد الأرض اللي تحت.
-- أنواع الحيطة والـ risers والـ racks والمعدات والـ bracing والـ fixings بتتحط باليد (Generic Model عادي)، مش أوتوماتيك على الـ runs.
+- أنواع الحيطة (CT-02، DT-06، PP-05) البرنامج بيستخدمها للـ wall brackets لوحده. والـ risers والـ racks والمعدات والـ bracing والـ fixings بتتحط باليد (Generic Model عادي)، مش أوتوماتيك على الـ runs.
+- الـ rods دائرية (M10). في الـ trapeze، الـ rod فاميلي nested اسمها `KH_Rod_M10` ومقفولة على reference planes، فبتمشي مع `KH Width`.
 - الشكل schematic زي المكتبة (channel 41×41، rod M10): راجع الهاردوير الحقيقي من كتالوج المورّد ومواصفات المشروع.
 - لو فاميلي معيّنة طلع عليها warning ("did not flex" أو "cannot lock")، البرنامج بيقولك اسمها؛ ابعتلي الرسالة.
 

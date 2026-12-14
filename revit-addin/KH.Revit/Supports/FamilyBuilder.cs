@@ -26,6 +26,9 @@ namespace KH.Revit.Supports
     ///    parameters; their X / Y faces that follow a parameter are aligned and locked to reference planes held at
     ///    that distance from the centre planes by labelled dimensions.
     ///  - clamps (rings) have one extrusion per listed size; the one that fits the service OD is visible.
+    ///  - rods are round. A rod at a fixed centre is a circle extruded up; a rod whose centre follows a parameter
+    ///    (the two rods of a trapeze follow KH Width) is a nested KH_Rod_M10 family whose centre planes are
+    ///    aligned and locked to reference planes, and whose KH Rod Bottom / Top follow the host's formulas.
     /// </summary>
     public static class FamilyBuilder
     {
@@ -134,6 +137,21 @@ namespace KH.Revit.Supports
             if (!File.Exists(file)) File.WriteAllText(file, "", Encoding.Unicode);
             var old = app.SharedParametersFilename;
             var results = new List<Result>();
+            // the nested round rod families, one per diameter used by a rod whose centre follows a parameter
+            var rods = new Dictionary<double, string>();
+            var rodErrors = new Dictionary<double, string>();
+            foreach (var d in recipes.SelectMany(r => r["parts"].Children<JObject>())
+                         .Where(p => (string)p["shape"] == "rod" && !(IsFixed((string)p["x"]) && IsFixed((string)p["y"])))
+                         .Select(p => (double?)p["d"] ?? 10).Distinct())
+            {
+                try
+                {
+                    var path = Path.Combine(folder, RodFamilyName(d) + ".rfa");
+                    Builder.BuildRod(app, template, path, d);
+                    rods[d] = path;
+                }
+                catch (Exception ex) { rodErrors[d] = ex.Message; }
+            }
             try
             {
                 app.SharedParametersFilename = file;
@@ -146,7 +164,7 @@ namespace KH.Revit.Supports
                         // definitions belong to the open definition file: open it for each family and keep it alive
                         var defFile = app.OpenSharedParameterFile() ?? throw new CommandException("Cannot open " + file);
                         var shared = SharedDefinitions(defFile, wanted);
-                        new Builder(app, r, lib, shared, res).Build(template, res.File);
+                        new Builder(app, r, lib, shared, res, rods, rodErrors).Build(template, res.File);
                         GC.KeepAlive(defFile);
                         res.Status = res.Warnings.Count == 0 ? "ok" : "built with warnings";
                     }
@@ -166,6 +184,13 @@ namespace KH.Revit.Supports
             return results;
         }
 
+        public const string RodBottom = "KH Rod Bottom", RodTop = "KH Rod Top";
+
+        static string RodFamilyName(double d) => "KH_Rod_M" + d.ToString("0.#", CultureInfo.InvariantCulture);
+
+        static bool IsFixed(string coord) =>
+            coord == null || double.TryParse(coord.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+
         // ------------------------------------------------------------ one family
 
         sealed class Builder
@@ -174,6 +199,8 @@ namespace KH.Revit.Supports
             readonly JObject _r, _lib;
             readonly Dictionary<string, ExternalDefinition> _shared;
             readonly Result _res;
+            readonly Dictionary<double, string> _rodFiles, _rodErrors;
+            readonly Dictionary<double, FamilySymbol> _rodSymbols = new Dictionary<double, FamilySymbol>();
             Document _doc;
             FamilyManager _fm;
             View _plan, _front, _side;
@@ -186,9 +213,55 @@ namespace KH.Revit.Supports
             List<double> _clampSizes;
             int _n;
 
-            public Builder(Application app, JObject r, JObject lib, Dictionary<string, ExternalDefinition> shared, Result res)
+            public Builder(Application app, JObject r, JObject lib, Dictionary<string, ExternalDefinition> shared, Result res,
+                           Dictionary<double, string> rodFiles, Dictionary<double, string> rodErrors)
             {
-                _app = app; _r = r; _lib = lib; _shared = shared; _res = res;
+                _app = app; _r = r; _lib = lib; _shared = shared; _res = res; _rodFiles = rodFiles; _rodErrors = rodErrors;
+            }
+
+            /// <summary>The nested round rod: a circle at the origin extruded from KH Rod Bottom up to KH Rod Top.</summary>
+            public static void BuildRod(Application app, string template, string path, double dMm)
+            {
+                var doc = app.NewFamilyDocument(template);
+                try
+                {
+                    using (var t = new Transaction(doc, "KH rod"))
+                    {
+                        t.Start();
+                        var units = doc.GetUnits();
+                        units.SetFormatOptions(SpecTypeId.Length, new FormatOptions(UnitTypeId.Millimeters));
+                        doc.SetUnits(units);
+                        var cat = Category.GetCategory(doc, BuiltInCategory.OST_GenericModel);
+                        if (cat != null && doc.OwnerFamily.FamilyCategory?.Id != cat.Id) doc.OwnerFamily.FamilyCategory = cat;
+                        var fm = doc.FamilyManager;
+                        if (fm.CurrentType == null) fm.NewType("Standard");
+                        var bottom = fm.AddParameter(RodBottom, GroupTypeId.Constraints, SpecTypeId.Length, true);
+                        var top = fm.AddParameter(RodTop, GroupTypeId.Constraints, SpecTypeId.Length, true);
+                        fm.Set(bottom, 0.0);
+                        fm.Set(top, Ft(500));
+                        var size = fm.AddParameter("KH Rod Size", GroupTypeId.IdentityData, SpecTypeId.String.Text, false);
+                        fm.Set(size, "M" + N(dMm));
+                        var sk = SketchPlane.Create(doc, Plane.CreateByNormalAndOrigin(XYZ.BasisZ, XYZ.Zero));
+                        var caa = new CurveArrArray();
+                        caa.Append(Loop(Circle(XYZ.Zero, Ft(dMm) / 2, XYZ.BasisX, XYZ.BasisY)));
+                        var e = doc.FamilyCreate.NewExtrusion(true, caa, sk, Ft(500));
+                        e.StartOffset = 0;
+                        e.EndOffset = Ft(500);
+                        fm.AssociateElementParameterToFamilyParameter(e.get_Parameter(BuiltInParameter.EXTRUSION_START_PARAM), bottom);
+                        fm.AssociateElementParameterToFamilyParameter(e.get_Parameter(BuiltInParameter.EXTRUSION_END_PARAM), top);
+                        var matId = Material.Create(doc, "KH Support Steel");
+                        var m = (Material)doc.GetElement(matId);
+                        m.Color = Colors["steel"];
+                        m.SurfaceForegroundPatternColor = Colors["steel"];
+                        e.get_Parameter(BuiltInParameter.MATERIAL_ID_PARAM)?.Set(matId);
+                        t.Commit();
+                    }
+                    doc.SaveAs(path, new SaveAsOptions { OverwriteExistingFile = true, MaximumBackups = 1 });
+                }
+                finally
+                {
+                    doc.Close(false);
+                }
             }
 
             static double Ft(double mm) => UnitUtils.ConvertToInternalUnits(mm, UnitTypeId.Millimeters);
@@ -434,6 +507,7 @@ namespace KH.Revit.Supports
                     case "cyl": Cylinder(part); break;
                     case "strut": Strut(part); break;
                     case "brace": Brace(part); break;
+                    case "rod": Rod(part); break;
                     default: throw new CommandException("Unknown shape " + part["shape"]);
                 }
             }
@@ -585,6 +659,96 @@ namespace KH.Revit.Supports
                     Finish(e, part);
                     _fm.AssociateElementParameterToFamilyParameter(e.get_Parameter(BuiltInParameter.IS_VISIBLE_PARAM), _visible[i]);
                 }
+            }
+
+            /// <summary>A round rod, vertical from z[0] to z[1].</summary>
+            void Rod(JObject part)
+            {
+                var d = (double?)part["d"] ?? 10;
+                var x = Coord((string)part["x"], 'x');
+                var y = Coord((string)part["y"], 'y');
+                var z = ((JArray)part["z"]).Select(c => Coord((string)c, 'z')).ToArray();
+                var symbol = x.Param == null && y.Param == null ? null : RodSymbol(d);
+                if (symbol == null)
+                {
+                    // fixed centre (or no nested rod family): a circle extruded up from Z = 0
+                    var caa = new CurveArrArray();
+                    caa.Append(Loop(Circle(new XYZ(x.Ft, y.Ft, 0), Ft(d) / 2, XYZ.BasisX, XYZ.BasisY)));
+                    var e = _doc.FamilyCreate.NewExtrusion(true, caa, _skZ, Math.Max(z[1].Ft - z[0].Ft, Ft(1)));
+                    Extent(e, z[0], z[1]);
+                    Finish(e, part);
+                    return;
+                }
+                var inst = _doc.FamilyCreate.NewFamilyInstance(new XYZ(x.Ft, y.Ft, 0), symbol, Autodesk.Revit.DB.Structure.StructuralType.NonStructural);
+                _doc.Regenerate();
+                var pb = inst.LookupParameter(RodBottom) ?? throw new CommandException("the nested rod has no " + RodBottom);
+                var pt = inst.LookupParameter(RodTop) ?? throw new CommandException("the nested rod has no " + RodTop);
+                void SetEnd(Parameter p, (double Ft, int Sign, FamilyParameter Param) c)
+                {
+                    if (c.Param != null) _fm.AssociateElementParameterToFamilyParameter(p, c.Param);
+                    else p.Set(c.Ft);
+                }
+                // never let bottom and top cross while setting them
+                if (z[1].Ft > pb.AsDouble()) { SetEnd(pt, z[1]); SetEnd(pb, z[0]); }
+                else { SetEnd(pb, z[0]); SetEnd(pt, z[1]); }
+                _doc.Regenerate();
+                foreach (var (c, axis) in new[] { (x, 'x'), (y, 'y') })
+                {
+                    if (c.Param == null) continue;
+                    try
+                    {
+                        var plane = PlaneFor(axis, c.Sign, c.Param, c.Ft);
+                        AlignInstance(inst, plane, axis, c.Ft);
+                    }
+                    catch (Exception ex)
+                    {
+                        _res.Warnings.Add($"rod at {axis} = {N(Mm(c.Ft))} mm does not follow {c.Param.Definition.Name}: {ex.Message}");
+                    }
+                }
+            }
+
+            FamilySymbol RodSymbol(double d)
+            {
+                if (_rodSymbols.TryGetValue(d, out var s)) return s;
+                s = null;
+                if (_rodFiles.TryGetValue(d, out var path))
+                {
+                    try
+                    {
+                        _doc.LoadFamily(path, out Family family);
+                        if (family != null)
+                        {
+                            s = family.GetFamilySymbolIds().Select(id => _doc.GetElement(id)).OfType<FamilySymbol>().FirstOrDefault();
+                            if (s != null && !s.IsActive) s.Activate();
+                            _doc.Regenerate();
+                        }
+                    }
+                    catch (Exception ex) { _res.Warnings.Add($"cannot load the nested rod {Path.GetFileName(path)}: {ex.Message}"); }
+                }
+                else if (_rodErrors.TryGetValue(d, out var why))
+                    _res.Warnings.Add($"the nested rod family could not be built ({why}); rods are round but do not follow the width");
+                _rodSymbols[d] = s;
+                return s;
+            }
+
+            /// <summary>Align and lock the nested family's centre plane (Center Left/Right or Front/Back) to a reference plane.</summary>
+            void AlignInstance(FamilyInstance inst, ReferencePlane plane, char axis, double at)
+            {
+                var type = axis == 'x' ? FamilyInstanceReferenceType.CenterLeftRight : FamilyInstanceReferenceType.CenterFrontBack;
+                var r = inst.GetReferences(type).FirstOrDefault()
+                        ?? throw new CommandException("the nested rod has no centre reference");
+                Exception last = null;
+                foreach (var view in new[] { _plan, axis == 'x' ? _front : _side }.Distinct())
+                {
+                    try
+                    {
+                        var a = _doc.FamilyCreate.NewAlignment(view, plane.GetReference(), r);
+                        a.IsLocked = true;
+                        return;
+                    }
+                    catch (Exception ex) { last = ex; }
+                }
+                throw new CommandException($"cannot lock it to {plane.Name}: {last?.Message}");
             }
 
             void Cylinder(JObject part)

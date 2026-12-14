@@ -13,7 +13,9 @@ namespace KH.Revit.Commands
     public static class SupportCommands
     {
         const string ArgsHelp = "args: element_ids? | view? (active view) | all? (model) | else the selection; systems? [duct, pipe, tray, conduit]; " +
-                                "include_links? (look for slabs / beams in linked models, default true); max_rod_m? (default 6); project?; " +
+                                "include_links? (look for slabs / beams / walls in linked models, default true); max_rod_m? (default 6); " +
+                                "wall_brackets? (default true: a run whose side is within wall_gap_m of a wall gets a wall bracket, not a hanger); " +
+                                "wall_gap_m? (default 0.3); project?; " +
                                 "rules? {system: [{max_size_mm?, match?, spacing_m, end_m?}]} to override the saved spacing for this call";
 
         public static void Register()
@@ -29,7 +31,8 @@ namespace KH.Revit.Commands
                 Name = "place_supports",
                 Description = "Place MEP supports along ducts, pipes, cable trays and conduits. " + ArgsHelp +
                               "; kh_families? (true = the KH support families: CT-01 trays, DT-01 / DT-05 rectangular / round ducts, PP-01 pipes, CN-03 conduits; " +
-                              "run create_support_families first); family_types? {tray|duct|duct_round|pipe|conduit: KH code like 'PP-02' or 'Family : Type'}; " +
+                              "near walls CT-02 trays, DT-06 ducts, PP-05 pipes and conduits; run create_support_families first); " +
+                              "family_types? {tray|duct|duct_round|pipe|conduit|tray_wall|duct_wall|pipe_wall|conduit_wall: KH code like 'PP-02' or 'Family : Type'}; " +
                               "family_type? (one 'Family : Type' for every system); omit all = simple Generic Model supports; " +
                               "width_parameter? / rod_parameter? (for your own families: default Width / Rod Length); replace? (remove this tool's earlier supports on these runs, default true)",
                 Modifies = true,
@@ -95,7 +98,8 @@ namespace KH.Revit.Commands
 
         static List<HostPlan> PlanIn(CommandContext ctx, View3D view) =>
             SupportPlanner.Plan(ctx.Doc, SupportPlanner.Targets(ctx), RulesFor(ctx), view,
-                                ctx.Bool("include_links", true), ctx.Double("max_rod_m") ?? 6);
+                                ctx.Bool("include_links", true), ctx.Double("max_rod_m") ?? 6,
+                                ctx.Bool("wall_brackets", true) ? Math.Max(0, ctx.Double("wall_gap_m") ?? 0.3) : (double?)null);
 
         /// <summary>The saved rules, with any system replaced by args.rules {system: [{max_size_mm?, match?, spacing_m, end_m?}]}.</summary>
         static Dictionary<string, List<SupportRule>> RulesFor(CommandContext ctx)
@@ -121,7 +125,8 @@ namespace KH.Revit.Commands
                 runs = g.Count(),
                 supports = g.Sum(p => p.Points.Count),
                 length_m = Math.Round(g.Sum(p => p.LengthM), 1),
-                no_structure = g.Sum(p => p.Points.Count(x => x.RodMm == null)),
+                no_structure = g.Sum(p => p.Points.Count(x => x.NoStructure)),
+                wall_brackets = g.Sum(p => p.Points.Count(x => x.Wall)),
                 skipped_runs = g.Count(p => p.Status == "skipped"),
                 rules = g.Where(p => p.Rule != null).Select(p => p.Rule.Describe + " [" + p.Rule.Source + "]").Distinct().ToList(),
             });
@@ -133,7 +138,9 @@ namespace KH.Revit.Commands
                 placed,
                 rows = plans.Take(300).Select(p => p.ToJson()).ToList(),
                 more_rows = Math.Max(0, plans.Count - 300),
-                note = "Rod = from the slab / beam above to the underside of the run. Conduit spacing is NEC 2017; " +
+                wall_brackets = plans.Sum(p => p.Points.Count(x => x.Wall)),
+                note = "Rod = from the slab / beam above to the underside of the run. Wall bracket = a wall within wall_gap_m of the side of the run " +
+                       "(arm = gap + run width + 50 mm). Conduit spacing is NEC 2017; " +
                        "tray, duct and pipe spacing are project defaults unless you saved your own rules.",
             };
         }
@@ -164,7 +171,7 @@ namespace KH.Revit.Commands
                     {
                         try
                         {
-                            var symbol = SymbolFor(symbols, plan);
+                            var symbol = SymbolFor(symbols, plan, p);
                             ids.Add(symbol == null
                                 ? SupportPlanner.PlaceShape(doc, plan, p)
                                 : SupportPlanner.PlaceFamily(doc, plan, p, symbol, widthParam, rodParam, missing));
@@ -187,10 +194,14 @@ namespace KH.Revit.Commands
             });
         }
 
-        static readonly string[] Keys = { "tray", "duct", "duct_round", "pipe", "conduit" };
+        static readonly string[] Keys = { "tray", "duct", "duct_round", "pipe", "conduit", "tray_wall", "duct_wall", "pipe_wall", "conduit_wall" };
 
-        static FamilySymbol SymbolFor(Dictionary<string, FamilySymbol> symbols, HostPlan plan)
+        static bool IsWallKey(string key) => key.EndsWith("_wall", StringComparison.Ordinal);
+
+        static FamilySymbol SymbolFor(Dictionary<string, FamilySymbol> symbols, HostPlan plan, SupportPoint p)
         {
+            if (p.Wall)
+                return symbols.TryGetValue(plan.System + "_wall", out var w) ? w : null;   // none: a simple wall bracket
             var key = plan.System == "duct" && plan.Round ? "duct_round" : plan.System;
             return symbols.TryGetValue(key, out var s) && s != null ? s
                  : key == "duct_round" && symbols.TryGetValue("duct", out var d) ? d : null;
@@ -218,26 +229,34 @@ namespace KH.Revit.Commands
             if (!string.IsNullOrWhiteSpace(one))
             {
                 var s = Resolve(one);
-                foreach (var k in Keys) result[k] = s;
+                foreach (var k in Keys.Where(k => !IsWallKey(k))) result[k] = s;
             }
             if (ctx.Bool("kh_families"))
             {
                 var defaults = (JObject)FamilyBuilder.Library()["defaults"];
-                foreach (var k in Keys) result[k] = Resolve((string)defaults[k]);
+                foreach (var k in Keys) result[k] = defaults[k] == null ? null : Resolve((string)defaults[k]);
             }
             if (ctx.Args?["family_types"] is JObject given)
                 foreach (var kv in given)
                 {
                     var key = kv.Key.ToLowerInvariant();
                     if (key.EndsWith("s") && key != "duct_round") key = key.TrimEnd('s');
+                    if (key.EndsWith("_walls")) key = key.Substring(0, key.Length - 1);
                     if (!result.ContainsKey(key)) throw new CommandException("family_types keys: " + string.Join(", ", Keys));
                     result[key] = Resolve((string)kv.Value);
                 }
             foreach (var kv in result.Where(kv => kv.Value != null))
             {
                 var mount = SupportPlanner.KhMount(kv.Value);
-                if (mount != null && mount != "ceiling" && mount != "floor")
-                    throw new CommandException($"{kv.Value.FamilyName} is a {mount} support: it is placed by hand, not along runs. " +
+                if (IsWallKey(kv.Key))
+                {
+                    if (mount != null && mount != "wall")
+                        throw new CommandException($"{kv.Key}: {kv.Value.FamilyName} is a {mount} support; near walls use a wall bracket (CT-02, DT-06, PP-05).");
+                }
+                else if (mount != null && mount != "ceiling" && mount != "floor")
+                    throw new CommandException($"{kv.Value.FamilyName} is a {mount} support: " +
+                                               (mount == "wall" ? $"give it as {kv.Key}_wall (used where a run is close to a wall). "
+                                                                : "it is placed by hand, not along runs. ") +
                                                "Along runs: ceiling (hangers, trapezes) or floor (stands, frames) types.");
             }
             return result;
@@ -291,15 +310,20 @@ namespace KH.Revit.Commands
                    ?? (fam == null ? symbols.FirstOrDefault(s => string.Equals(s.FamilyName, type, StringComparison.OrdinalIgnoreCase)) : null);
         }
 
-        /// <summary>Choices for the window: the KH families loaded (value = code), then other family types (value = 'Family : Type').</summary>
-        internal static List<(string Label, string Value)> FamilyOptions(Document doc)
+        /// <summary>
+        /// Choices for the window: the KH families loaded (value = code; mount ceiling / floor / wall), then other family
+        /// types (value = 'Family : Type', mount null).
+        /// </summary>
+        internal static List<(string Label, string Value, string Mount)> FamilyOptions(Document doc)
         {
             var kh = FamilyBuilder.Loaded(doc);
-            var list = kh.Where(kv => SupportPlanner.KhMount(kv.Value) == "ceiling" || SupportPlanner.KhMount(kv.Value) == "floor")
-                .OrderBy(kv => kv.Key)
-                .Select(kv => ($"{kv.Key}  {kv.Value.FamilyName.Replace('_', ' ')}  [{SupportPlanner.KhMount(kv.Value)}]", kv.Key)).ToList();
+            var list = kh.Select(kv => (Symbol: kv.Value, Code: kv.Key, Mount: SupportPlanner.KhMount(kv.Value)))
+                .Where(x => x.Mount == "ceiling" || x.Mount == "floor" || x.Mount == "wall")
+                .OrderBy(x => x.Code)
+                .Select(x => ($"{x.Code}  {x.Symbol.FamilyName.Replace('_', ' ')}  [{x.Mount}]", x.Code, x.Mount)).ToList();
             var khNames = new HashSet<string>(kh.Values.Select(s => s.FamilyName));
-            list.AddRange(SupportFamilyTypes(doc).Where(t => !khNames.Contains(t.Split(new[] { " : " }, StringSplitOptions.None)[0])).Select(t => (t, t)));
+            list.AddRange(SupportFamilyTypes(doc).Where(t => !khNames.Contains(t.Split(new[] { " : " }, StringSplitOptions.None)[0]))
+                                                 .Select(t => (t, t, (string)null)));
             return list;
         }
 
@@ -333,11 +357,17 @@ namespace KH.Revit.Commands
                 var pt = (e.Location as LocationPoint)?.Point ?? e.get_BoundingBox(null)?.Min;
                 double.TryParse(SupportPlanner.Field(comment, "rod"), System.Globalization.NumberStyles.Float,
                                 System.Globalization.CultureInfo.InvariantCulture, out var rod);
+                var arm = SupportPlanner.Field(comment, "arm");
+                var leg = SupportPlanner.Field(comment, "leg");
+                object rodCell = rod > 0 ? (object)rod
+                    : arm != null ? "wall bracket, arm " + arm + " mm"
+                    : leg != null ? "floor stand, leg " + leg + " mm"
+                    : "no structure found";
                 rows.Add(new List<object>
                 {
                     e.Id.Id(), SupportPlanner.Field(comment, "system"), host,
                     run == null ? "(run deleted)" : RevitUtil.TypeName(doc, run),
-                    SupportPlanner.Field(comment, "size"), rod > 0 ? (object)rod : "no structure found",
+                    SupportPlanner.Field(comment, "size"), rodCell,
                     (run as MEPCurve)?.ReferenceLevel?.Name,
                     e is FamilyInstance fi ? fi.Symbol.FamilyName + " : " + fi.Symbol.Name : "KH simple support",
                     pt == null ? null : (object)Math.Round(pt.X * 304.8), pt == null ? null : (object)Math.Round(pt.Y * 304.8),

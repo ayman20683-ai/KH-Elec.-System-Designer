@@ -19,7 +19,7 @@ from typing import Any
 
 from .calculations import CalcError, _load
 
-SHAPES = ("box", "ring", "cyl", "strut", "brace")
+SHAPES = ("box", "ring", "cyl", "strut", "brace", "rod")
 MATERIALS = ("steel", "fixing", "concrete", "resin", "rubber")
 
 
@@ -235,7 +235,8 @@ def check_family(fam: dict[str, Any], lib: dict[str, Any] | None = None) -> list
             continue
         if part.get("mat", "steel") not in MATERIALS:
             errors.append(f"{where}: unknown material {part.get('mat')}")
-        axes = {"box": "xyz", "ring": "z" if part.get("axis") == "z" else "y", "cyl": "y", "strut": "y", "brace": ""}[shape]
+        axes = {"box": "xyz", "ring": "z" if part.get("axis") == "z" else "y", "cyl": "y", "strut": "y", "brace": "",
+                "rod": "z"}[shape]
         for axis in axes:
             pair = part.get(axis)
             if not pair or len(pair) != 2:
@@ -259,6 +260,15 @@ def check_family(fam: dict[str, Any], lib: dict[str, Any] | None = None) -> list
                 a, b = num(s[0], "s", where), num(s[1], "s", where)
                 if a is not None and b is not None and not b - a > 0.5:
                     errors.append(f"{where}: s from {a:g} to {b:g} mm")
+        if shape == "rod":
+            # a round rod: centre (x, y), vertical from z[0] to z[1], diameter d
+            for axis in "xy":
+                if not isinstance(part.get(axis), str):
+                    errors.append(f"{where}: needs {axis} (the rod centre)")
+                else:
+                    num(part[axis], axis, where)
+            if not isinstance(part.get("d"), (int, float)) or part["d"] <= 0:
+                errors.append(f"{where}: needs d (rod diameter, mm)")
         if shape == "strut" and len(part.get("pts", [])) != 2:
             errors.append(f"{where}: needs pts [[x, z], [x, z]]")
     if fam.get("clamp") and fam["clamp"].get("list") not in lib.get("clamp_lists", {}):

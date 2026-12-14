@@ -61,7 +61,11 @@
   "duct": "DT-01",
   "duct_round": "DT-05",
   "pipe": "PP-01",
-  "conduit": "CN-03"
+  "conduit": "CN-03",
+  "tray_wall": "CT-02",
+  "duct_wall": "DT-06",
+  "pipe_wall": "PP-05",
+  "conduit_wall": "PP-05"
  },
  "families": [
   {
@@ -97,35 +101,25 @@
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "KH Width / 2 + 45 mm",
-      "KH Width / 2 + 55 mm"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "KH Width / 2 + 50 mm",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-(KH Width / 2 + 55 mm)",
-      "-(KH Width / 2 + 45 mm)"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "-(KH Width / 2 + 50 mm)",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -334,19 +328,14 @@
      "mat": "fixing"
     },
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "KH Height + 73 mm",
       "if(KH Rod Length > KH Height + 73 mm + 20 mm, KH Rod Length, KH Height + 73 mm + 20 mm)"
      ],
+     "d": 10,
      "mat": "steel"
     }
    ],
@@ -405,35 +394,25 @@
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "KH Width / 2 + 45 mm",
-      "KH Width / 2 + 55 mm"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "KH Width / 2 + 50 mm",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-(KH Width / 2 + 55 mm)",
-      "-(KH Width / 2 + 45 mm)"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "-(KH Width / 2 + 50 mm)",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -856,35 +835,25 @@
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "KH Width / 2 + 45 mm",
-      "KH Width / 2 + 55 mm"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "KH Width / 2 + 50 mm",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-(KH Width / 2 + 55 mm)",
-      "-(KH Width / 2 + 45 mm)"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "-(KH Width / 2 + 50 mm)",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -1120,19 +1089,14 @@
      "mat": "fixing"
     },
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "KH Clamp Size + 44 mm",
       "if(KH Rod Length > KH Clamp Size + 44 mm + 20 mm, KH Rod Length, KH Clamp Size + 44 mm + 20 mm)"
      ],
+     "d": 10,
      "mat": "steel"
     }
    ],
@@ -1222,19 +1186,14 @@
      "mat": "fixing"
     },
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "KH Clamp Size + 15 mm",
       "if(KH Rod Length > KH Clamp Size + 15 mm + 20 mm, KH Rod Length, KH Clamp Size + 15 mm + 20 mm)"
      ],
+     "d": 10,
      "mat": "steel"
     }
    ],
@@ -1292,19 +1251,14 @@
      "mat": "fixing"
     },
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "KH Clamp Size + 29 mm",
       "if(KH Rod Length > KH Clamp Size + 29 mm + 20 mm, KH Rod Length, KH Clamp Size + 29 mm + 20 mm)"
      ],
+     "d": 10,
      "mat": "steel"
     }
    ],
@@ -1349,35 +1303,25 @@
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "KH Width / 2 + 45 mm",
-      "KH Width / 2 + 55 mm"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "KH Width / 2 + 50 mm",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-(KH Width / 2 + 55 mm)",
-      "-(KH Width / 2 + 45 mm)"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "-(KH Width / 2 + 50 mm)",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -1938,19 +1882,14 @@
      "mat": "fixing"
     },
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "KH Clamp Size + 15 mm",
       "if(KH Rod Length > KH Clamp Size + 15 mm + 20 mm, KH Rod Length, KH Clamp Size + 15 mm + 20 mm)"
      ],
+     "d": 10,
      "mat": "steel"
     }
    ],
@@ -2202,35 +2141,25 @@
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "KH Width / 2 + 45 mm",
-      "KH Width / 2 + 55 mm"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "KH Width / 2 + 50 mm",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-(KH Width / 2 + 55 mm)",
-      "-(KH Width / 2 + 45 mm)"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "-(KH Width / 2 + 50 mm)",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -2352,35 +2281,25 @@
      "mat": "fixing"
     },
     {
-     "shape": "box",
-     "x": [
-      "KH Width / 2 + 40 mm",
-      "KH Width / 2 + 50 mm"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "KH Width / 2 + 45 mm",
+     "y": "0",
      "z": [
       "KH Height - 52 mm",
       "if(KH Rod Length > KH Height - 52 mm + 20 mm, KH Rod Length, KH Height - 52 mm + 20 mm)"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-(KH Width / 2 + 50 mm)",
-      "-(KH Width / 2 + 40 mm)"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "-(KH Width / 2 + 45 mm)",
+     "y": "0",
      "z": [
       "KH Height - 52 mm",
       "if(KH Rod Length > KH Height - 52 mm + 20 mm, KH Rod Length, KH Height - 52 mm + 20 mm)"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -2534,35 +2453,25 @@
      "mat": "fixing"
     },
     {
-     "shape": "box",
-     "x": [
-      "KH Width / 2 + 40 mm",
-      "KH Width / 2 + 50 mm"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "KH Width / 2 + 45 mm",
+     "y": "0",
      "z": [
       "KH Height - 52 mm",
       "if(KH Rod Length > KH Height - 52 mm + 20 mm, KH Rod Length, KH Height - 52 mm + 20 mm)"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-(KH Width / 2 + 50 mm)",
-      "-(KH Width / 2 + 40 mm)"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "-(KH Width / 2 + 45 mm)",
+     "y": "0",
      "z": [
       "KH Height - 52 mm",
       "if(KH Rod Length > KH Height - 52 mm + 20 mm, KH Rod Length, KH Height - 52 mm + 20 mm)"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -2782,19 +2691,14 @@
      "mat": "fixing"
     },
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "KH Clamp Size + 18 mm",
       "if(KH Rod Length > KH Clamp Size + 18 mm + 20 mm, KH Rod Length, KH Clamp Size + 18 mm + 20 mm)"
      ],
+     "d": 10,
      "mat": "steel"
     }
    ],
@@ -3538,19 +3442,14 @@
      "mat": "fixing"
     },
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "KH Clamp Size + 13 mm",
       "if(KH Rod Length > KH Clamp Size + 13 mm + 20 mm, KH Rod Length, KH Clamp Size + 13 mm + 20 mm)"
      ],
+     "d": 10,
      "mat": "steel"
     }
    ],
@@ -3595,35 +3494,25 @@
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "KH Width / 2 + 45 mm",
-      "KH Width / 2 + 55 mm"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "KH Width / 2 + 50 mm",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-(KH Width / 2 + 55 mm)",
-      "-(KH Width / 2 + 45 mm)"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "-(KH Width / 2 + 50 mm)",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -3697,35 +3586,25 @@
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "KH Width / 2 + 45 mm",
-      "KH Width / 2 + 55 mm"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "KH Width / 2 + 50 mm",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-(KH Width / 2 + 55 mm)",
-      "-(KH Width / 2 + 45 mm)"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "-(KH Width / 2 + 50 mm)",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -3964,35 +3843,25 @@
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "KH Width / 2 + 45 mm",
-      "KH Width / 2 + 55 mm"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "KH Width / 2 + 50 mm",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-(KH Width / 2 + 55 mm)",
-      "-(KH Width / 2 + 45 mm)"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "-(KH Width / 2 + 50 mm)",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -4085,35 +3954,25 @@
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "KH Width / 2 + 45 mm",
-      "KH Width / 2 + 55 mm"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "KH Width / 2 + 50 mm",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-(KH Width / 2 + 55 mm)",
-      "-(KH Width / 2 + 45 mm)"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "-(KH Width / 2 + 50 mm)",
+     "y": "0",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -4426,67 +4285,47 @@
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "KH Width / 2 + 45 mm",
-      "KH Width / 2 + 55 mm"
-     ],
-     "y": [
-      "KH Length / 2 - 105 mm",
-      "KH Length / 2 - 95 mm"
-     ],
+     "shape": "rod",
+     "x": "KH Width / 2 + 50 mm",
+     "y": "KH Length / 2 - 100 mm",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-(KH Width / 2 + 55 mm)",
-      "-(KH Width / 2 + 45 mm)"
-     ],
-     "y": [
-      "KH Length / 2 - 105 mm",
-      "KH Length / 2 - 95 mm"
-     ],
+     "shape": "rod",
+     "x": "-(KH Width / 2 + 50 mm)",
+     "y": "KH Length / 2 - 100 mm",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "KH Width / 2 + 45 mm",
-      "KH Width / 2 + 55 mm"
-     ],
-     "y": [
-      "-(KH Length / 2 - 95 mm)",
-      "-(KH Length / 2 - 105 mm)"
-     ],
+     "shape": "rod",
+     "x": "KH Width / 2 + 50 mm",
+     "y": "-(KH Length / 2 - 100 mm)",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-(KH Width / 2 + 55 mm)",
-      "-(KH Width / 2 + 45 mm)"
-     ],
-     "y": [
-      "-(KH Length / 2 - 95 mm)",
-      "-(KH Length / 2 - 105 mm)"
-     ],
+     "shape": "rod",
+     "x": "-(KH Width / 2 + 50 mm)",
+     "y": "-(KH Length / 2 - 100 mm)",
      "z": [
       "-49",
       "KH Rod Length"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -4572,19 +4411,14 @@
    },
    "parts": [
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "0",
       "120"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -4636,19 +4470,14 @@
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "300",
       "if(KH Rod Length > 300 + 20 mm, KH Rod Length, 300 + 20 mm)"
      ],
+     "d": 10,
      "mat": "steel"
     }
    ],
@@ -5444,19 +5273,14 @@
      "mat": "fixing"
     },
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
       "50"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -5510,19 +5334,14 @@
      "mat": "fixing"
     },
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
       "30"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -5576,19 +5395,14 @@
      "mat": "resin"
     },
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
       "85"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -5675,19 +5489,14 @@
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
       "-25"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -5758,19 +5567,14 @@
      "mat": "fixing"
     },
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
       "15"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -5972,19 +5776,14 @@
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
       "-20"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -6054,19 +5853,14 @@
      "mat": "steel"
     },
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
       "-5"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {
@@ -6120,19 +5914,14 @@
      "mat": "fixing"
     },
     {
-     "shape": "box",
-     "x": [
-      "-5",
-      "5"
-     ],
-     "y": [
-      "-5",
-      "5"
-     ],
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
      "z": [
       "-(if(KH Rod Length > 60 mm, KH Rod Length, 60 mm))",
       "5"
      ],
+     "d": 10,
      "mat": "steel"
     },
     {

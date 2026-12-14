@@ -26,7 +26,7 @@ def test_every_recipe_builds_at_its_defaults():
         assert f["mount"] in ("ceiling", "floor", "wall", "riser", "rack", "surface", "equipment", "bracing", "fixing")
     for key, code in lib["defaults"].items():
         f = next(f for f in fams if f["code"] == code)
-        assert f["mount"] == "ceiling"
+        assert f["mount"] == ("wall" if key.endswith("_wall") else "ceiling")
 
 
 def test_groups_match_the_reference_library():
@@ -66,10 +66,34 @@ def test_rods_and_legs_never_turn_inside_out():
             if name in values:
                 values[name] = 0.0
         for p in f["parts"]:
-            if p["shape"] == "box":
+            if p["shape"] in ("box", "rod"):
                 z = [sf.split_sign(c) for c in p["z"]]
                 lo, hi = (s * sf.evaluate(c, values) for s, c in z)
                 assert hi > lo, (f["code"], p["z"])
+
+
+def test_wall_defaults_are_wall_brackets():
+    lib = sf.library()
+    mounts = {f["code"]: f["mount"] for f in lib["families"]}
+    for key, code in lib["defaults"].items():
+        assert mounts[code] == ("wall" if key.endswith("_wall") else "ceiling"), (key, code)
+
+
+def test_rods_are_round():
+    """Every hanger rod is a round rod part (no square rods), M10 by default."""
+    lib = sf.library()
+    rods = [(f["code"], p) for f in lib["families"] for p in f["parts"] if p["shape"] == "rod"]
+    assert len(rods) > 40
+    assert all(p["d"] == 10 for _, p in rods)
+    ct01 = [p for c, p in rods if c == "CT-01"]
+    assert sorted(p["x"] for p in ct01) == ["-(KH Width / 2 + 50 mm)", "KH Width / 2 + 50 mm"]
+    # no 10 x 10 mm square box left from the old rods
+    for f in lib["families"]:
+        for p in f["parts"]:
+            if p["shape"] == "box":
+                assert not (p["x"] == ["-5", "5"] and p["y"] == ["-5", "5"]), f["code"]
+    bad = {"code": "T", "params": {}, "parts": [{"shape": "rod", "x": "0", "z": ["0", "10"]}]}
+    assert any("needs y" in e for e in sf.check_family(bad, lib))
 
 
 async def test_list_tool():

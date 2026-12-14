@@ -14,20 +14,24 @@ namespace KH.Revit.Ribbon
     public sealed class SupportsWindow : Window
     {
         const string Simple = "KH simple support (Generic Model, no family needed)";
+        const string SimpleWall = "KH simple wall bracket (Generic Model, no family needed)";
         readonly Autodesk.Revit.UI.UIApplication _uiapp;
         readonly string _project;
         readonly RadioButton _scopeSel, _scopeView, _scopeAll;
         readonly Dictionary<string, CheckBox> _systems = new Dictionary<string, CheckBox>();
         readonly Dictionary<string, ObservableCollection<SupportRule>> _rules = new Dictionary<string, ObservableCollection<SupportRule>>();
         readonly Dictionary<string, ComboBox> _families = new Dictionary<string, ComboBox>();
-        readonly Func<List<(string Label, string Value)>> _options;
+        readonly Func<List<(string Label, string Value, string Mount)>> _options;
         static readonly (string Key, string Label)[] FamilyRows =
         {
             ("tray", "Cable trays"), ("duct", "Rectangular ducts"), ("duct_round", "Round ducts"), ("pipe", "Pipes"), ("conduit", "Conduits"),
+            ("tray_wall", "Trays by a wall"), ("duct_wall", "Ducts by a wall"), ("pipe_wall", "Pipes by a wall"), ("conduit_wall", "Conduits by a wall"),
         };
+        readonly CheckBox _wall = new CheckBox { Content = "Wall bracket (not a hanger) when a wall is within", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
+        readonly TextBox _wallGap = new TextBox { Text = "0.3", Width = 50 };
         readonly TextBox _widthParam = new TextBox { Text = "Width", Width = 120 };
         readonly TextBox _rodParam = new TextBox { Text = "Rod Length", Width = 120 };
-        readonly CheckBox _links = new CheckBox { Content = "Look for slabs and beams in linked models too", IsChecked = true };
+        readonly CheckBox _links = new CheckBox { Content = "Look for slabs, beams and walls in linked models too", IsChecked = true };
         readonly CheckBox _replace = new CheckBox { Content = "Replace the KH supports already on these runs", IsChecked = true };
         readonly TextBox _maxRod = new TextBox { Text = "6", Width = 50 };
         readonly TextBlock _result = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8), FontSize = 13 };
@@ -35,7 +39,7 @@ namespace KH.Revit.Ribbon
 
         public JObject Args { get; private set; }
 
-        public SupportsWindow(Autodesk.Revit.UI.UIApplication uiapp, string project, int selected, Func<List<(string Label, string Value)>> options)
+        public SupportsWindow(Autodesk.Revit.UI.UIApplication uiapp, string project, int selected, Func<List<(string Label, string Value, string Mount)>> options)
         {
             _options = options;
             _uiapp = uiapp;
@@ -90,7 +94,7 @@ namespace KH.Revit.Ribbon
             // support type
             root.Children.Add(Heading("Support family per system"));
             var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             foreach (var (key, label) in FamilyRows)
             {
@@ -122,6 +126,8 @@ namespace KH.Revit.Ribbon
                 Foreground = Brushes.Gray, FontSize = 11, TextWrapping = TextWrapping.Wrap,
             });
             root.Children.Add(Row(_links));
+            root.Children.Add(Row(_wall, new TextBlock { Text = " ", VerticalAlignment = VerticalAlignment.Center }, _wallGap,
+                                  new TextBlock { Text = " m of the side of the run (rods are not hung there)", VerticalAlignment = VerticalAlignment.Center }));
             root.Children.Add(Row(new TextBlock { Text = "Longest rod (m):", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _maxRod,
                                   new TextBlock { Text = "   " }, _replace));
 
@@ -204,6 +210,11 @@ namespace KH.Revit.Ribbon
                 _result.Text = "Longest rod: a number of metres, e.g. 6.";
                 return null;
             }
+            if (!double.TryParse(_wallGap.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var wallGap) || wallGap < 0 || wallGap > 3)
+            {
+                _result.Text = "Wall distance: metres between 0 and 3, e.g. 0.3.";
+                return null;
+            }
             // the rules on screen are used as they are (saved or not)
             var rules = new JObject();
             foreach (var kv in _rules) rules[kv.Key] = new JArray(kv.Value.Select(r => r.ToJson()));
@@ -212,6 +223,8 @@ namespace KH.Revit.Ribbon
                 ["systems"] = new JArray(systems),
                 ["include_links"] = _links.IsChecked == true,
                 ["max_rod_m"] = maxRod,
+                ["wall_brackets"] = _wall.IsChecked == true,
+                ["wall_gap_m"] = wallGap,
                 ["replace"] = _replace.IsChecked == true,
                 ["project"] = _project,
                 ["rules"] = rules,
@@ -242,6 +255,7 @@ namespace KH.Revit.Ribbon
                 {
                     var v = p.Value;
                     lines.Add($"  {p.Name}: {v["supports"]} on {v["runs"]} run(s), {v["length_m"]} m" +
+                              ((int)v["wall_brackets"] > 0 ? $", {v["wall_brackets"]} wall bracket(s)" : "") +
                               ((int)v["no_structure"] > 0 ? $", {v["no_structure"]} with no slab / beam above" : "") +
                               ((int)v["skipped_runs"] > 0 ? $", {v["skipped_runs"]} run(s) skipped (vertical, curved or too short)" : ""));
                 }
@@ -257,10 +271,13 @@ namespace KH.Revit.Ribbon
             foreach (var (key, _) in FamilyRows)
             {
                 var combo = _families[key];
+                var wallRow = key.EndsWith("_wall", StringComparison.Ordinal);
                 var keep = (combo.SelectedItem as ComboBoxItem)?.Tag as string;
                 combo.Items.Clear();
-                combo.Items.Add(new ComboBoxItem { Content = Simple, Tag = null });
-                foreach (var (label, value) in options) combo.Items.Add(new ComboBoxItem { Content = label, Tag = value });
+                combo.Items.Add(new ComboBoxItem { Content = wallRow ? SimpleWall : Simple, Tag = null });
+                // wall rows: KH wall brackets only; the others: KH hangers / stands and your own families
+                foreach (var (label, value, mount) in options.Where(o => wallRow ? o.Mount == "wall" : o.Mount != "wall"))
+                    combo.Items.Add(new ComboBoxItem { Content = label, Tag = value });
                 var want = keep ?? (string)defaults[key];
                 var match = combo.Items.Cast<ComboBoxItem>().FirstOrDefault(i => i.Tag is string t && string.Equals(t, want, StringComparison.OrdinalIgnoreCase));
                 combo.SelectedItem = match ?? combo.Items[0];

@@ -872,9 +872,16 @@ class SupportRuleIn(BaseModel):
     source: str | None = Field(None, description="Where the value comes from, e.g. 'Project spec 23 05 29'")
 
 
-def _support_args(element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules=None, **extra):
+WallBrackets = Annotated[bool, Field(description="A run whose side is within wall_gap_m of a wall gets a wall bracket "
+                                                "(arm out of the wall), not a hanger from the slab")]
+WallGap = Annotated[float, Field(ge=0, le=3, description="Wall face to the side of the run, m, for a wall bracket")]
+
+
+def _support_args(element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules=None,
+                  wall_brackets=True, wall_gap_m=0.3, **extra):
     return _args(element_ids=element_ids, view=view or None, all=all_elements or None, systems=systems,
-                 include_links=include_links, max_rod_m=max_rod_m, project=project,
+                 include_links=include_links, max_rod_m=max_rod_m, wall_brackets=wall_brackets, wall_gap_m=wall_gap_m,
+                 project=project,
                  rules={k: [r.model_dump(exclude_none=True) for r in v] for k, v in rules.items()} if rules else None,
                  **extra)
 
@@ -926,12 +933,14 @@ async def revit_preview_supports(
     project: Annotated[str | None, Field(description="Project name, for its saved support rules")] = None,
     rules: Annotated[dict[SupportSystem, list[SupportRuleIn]] | None,
                      Field(description="Override the saved spacing for this call only")] = None,
+    wall_brackets: WallBrackets = True,
+    wall_gap_m: WallGap = 0.3,
 ) -> Any:
-    """MEP supports PREVIEW in Revit: supports per run and per system, rule used, rod length from the slab / beam
-    above to the underside of each run, runs with no structure above, runs skipped (vertical, curved, too short).
-    Changes nothing."""
+    """MEP supports PREVIEW in Revit: supports per run and per system, rule used, rod length from the slab / beam /
+    ceiling above to the underside of each run, wall brackets where a wall is close beside the run, runs with no
+    structure above, runs skipped (vertical, curved, too short). Changes nothing."""
     return await _revit(revit.call("preview_supports", _support_args(
-        element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules)))
+        element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules, wall_brackets, wall_gap_m)))
 
 
 @mcp.tool(annotations=MODIFIES)
@@ -944,9 +953,13 @@ async def revit_place_supports(
     max_rod_m: float = 6,
     project: str | None = None,
     rules: dict[SupportSystem, list[SupportRuleIn]] | None = None,
+    wall_brackets: WallBrackets = True,
+    wall_gap_m: WallGap = 0.3,
     kh_families: Annotated[bool, Field(description="Use the KH support families (CT-01 trays, DT-01 / DT-05 ducts, PP-01 pipes, "
-                                                   "CN-03 conduits); build them first with revit_create_support_families")] = False,
-    family_types: Annotated[dict[Literal["tray", "duct", "duct_round", "pipe", "conduit"], str] | None,
+                                                   "CN-03 conduits; by a wall CT-02, DT-06, PP-05); build them first with "
+                                                   "revit_create_support_families")] = False,
+    family_types: Annotated[dict[Literal["tray", "duct", "duct_round", "pipe", "conduit",
+                                         "tray_wall", "duct_wall", "pipe_wall", "conduit_wall"], str] | None,
                             Field(description="Per system: a KH code like 'PP-02' / 'CT-05', or 'Family : Type'")] = None,
     family_type: Annotated[str | None, Field(description="One 'Family : Type' for every system (origin at the top centre of the "
                                                          "support bar, X across the run); omit all = simple Generic Model supports")] = None,
@@ -958,7 +971,7 @@ async def revit_place_supports(
     conduits. Run revit_preview_supports first and tell the user the count and the spacing rules (say which are
     project defaults, not code values). CHANGES THE MODEL (confirmed in Revit, one undo)."""
     return await _revit(revit.call("place_supports", _support_args(
-        element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules,
+        element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules, wall_brackets, wall_gap_m,
         kh_families=kh_families or None, family_types=family_types, family_type=family_type,
         width_parameter=width_parameter, rod_parameter=rod_parameter, replace=replace)))
 

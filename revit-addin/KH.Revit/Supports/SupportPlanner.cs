@@ -21,6 +21,16 @@ namespace KH.Revit.Supports
         public double?[] StructureZ; // underside of the slab / beam above each rod, null = nothing found
         public double? FloorZ;       // top of the floor / beam below, for floor-standing supports
         public double PositionM;
+        public bool Wall;            // a wall close beside the run: a wall bracket instead of a hanger
+        public XYZ WallPoint;        // on the wall face, at the underside of the run
+        public XYZ WallOut;          // horizontal unit vector from the wall towards the run
+        public double WallGapFt;     // wall face to the side of the run
+
+        /// <summary>Wall bracket arm: from the wall, under the run, 50 mm past its far side (mm).</summary>
+        public double ArmMm => Mm(WallGapFt + WidthFt + UnitUtils.ConvertToInternalUnits(50, UnitTypeId.Millimeters));
+
+        /// <summary>A hanger that found no structure above (wall brackets need none).</summary>
+        public bool NoStructure => !Wall && RodMm == null;
 
         /// <summary>From the structure to the underside of the run (the longest rod), mm.</summary>
         public double? RodMm => StructureZ.All(z => z.HasValue)
@@ -60,7 +70,8 @@ namespace KH.Revit.Supports
             supports = Points.Count,
             rod_mm_min = Points.Select(p => p.RodMm).Where(r => r.HasValue).Select(r => r.Value).DefaultIfEmpty().Min(),
             rod_mm_max = Points.Select(p => p.RodMm).Where(r => r.HasValue).Select(r => r.Value).DefaultIfEmpty().Max(),
-            no_structure = Points.Count(p => p.RodMm == null),
+            no_structure = Points.Count(p => p.NoStructure),
+            wall_brackets = Points.Count(p => p.Wall),
             status = Status,
             message = Message,
         };
@@ -84,10 +95,69 @@ namespace KH.Revit.Supports
             { BuiltInCategory.OST_Conduit, "conduit" },
         };
 
+        // what a rod can hang from: slabs, roofs, beams, and ceilings modelled as the soffit
         static readonly BuiltInCategory[] StructureCategories =
         {
-            BuiltInCategory.OST_Floors, BuiltInCategory.OST_Roofs, BuiltInCategory.OST_StructuralFraming,
+            BuiltInCategory.OST_Floors, BuiltInCategory.OST_Roofs, BuiltInCategory.OST_StructuralFraming, BuiltInCategory.OST_Ceilings,
         };
+
+        // what a floor stand can stand on
+        static readonly BuiltInCategory[] FloorCategories =
+        {
+            BuiltInCategory.OST_Floors, BuiltInCategory.OST_Roofs, BuiltInCategory.OST_StructuralFraming, BuiltInCategory.OST_StructuralFoundation,
+        };
+
+        static readonly BuiltInCategory[] WallCategories = { BuiltInCategory.OST_Walls };
+
+        /// <summary>
+        /// Rays against some categories, in this model and (links = true) in loaded Revit links. The filter must let the
+        /// link instances through or nothing inside a link is ever hit; the category of each hit is then checked here,
+        /// in the link's own document for linked elements.
+        /// </summary>
+        sealed class Ray
+        {
+            readonly Document _doc;
+            readonly ReferenceIntersector _ri;
+            readonly HashSet<long> _cats;
+            readonly Dictionary<long, Document> _links = new Dictionary<long, Document>();
+
+            public Ray(Document doc, View3D view, BuiltInCategory[] cats, bool links)
+            {
+                _doc = doc;
+                _cats = new HashSet<long>(cats.Select(c => (long)c));
+                ElementFilter filter = new ElementMulticategoryFilter(cats.ToList());
+                if (links) filter = new LogicalOrFilter(filter, new ElementClassFilter(typeof(RevitLinkInstance)));
+                _ri = new ReferenceIntersector(filter, FindReferenceTarget.Face, view) { FindReferencesInRevitLinks = links };
+            }
+
+            /// <summary>Distance to the nearest face of the categories within max, or null.</summary>
+            public double? Nearest(XYZ from, XYZ dir, double max)
+            {
+                double? best = null;
+                IList<ReferenceWithContext> hits;
+                try { hits = _ri.Find(from, dir); }
+                catch (Exception) { return null; }
+                foreach (var h in hits)
+                {
+                    if (h.Proximity > max || h.Proximity < 1e-6 || (best.HasValue && h.Proximity >= best.Value)) continue;
+                    if (Matches(h.GetReference())) best = h.Proximity;
+                }
+                return best;
+            }
+
+            bool Matches(Reference r)
+            {
+                var e = _doc.GetElement(r.ElementId);
+                if (e is RevitLinkInstance link)
+                {
+                    if (r.LinkedElementId == ElementId.InvalidElementId) return false;
+                    var key = link.Id.Id();
+                    if (!_links.TryGetValue(key, out var linkDoc)) _links[key] = linkDoc = link.GetLinkDocument();
+                    e = linkDoc?.GetElement(r.LinkedElementId);
+                }
+                return e?.Category != null && _cats.Contains(e.Category.Id.Id());
+            }
+        }
 
         internal static double Ft(double mm) => UnitUtils.ConvertToInternalUnits(mm, UnitTypeId.Millimeters);
 
@@ -164,15 +234,17 @@ namespace KH.Revit.Supports
         }
 
         public static List<HostPlan> Plan(Document doc, IEnumerable<Element> hosts, Dictionary<string, List<SupportRule>> rules,
-                                          View3D view, bool links, double maxRodM)
+                                          View3D view, bool links, double maxRodM, double? wallGapM = null)
         {
-            ReferenceIntersector ray = null;
+            Ray up = null, down = null, side = null;
             if (view != null)
-                ray = new ReferenceIntersector(new ElementMulticategoryFilter(StructureCategories.ToList()), FindReferenceTarget.Face, view)
-                {
-                    FindReferencesInRevitLinks = links,
-                };
+            {
+                up = new Ray(doc, view, StructureCategories, links);
+                down = new Ray(doc, view, FloorCategories, links);
+                if (wallGapM.HasValue) side = new Ray(doc, view, WallCategories, links);
+            }
             var maxRod = Ft(maxRodM * 1000);
+            var wallGap = Ft((wallGapM ?? 0) * 1000);
             var plans = new List<HostPlan>();
             foreach (var e in hosts)
             {
@@ -210,24 +282,42 @@ namespace KH.Revit.Supports
                         WidthFt = w, HeightFt = h, Trapeze = trapeze, RodX = rodX, PositionM = m,
                         StructureZ = rodX.Select(x =>
                         {
-                            if (ray == null) return (double?)null;
+                            if (up == null) return (double?)null;
                             var from = new XYZ(c.X, c.Y, top + Ft(5)) + across * x;
-                            var hit = ray.FindNearest(from, XYZ.BasisZ);
-                            return hit != null && hit.Proximity <= maxRod ? from.Z + hit.Proximity : (double?)null;
+                            var d = up.Nearest(from, XYZ.BasisZ, maxRod);
+                            return d.HasValue ? from.Z + d.Value : (double?)null;
                         }).ToArray(),
                     };
-                    if (ray != null)
+                    if (down != null)
                     {
                         var below = new XYZ(c.X, c.Y, pt.Bottom.Z - Ft(5));
-                        var hit = ray.FindNearest(below, -XYZ.BasisZ);
-                        if (hit != null && hit.Proximity <= maxRod) pt.FloorZ = below.Z - hit.Proximity;
+                        var d = down.Nearest(below, -XYZ.BasisZ, maxRod);
+                        if (d.HasValue) pt.FloorZ = below.Z - d.Value;
+                    }
+                    if (side != null)
+                    {
+                        // a wall beside the run, its face no more than wallGap from the side of the run: a wall bracket
+                        double? best = null;
+                        XYZ toWall = null;
+                        foreach (var s in new[] { across, -across })
+                        {
+                            var d = side.Nearest(c, s, w / 2 + wallGap + Ft(5));
+                            if (d.HasValue && d.Value > w / 2 - Ft(5) && (best == null || d.Value < best.Value)) { best = d; toWall = s; }
+                        }
+                        if (best.HasValue)
+                        {
+                            pt.Wall = true;
+                            pt.WallOut = -toWall;
+                            pt.WallGapFt = Math.Max(0, best.Value - w / 2);
+                            pt.WallPoint = new XYZ(c.X, c.Y, pt.Bottom.Z) + toWall * best.Value;
+                        }
                     }
                     plan.Points.Add(pt);
                 }
-                if (plan.Points.Any(p => p.RodMm == null))
+                if (plan.Points.Any(p => p.NoStructure))
                 {
                     plan.Status = "no structure";
-                    plan.Message = $"{plan.Points.Count(p => p.RodMm == null)} support(s) found no floor, roof or beam within {maxRodM:0.#} m above" +
+                    plan.Message = $"{plan.Points.Count(p => p.NoStructure)} support(s) found no slab, roof, beam or ceiling within {maxRodM:0.#} m above" +
                                    (links ? "" : " (linked models were not searched)");
                 }
             }
@@ -251,7 +341,7 @@ namespace KH.Revit.Supports
             if (type == null) return work(null);
             if (doc.IsModifiable)
             {
-                var view = View3D.CreateIsometric(doc, type.Id);
+                var view = Clean(View3D.CreateIsometric(doc, type.Id));
                 doc.Regenerate();
                 try { return work(view); }
                 finally { doc.Delete(view.Id); }
@@ -261,7 +351,7 @@ namespace KH.Revit.Supports
                 t.Start();
                 try
                 {
-                    var view = View3D.CreateIsometric(doc, type.Id);
+                    var view = Clean(View3D.CreateIsometric(doc, type.Id));
                     doc.Regenerate();
                     return work(view);
                 }
@@ -269,12 +359,38 @@ namespace KH.Revit.Supports
             }
         }
 
+        /// <summary>
+        /// No view template (the 3D view type may give new views one that hides links or structure), no section box,
+        /// and the categories the rays look for visible.
+        /// </summary>
+        static View3D Clean(View3D view)
+        {
+            try { view.ViewTemplateId = ElementId.InvalidElementId; } catch (Exception) { /* no template */ }
+            try { view.IsSectionBoxActive = false; } catch (Exception) { /* none */ }
+            var cats = StructureCategories.Concat(FloorCategories).Concat(WallCategories).Concat(new[] { BuiltInCategory.OST_RvtLinks }).Distinct();
+            foreach (var c in cats)
+            {
+                try
+                {
+                    var id = new ElementId(c);
+                    if (view.CanCategoryBeHidden(id) && view.GetCategoryHidden(id)) view.SetCategoryHidden(id, false);
+                }
+                catch (Exception) { /* category not in this model */ }
+            }
+            return view;
+        }
+
         // ------------------------------------------------------------ placing
 
-        public static string Comment(HostPlan plan, SupportPoint p, bool floor = false) =>
-            string.Format(CultureInfo.InvariantCulture, "{0} host={1} system={2} size={3} {4}={5} at={6:0.00}m",
-                Tag, plan.Id, plan.System, plan.SizeMm?.ToString(CultureInfo.InvariantCulture) ?? "?", floor ? "leg" : "rod",
-                (floor ? p.LegMm : p.RodMm)?.ToString(CultureInfo.InvariantCulture) ?? "none", p.PositionM);
+        /// <summary>KH-SUPPORT host=.. system=.. size=.. rod= | leg= | arm= .. at=..m on=ceiling | floor | wall</summary>
+        public static string Comment(HostPlan plan, SupportPoint p, bool floor = false)
+        {
+            var on = p.Wall ? "wall" : floor ? "floor" : "ceiling";
+            var (key, value) = p.Wall ? ("arm", (double?)p.ArmMm) : floor ? ("leg", p.LegMm) : ("rod", p.RodMm);
+            return string.Format(CultureInfo.InvariantCulture, "{0} host={1} system={2} size={3} {4}={5} at={6:0.00}m on={7}",
+                Tag, plan.Id, plan.System, plan.SizeMm?.ToString(CultureInfo.InvariantCulture) ?? "?", key,
+                value?.ToString(CultureInfo.InvariantCulture) ?? "none", p.PositionM, on);
+        }
 
         /// <summary>The KH supports already in the model (Comments starting with KH-SUPPORT), with their host id.</summary>
         public static List<(Element Element, long Host, string Comment)> Existing(Document doc)
@@ -303,7 +419,8 @@ namespace KH.Revit.Supports
         {
             var solids = new List<GeometryObject>();
             var fallbackTop = p.Bottom.Z + p.HeightFt + Ft(300);   // nothing found above: a 300 mm stub, flagged
-            if (p.Trapeze)
+            if (p.Wall) solids.AddRange(WallBracket(p));
+            else if (p.Trapeze)
             {
                 var channelZ = p.Bottom.Z - ChannelFt;
                 var len = p.WidthFt + 2 * (ClearFt + Ft(50));
@@ -312,7 +429,7 @@ namespace KH.Revit.Supports
                 {
                     var top = p.StructureZ[i] ?? fallbackTop;
                     var b = new XYZ(p.Bottom.X, p.Bottom.Y, channelZ) + p.Across * p.RodX[i];
-                    if (top - channelZ > RodFt) solids.Add(Box(b, p.Along, p.Across, RodFt, RodFt, top - channelZ));
+                    if (top - channelZ > RodFt) solids.Add(Rod(b, RodFt, top - channelZ));
                 }
             }
             else
@@ -321,7 +438,7 @@ namespace KH.Revit.Supports
                 solids.Add(Box(new XYZ(p.Bottom.X, p.Bottom.Y, p.Bottom.Z - strap), p.Along, p.Across, Ft(25), p.WidthFt + Ft(20), strap));
                 var topOfRun = p.Bottom.Z + p.HeightFt;
                 var top = p.StructureZ[0] ?? fallbackTop;
-                if (top - topOfRun > RodFt) solids.Add(Box(new XYZ(p.Center.X, p.Center.Y, topOfRun), p.Along, p.Across, RodFt, RodFt, top - topOfRun));
+                if (top - topOfRun > RodFt) solids.Add(Rod(new XYZ(p.Center.X, p.Center.Y, topOfRun), RodFt, top - topOfRun));
             }
             var ds = DirectShape.CreateElement(doc, new ElementId(BuiltInCategory.OST_GenericModel));
             ds.ApplicationId = "KH-Elec";
@@ -329,6 +446,38 @@ namespace KH.Revit.Supports
             ds.SetShape(solids);
             ds.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p));
             return ds.Id;
+        }
+
+        /// <summary>A 41x41 channel arm from the wall under the run, a wall plate and a diagonal strut.</summary>
+        static IEnumerable<Solid> WallBracket(SupportPoint p)
+        {
+            var arm = Ft(p.ArmMm);
+            var plate = Ft(10);
+            var o = p.WallPoint;
+            yield return Box(new XYZ(o.X, o.Y, o.Z - ChannelFt) + p.WallOut * (plate + arm / 2), p.WallOut, p.Along, arm, ChannelFt, ChannelFt);
+            yield return Box(new XYZ(o.X, o.Y, o.Z - Ft(180)) + p.WallOut * (plate / 2), p.WallOut, p.Along, plate, Ft(100), Ft(210));
+            // strut from the plate, 170 mm under the arm, up to the underside of the arm at 60 % of its length
+            var reach = Math.Max(arm * 0.6, Ft(150));
+            var a = new XYZ(o.X, o.Y, o.Z - Ft(170)) + p.WallOut * plate;
+            var b = new XYZ(o.X, o.Y, o.Z - ChannelFt) + p.WallOut * (plate + reach);
+            var dir = (b - a).Normalize();
+            var n = dir.CrossProduct(p.Along).Normalize() * Ft(15);
+            var shift = p.Along * Ft(-15);
+            var pts = new[] { a + n + shift, b + n + shift, b - n + shift, a - n + shift };
+            var loop = CurveLoop.Create(Enumerable.Range(0, 4).Select(i => (Curve)Line.CreateBound(pts[i], pts[(i + 1) % 4])).ToList());
+            Solid strut = null;
+            try { strut = GeometryCreationUtilities.CreateExtrusionGeometry(new List<CurveLoop> { loop }, p.Along, Ft(30)); }
+            catch (Exception) { /* degenerate: bracket without strut */ }
+            if (strut != null) yield return strut;
+        }
+
+        /// <summary>A round rod (M10 by default) standing on baseCenter.</summary>
+        static Solid Rod(XYZ baseCenter, double d, double height)
+        {
+            var loop = new CurveLoop();
+            loop.Append(Arc.Create(baseCenter, d / 2, 0, Math.PI, XYZ.BasisX, XYZ.BasisY));
+            loop.Append(Arc.Create(baseCenter, d / 2, Math.PI, 2 * Math.PI, XYZ.BasisX, XYZ.BasisY));
+            return GeometryCreationUtilities.CreateExtrusionGeometry(new List<CurveLoop> { loop }, XYZ.BasisZ, height);
         }
 
         static Solid Box(XYZ baseCenter, XYZ ax, XYZ ay, double lx, double ly, double height)
@@ -350,18 +499,27 @@ namespace KH.Revit.Supports
         {
             if (!symbol.IsActive) { symbol.Activate(); doc.Regenerate(); }
             var level = (plan.Element as MEPCurve)?.ReferenceLevel;
+            // hangers / stands: origin under the run, family X across it; wall brackets: origin on the wall face,
+            // family X out of the wall towards the run
+            var at = p.Wall ? p.WallPoint : p.Bottom;
+            var xDir = p.Wall ? p.WallOut : p.Across;
             var fi = level != null
-                ? doc.Create.NewFamilyInstance(p.Bottom, symbol, level, StructuralType.NonStructural)
-                : doc.Create.NewFamilyInstance(p.Bottom, symbol, StructuralType.NonStructural);
+                ? doc.Create.NewFamilyInstance(at, symbol, level, StructuralType.NonStructural)
+                : doc.Create.NewFamilyInstance(at, symbol, StructuralType.NonStructural);
             doc.Regenerate();
-            if (fi.Location is LocationPoint lp && !lp.Point.IsAlmostEqualTo(p.Bottom))
-                ElementTransformUtils.MoveElement(doc, fi.Id, p.Bottom - lp.Point);
+            if (fi.Location is LocationPoint lp && !lp.Point.IsAlmostEqualTo(at))
+                ElementTransformUtils.MoveElement(doc, fi.Id, at - lp.Point);
             var x = fi.GetTransform().BasisX;
-            var angle = Math.Atan2(x.X * p.Across.Y - x.Y * p.Across.X, x.X * p.Across.X + x.Y * p.Across.Y);
+            var angle = Math.Atan2(x.X * xDir.Y - x.Y * xDir.X, x.X * xDir.X + x.Y * xDir.Y);
             if (Math.Abs(angle) > 1e-6)
-                ElementTransformUtils.RotateElement(doc, fi.Id, Line.CreateBound(p.Bottom, p.Bottom + XYZ.BasisZ), angle);
+                ElementTransformUtils.RotateElement(doc, fi.Id, Line.CreateBound(at, at + XYZ.BasisZ), angle);
             var mount = KhMount(symbol);
-            if (mount != null)
+            if (mount == "wall")
+            {
+                SetIf(fi, "KH Arm Length", Ft(p.ArmMm));
+                SetIf(fi, "KH Width", p.WidthFt);
+            }
+            else if (mount != null)
             {
                 // a KH family: its own parameters, by name; the ones the family does not have are skipped
                 SetIf(fi, "KH Width", p.WidthFt);

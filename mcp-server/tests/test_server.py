@@ -183,12 +183,15 @@ async def test_support_tools(fake_revit):
         assert not res.is_error, res.content
         assert fake_revit.calls[-1] == {"command": "place_supports", "args": {
             "view": True, "systems": ["duct", "pipe"], "include_links": True, "max_rod_m": 6,
+            "wall_brackets": True, "wall_gap_m": 0.3,
             "rules": {"duct": [{"spacing_m": 2.0, "end_m": 0.5}]}, "family_type": "Hanger : Rod",
             "width_parameter": "Width", "rod_parameter": "Rod Length", "replace": True}}
         await client.call_tool("revit_delete_supports", {"all_elements": True})
         assert fake_revit.calls[-1] == {"command": "delete_supports", "args": {"all": True}}
         await client.call_tool("revit_preview_supports", {"element_ids": [7]})
         assert fake_revit.calls[-1]["args"]["element_ids"] == [7]
+        await client.call_tool("revit_preview_supports", {"view": True, "wall_brackets": False, "wall_gap_m": 0.5})
+        assert fake_revit.calls[-1]["args"]["wall_brackets"] is False and fake_revit.calls[-1]["args"]["wall_gap_m"] == 0.5
 
 
 async def test_support_family_tools(fake_revit):
@@ -197,5 +200,7 @@ async def test_support_family_tools(fake_revit):
                                                         "family_types": {"pipe": "PP-02"}})
         args = fake_revit.calls[-1]["args"]
         assert args["kh_families"] is True and args["family_types"] == {"pipe": "PP-02"} and args["all"] is True
+        await client.call_tool("revit_place_supports", {"view": True, "family_types": {"tray_wall": "CT-02"}})
+        assert fake_revit.calls[-1]["args"]["family_types"] == {"tray_wall": "CT-02"}
         await client.call_tool("revit_create_support_families", {"codes": ["CT-01"]})
         assert fake_revit.calls[-1] == {"command": "create_support_families", "args": {"codes": ["CT-01"], "load": True}}
