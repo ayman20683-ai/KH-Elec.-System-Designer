@@ -15,7 +15,8 @@ namespace KH.Revit.Commands
         const string ArgsHelp = "args: element_ids? | view? (active view) | all? (model) | else the selection; systems? [duct, pipe, tray, conduit]; " +
                                 "include_links? (look for slabs / beams / walls in linked models, default true); max_rod_m? (default 6); " +
                                 "wall_brackets? (default true: a run whose side is within wall_gap_m of a wall gets a wall bracket, not a hanger); " +
-                                "wall_gap_m? (default 0.3); project?; " +
+                                "wall_gap_m? (default 0.3); stack_tiers? (default true: trays / rectangular ducts stacked right above each other " +
+                                "share one multi-tier support); project?; " +
                                 "rules? {system: [{max_size_mm?, match?, spacing_m, end_m?}]} to override the saved spacing for this call";
 
         public static void Register()
@@ -99,7 +100,8 @@ namespace KH.Revit.Commands
         static List<HostPlan> PlanIn(CommandContext ctx, View3D view) =>
             SupportPlanner.Plan(ctx.Doc, SupportPlanner.Targets(ctx), RulesFor(ctx), view,
                                 ctx.Bool("include_links", true), ctx.Double("max_rod_m") ?? 6,
-                                ctx.Bool("wall_brackets", true) ? Math.Max(0, ctx.Double("wall_gap_m") ?? 0.3) : (double?)null);
+                                ctx.Bool("wall_brackets", true) ? Math.Max(0, ctx.Double("wall_gap_m") ?? 0.3) : (double?)null,
+                                ctx.Bool("stack_tiers", true));
 
         /// <summary>The saved rules, with any system replaced by args.rules {system: [{max_size_mm?, match?, spacing_m, end_m?}]}.</summary>
         static Dictionary<string, List<SupportRule>> RulesFor(CommandContext ctx)
@@ -127,6 +129,7 @@ namespace KH.Revit.Commands
                 length_m = Math.Round(g.Sum(p => p.LengthM), 1),
                 no_structure = g.Sum(p => p.Points.Count(x => x.NoStructure)),
                 wall_brackets = g.Sum(p => p.Points.Count(x => x.Wall)),
+                upper_tiers = g.Sum(p => p.Points.Count(x => x.IsTier)),
                 skipped_runs = g.Count(p => p.Status == "skipped"),
                 rules = g.Where(p => p.Rule != null).Select(p => p.Rule.Describe + " [" + p.Rule.Source + "]").Distinct().ToList(),
             });
@@ -139,8 +142,10 @@ namespace KH.Revit.Commands
                 rows = plans.Take(300).Select(p => p.ToJson()).ToList(),
                 more_rows = Math.Max(0, plans.Count - 300),
                 wall_brackets = plans.Sum(p => p.Points.Count(x => x.Wall)),
+                multi_tier_supports = plans.Sum(p => p.Points.Count(x => x.Tiers.Count > 0)),
                 note = "Rod = from the slab / beam above to the underside of the run. Wall bracket = a wall within wall_gap_m of the side of the run " +
-                       "(arm = gap + run width + 50 mm). Conduit spacing is NEC 2017; " +
+                       "(arm = gap + run width + 50 mm). Trays / rectangular ducts stacked right above each other share one multi-tier support " +
+                       "(common rods to the lowest tier, a channel per tier; stack_tiers = false to turn off). Conduit spacing is NEC 2017; " +
                        "tray, duct and pipe spacing are project defaults unless you saved your own rules.",
             };
         }
@@ -172,6 +177,14 @@ namespace KH.Revit.Commands
                         try
                         {
                             var symbol = SymbolFor(symbols, plan, p);
+                            if (p.IsTier)
+                            {
+                                // an upper tier: the lowest tier's simple support already drew its channel;
+                                // with families, a channel on the same rods (rod length 0)
+                                var rootSymbol = SymbolFor(symbols, p.Root.Plan, p.Root);
+                                if (rootSymbol == null) continue;
+                                symbol = symbol ?? rootSymbol;
+                            }
                             ids.Add(symbol == null
                                 ? SupportPlanner.PlaceShape(doc, plan, p)
                                 : SupportPlanner.PlaceFamily(doc, plan, p, symbol, widthParam, rodParam, missing));
@@ -359,7 +372,8 @@ namespace KH.Revit.Commands
                                 System.Globalization.CultureInfo.InvariantCulture, out var rod);
                 var arm = SupportPlanner.Field(comment, "arm");
                 var leg = SupportPlanner.Field(comment, "leg");
-                object rodCell = rod > 0 ? (object)rod
+                object rodCell = SupportPlanner.Field(comment, "tier") != null ? "upper tier (on the rods of the tier below)"
+                    : rod > 0 ? (object)rod
                     : arm != null ? "wall bracket, arm " + arm + " mm"
                     : leg != null ? "floor stand, leg " + leg + " mm"
                     : "no structure found";

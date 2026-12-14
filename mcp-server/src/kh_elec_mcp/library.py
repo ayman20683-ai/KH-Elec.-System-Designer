@@ -484,3 +484,29 @@ def support_positions(length_m: float, spacing_m: float, end_m: float) -> list[f
     inner = length_m - 2 * end_m
     n = max(1, math.ceil(inner / spacing_m - 1e-9))
     return [round(end_m + inner * i / n, 3) for i in range(n + 1)]
+
+
+def support_positions_with(length_m: float, spacing_m: float, end_m: float, fixed: list[float]) -> list[float]:
+    """Positions along a run that must include the fixed ones (tiers of a multi-tier support shared with the run
+    below): the fixed positions, plus the fewest evenly spaced ones so that no gap exceeds spacing_m and the first
+    and last are no further than end_m from the ends. Same as SupportRules.Fill in the Revit add-in."""
+    fixed = sorted({round(f, 6) for f in fixed if 0 <= f <= length_m})
+    if not fixed:
+        return support_positions(length_m, spacing_m, end_m)
+    end = min(end_m, length_m / 2)
+
+    def between(a: float, b: float) -> list[float]:
+        n = max(1, math.ceil((b - a) / spacing_m - 1e-9))
+        return [a + (b - a) * i / n for i in range(1, n)]
+
+    out: list[float] = []
+    if fixed[0] > end + 1e-6:
+        out += [end] + between(end, fixed[0])
+    for i, f in enumerate(fixed):
+        out.append(f)
+        if i + 1 < len(fixed):
+            out += between(f, fixed[i + 1])
+    last, stop = fixed[-1], length_m - end
+    if last < stop - 1e-6:
+        out += between(last, stop) + [stop]
+    return [round(v, 3) for v in out]

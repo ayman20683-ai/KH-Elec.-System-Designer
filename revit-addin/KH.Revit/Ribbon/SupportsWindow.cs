@@ -29,6 +29,7 @@ namespace KH.Revit.Ribbon
         };
         readonly CheckBox _wall = new CheckBox { Content = "Wall bracket (not a hanger) when a wall is within", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
         readonly TextBox _wallGap = new TextBox { Text = "0.3", Width = 50 };
+        readonly CheckBox _stack = new CheckBox { Content = "Trays / ducts stacked above each other: one multi-tier support (common rods, a channel per tier)", IsChecked = true };
         readonly TextBox _widthParam = new TextBox { Text = "Width", Width = 120 };
         readonly TextBox _rodParam = new TextBox { Text = "Rod Length", Width = 120 };
         readonly CheckBox _links = new CheckBox { Content = "Look for slabs, beams and walls in linked models too", IsChecked = true };
@@ -128,6 +129,7 @@ namespace KH.Revit.Ribbon
             root.Children.Add(Row(_links));
             root.Children.Add(Row(_wall, new TextBlock { Text = " ", VerticalAlignment = VerticalAlignment.Center }, _wallGap,
                                   new TextBlock { Text = " m of the side of the run (rods are not hung there)", VerticalAlignment = VerticalAlignment.Center }));
+            root.Children.Add(Row(_stack));
             root.Children.Add(Row(new TextBlock { Text = "Longest rod (m):", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _maxRod,
                                   new TextBlock { Text = "   " }, _replace));
 
@@ -225,6 +227,7 @@ namespace KH.Revit.Ribbon
                 ["max_rod_m"] = maxRod,
                 ["wall_brackets"] = _wall.IsChecked == true,
                 ["wall_gap_m"] = wallGap,
+                ["stack_tiers"] = _stack.IsChecked == true,
                 ["replace"] = _replace.IsChecked == true,
                 ["project"] = _project,
                 ["rules"] = rules,
@@ -256,6 +259,7 @@ namespace KH.Revit.Ribbon
                     var v = p.Value;
                     lines.Add($"  {p.Name}: {v["supports"]} on {v["runs"]} run(s), {v["length_m"]} m" +
                               ((int)v["wall_brackets"] > 0 ? $", {v["wall_brackets"]} wall bracket(s)" : "") +
+                              ((int)v["upper_tiers"] > 0 ? $", {v["upper_tiers"]} on a multi-tier support with the run below" : "") +
                               ((int)v["no_structure"] > 0 ? $", {v["no_structure"]} with no slab / beam above" : "") +
                               ((int)v["skipped_runs"] > 0 ? $", {v["skipped_runs"]} run(s) skipped (vertical, curved or too short)" : ""));
                 }

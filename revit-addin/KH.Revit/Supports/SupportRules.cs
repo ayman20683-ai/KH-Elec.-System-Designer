@@ -94,6 +94,33 @@ namespace KH.Revit.Supports
             return list;
         }
 
+        /// <summary>
+        /// Positions that include the fixed ones (tiers of a multi-tier support shared with the run below), plus the
+        /// fewest evenly spaced ones so no gap exceeds the spacing and the ends are covered; same as
+        /// library.support_positions_with.
+        /// </summary>
+        public static List<double> Fill(double lengthM, double spacingM, double endM, IEnumerable<double> fixedM)
+        {
+            var fixedList = fixedM.Where(f => f >= 0 && f <= lengthM).OrderBy(f => f).ToList();
+            if (fixedList.Count == 0) return Positions(lengthM, spacingM, endM);
+            var end = Math.Min(endM, lengthM / 2);
+            IEnumerable<double> Between(double a, double b)
+            {
+                var n = Math.Max(1, (int)Math.Ceiling((b - a) / spacingM - 1e-9));
+                for (var i = 1; i < n; i++) yield return a + (b - a) * i / n;
+            }
+            var list = new List<double>();
+            if (fixedList[0] > end + 1e-6) { list.Add(end); list.AddRange(Between(end, fixedList[0])); }
+            for (var i = 0; i < fixedList.Count; i++)
+            {
+                list.Add(fixedList[i]);
+                if (i + 1 < fixedList.Count) list.AddRange(Between(fixedList[i], fixedList[i + 1]));
+            }
+            var stop = lengthM - end;
+            if (fixedList[fixedList.Count - 1] < stop - 1e-6) { list.AddRange(Between(fixedList[fixedList.Count - 1], stop)); list.Add(stop); }
+            return list;
+        }
+
         // ------------------------------------------------------------ the user's rules in library.json
 
         static JObject Library()

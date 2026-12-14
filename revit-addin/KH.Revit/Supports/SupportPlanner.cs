@@ -25,17 +25,24 @@ namespace KH.Revit.Supports
         public XYZ WallPoint;        // on the wall face, at the underside of the run
         public XYZ WallOut;          // horizontal unit vector from the wall towards the run
         public double WallGapFt;     // wall face to the side of the run
+        public HostPlan Plan;
+        public XYZ Base;             // support origin: centre of the top of the support bar (the run, or the stack's common centre)
+        public double SpanFt;        // width the support spans: the run, or every tier of a stack
+        public SupportPoint Root;    // a tier of a multi-tier support: the lowest tier, which carries the rods
+        public List<SupportPoint> Tiers = new List<SupportPoint>();   // on the lowest tier: the tiers above it
+        public bool IsTier => Root != null;
 
         /// <summary>Wall bracket arm: from the wall, under the run, 50 mm past its far side (mm).</summary>
         public double ArmMm => Mm(WallGapFt + WidthFt + UnitUtils.ConvertToInternalUnits(50, UnitTypeId.Millimeters));
 
         /// <summary>A hanger that found no structure above (wall brackets need none).</summary>
-        public bool NoStructure => !Wall && RodMm == null;
+        public bool NoStructure => !Wall && !IsTier && RodMm == null;
 
-        /// <summary>From the structure to the underside of the run (the longest rod), mm.</summary>
-        public double? RodMm => StructureZ.All(z => z.HasValue)
-            ? Mm(StructureZ.Max(z => z.Value) - Bottom.Z)
-            : (double?)null;
+        /// <summary>From the structure to the support bar (the longest rod), mm; 0 on an upper tier (the rods are the lowest tier's).</summary>
+        public double? RodMm => IsTier ? 0
+            : StructureZ != null && StructureZ.Length > 0 && StructureZ.All(z => z.HasValue)
+                ? Mm(StructureZ.Max(z => z.Value) - (Base ?? Bottom).Z)
+                : (double?)null;
 
         /// <summary>From the floor / beam below to the underside of the run, mm.</summary>
         public double? LegMm => FloorZ.HasValue ? Mm(Bottom.Z - FloorZ.Value) : (double?)null;
@@ -68,8 +75,9 @@ namespace KH.Revit.Supports
             rule = Rule?.Describe,
             rule_source = Rule?.Source,
             supports = Points.Count,
-            rod_mm_min = Points.Select(p => p.RodMm).Where(r => r.HasValue).Select(r => r.Value).DefaultIfEmpty().Min(),
-            rod_mm_max = Points.Select(p => p.RodMm).Where(r => r.HasValue).Select(r => r.Value).DefaultIfEmpty().Max(),
+            rod_mm_min = Points.Where(p => !p.IsTier).Select(p => p.RodMm).Where(r => r.HasValue).Select(r => r.Value).DefaultIfEmpty().Min(),
+            rod_mm_max = Points.Where(p => !p.IsTier).Select(p => p.RodMm).Where(r => r.HasValue).Select(r => r.Value).DefaultIfEmpty().Max(),
+            upper_tiers = Points.Count(p => p.IsTier),
             no_structure = Points.Count(p => p.NoStructure),
             wall_brackets = Points.Count(p => p.Wall),
             status = Status,
@@ -110,52 +118,109 @@ namespace KH.Revit.Supports
         static readonly BuiltInCategory[] WallCategories = { BuiltInCategory.OST_Walls };
 
         /// <summary>
-        /// Rays against some categories, in this model and (links = true) in loaded Revit links. The filter must let the
-        /// link instances through or nothing inside a link is ever hit; the category of each hit is then checked here,
-        /// in the link's own document for linked elements.
+        /// Rays against the solids of some categories, in this model and (links = true) in every loaded Revit link,
+        /// straight from the geometry: no view, so view templates, hidden worksets, phases or section boxes cannot
+        /// hide a slab from it.
         /// </summary>
         sealed class Ray
         {
-            readonly Document _doc;
-            readonly ReferenceIntersector _ri;
-            readonly HashSet<long> _cats;
-            readonly Dictionary<long, Document> _links = new Dictionary<long, Document>();
-
-            public Ray(Document doc, View3D view, BuiltInCategory[] cats, bool links)
+            sealed class Item
             {
-                _doc = doc;
-                _cats = new HashSet<long>(cats.Select(c => (long)c));
-                ElementFilter filter = new ElementMulticategoryFilter(cats.ToList());
-                if (links) filter = new LogicalOrFilter(filter, new ElementClassFilter(typeof(RevitLinkInstance)));
-                _ri = new ReferenceIntersector(filter, FindReferenceTarget.Face, view) { FindReferencesInRevitLinks = links };
+                public XYZ Min, Max;
+                public Element Element;
+                public Transform Transform;   // link to host, null in this model
+                public List<Solid> Solids;
             }
 
-            /// <summary>Distance to the nearest face of the categories within max, or null.</summary>
+            readonly List<Item> _items = new List<Item>();
+            static readonly Options Geo = new Options { DetailLevel = ViewDetailLevel.Fine, ComputeReferences = false };
+
+            public Ray(Document doc, BuiltInCategory[] cats, bool links)
+            {
+                Collect(doc, null, cats);
+                if (!links) return;
+                foreach (var link in new FilteredElementCollector(doc).OfClass(typeof(RevitLinkInstance)).Cast<RevitLinkInstance>())
+                {
+                    Document linkDoc;
+                    try { linkDoc = link.GetLinkDocument(); }
+                    catch (Exception) { continue; }
+                    if (linkDoc != null) Collect(linkDoc, link.GetTotalTransform(), cats);
+                }
+            }
+
+            public int Count => _items.Count;
+
+            void Collect(Document doc, Transform t, BuiltInCategory[] cats)
+            {
+                foreach (var e in new FilteredElementCollector(doc).WherePasses(new ElementMulticategoryFilter(cats.ToList())).WhereElementIsNotElementType())
+                {
+                    var bb = e.get_BoundingBox(null);
+                    if (bb == null) continue;
+                    XYZ min = bb.Min, max = bb.Max;
+                    if (t != null)
+                    {
+                        var corners = new[]
+                        {
+                            new XYZ(min.X, min.Y, min.Z), new XYZ(max.X, min.Y, min.Z), new XYZ(min.X, max.Y, min.Z), new XYZ(max.X, max.Y, min.Z),
+                            new XYZ(min.X, min.Y, max.Z), new XYZ(max.X, min.Y, max.Z), new XYZ(min.X, max.Y, max.Z), new XYZ(max.X, max.Y, max.Z),
+                        }.Select(t.OfPoint).ToList();
+                        min = new XYZ(corners.Min(c => c.X), corners.Min(c => c.Y), corners.Min(c => c.Z));
+                        max = new XYZ(corners.Max(c => c.X), corners.Max(c => c.Y), corners.Max(c => c.Z));
+                    }
+                    _items.Add(new Item { Min = min, Max = max, Element = e, Transform = t });
+                }
+            }
+
+            static void AddSolids(GeometryElement geo, List<Solid> into)
+            {
+                if (geo == null) return;
+                foreach (var o in geo)
+                {
+                    if (o is Solid s && s.Volume > 1e-9) into.Add(s);
+                    else if (o is GeometryInstance gi) AddSolids(gi.GetInstanceGeometry(), into);
+                }
+            }
+
+            List<Solid> Solids(Item item)
+            {
+                if (item.Solids != null) return item.Solids;
+                var list = new List<Solid>();
+                try { AddSolids(item.Element.get_Geometry(Geo), list); }
+                catch (Exception) { /* no geometry */ }
+                if (item.Transform != null)
+                    list = list.Select(s => { try { return SolidUtils.CreateTransformed(s, item.Transform); } catch (Exception) { return null; } })
+                               .Where(s => s != null).ToList();
+                return item.Solids = list;
+            }
+
+            /// <summary>Distance from 'from' along 'dir' to the first solid within max, or null.</summary>
             public double? Nearest(XYZ from, XYZ dir, double max)
             {
-                double? best = null;
-                IList<ReferenceWithContext> hits;
-                try { hits = _ri.Find(from, dir); }
+                var to = from + dir * max;
+                var lo = new XYZ(Math.Min(from.X, to.X), Math.Min(from.Y, to.Y), Math.Min(from.Z, to.Z));
+                var hi = new XYZ(Math.Max(from.X, to.X), Math.Max(from.Y, to.Y), Math.Max(from.Z, to.Z));
+                Line line;
+                try { line = Line.CreateBound(from, to); }
                 catch (Exception) { return null; }
-                foreach (var h in hits)
+                double? best = null;
+                var options = new SolidCurveIntersectionOptions { ResultType = SolidCurveIntersectionMode.CurveSegmentsInside };
+                foreach (var item in _items)
                 {
-                    if (h.Proximity > max || h.Proximity < 1e-6 || (best.HasValue && h.Proximity >= best.Value)) continue;
-                    if (Matches(h.GetReference())) best = h.Proximity;
+                    if (item.Max.X < lo.X || item.Min.X > hi.X || item.Max.Y < lo.Y || item.Min.Y > hi.Y || item.Max.Z < lo.Z || item.Min.Z > hi.Z) continue;
+                    foreach (var solid in Solids(item))
+                    {
+                        SolidCurveIntersection hits;
+                        try { hits = solid.IntersectWithCurve(line, options); }
+                        catch (Exception) { continue; }
+                        for (var i = 0; i < hits.SegmentCount; i++)
+                        {
+                            var seg = hits.GetCurveSegment(i);
+                            var d = Math.Min(seg.GetEndPoint(0).DistanceTo(from), seg.GetEndPoint(1).DistanceTo(from));
+                            if (best == null || d < best.Value) best = d;
+                        }
+                    }
                 }
                 return best;
-            }
-
-            bool Matches(Reference r)
-            {
-                var e = _doc.GetElement(r.ElementId);
-                if (e is RevitLinkInstance link)
-                {
-                    if (r.LinkedElementId == ElementId.InvalidElementId) return false;
-                    var key = link.Id.Id();
-                    if (!_links.TryGetValue(key, out var linkDoc)) _links[key] = linkDoc = link.GetLinkDocument();
-                    e = linkDoc?.GetElement(r.LinkedElementId);
-                }
-                return e?.Category != null && _cats.Contains(e.Category.Id.Id());
             }
         }
 
@@ -233,19 +298,31 @@ namespace KH.Revit.Supports
                     size.HasValue ? SupportPoint.Mm(size.Value) : (double?)null, round);
         }
 
-        public static List<HostPlan> Plan(Document doc, IEnumerable<Element> hosts, Dictionary<string, List<SupportRule>> rules,
-                                          View3D view, bool links, double maxRodM, double? wallGapM = null)
+        /// <summary>A straight run to support.</summary>
+        sealed class Run
         {
-            Ray up = null, down = null, side = null;
-            if (view != null)
-            {
-                up = new Ray(doc, view, StructureCategories, links);
-                down = new Ray(doc, view, FloorCategories, links);
-                if (wallGapM.HasValue) side = new Ray(doc, view, WallCategories, links);
-            }
+            public HostPlan Plan;
+            public Line Line;
+            public XYZ Along, Across;
+            public double W, H;
+            public bool Trapeze;
+        }
+
+        /// <summary>
+        /// The supports of each run. stack = true: a tray / rectangular duct run directly above another one shares its
+        /// supports (one multi-tier support: common rods from the structure to the lowest tier, a channel under each
+        /// tier), and the upper run gets more supports only where its own spacing needs them.
+        /// </summary>
+        public static List<HostPlan> Plan(Document doc, IEnumerable<Element> hosts, Dictionary<string, List<SupportRule>> rules,
+                                          View3D view, bool links, double maxRodM, double? wallGapM = null, bool stack = true)
+        {
+            var up = new Ray(doc, StructureCategories, links);
+            var down = new Ray(doc, FloorCategories, links);
+            var side = wallGapM.HasValue ? new Ray(doc, WallCategories, links) : null;
             var maxRod = Ft(maxRodM * 1000);
             var wallGap = Ft((wallGapM ?? 0) * 1000);
             var plans = new List<HostPlan>();
+            var runs = new List<Run>();
             foreach (var e in hosts)
             {
                 var system = SystemOf(e);
@@ -267,61 +344,144 @@ namespace KH.Revit.Supports
                 plan.Rule = SupportRules.RuleFor(rules, system, size, plan.Type + " " + RevitUtil.FamilyName(doc, e));
                 if (plan.Rule == null) { Skip(plan, "no support rule for this size"); continue; }
                 if (plan.LengthM < 0.15) { Skip(plan, "shorter than 150 mm"); continue; }
-
                 var along = new XYZ(dir.X, dir.Y, 0).Normalize();
-                var across = new XYZ(-along.Y, along.X, 0);
-                var trapeze = system == "duct" || system == "tray";
-                var rodX = trapeze ? new[] { -(w / 2 + ClearFt), w / 2 + ClearFt } : new[] { 0.0 };
-                foreach (var m in SupportRules.Positions(plan.LengthM, plan.Rule.SpacingM, plan.Rule.EndM))
+                runs.Add(new Run
                 {
-                    var c = line.GetEndPoint(0) + dir * (m / 0.3048);
-                    var top = c.Z + h / 2;
-                    var pt = new SupportPoint
-                    {
-                        Center = c, Bottom = new XYZ(c.X, c.Y, c.Z - h / 2), Along = along, Across = across,
-                        WidthFt = w, HeightFt = h, Trapeze = trapeze, RodX = rodX, PositionM = m,
-                        StructureZ = rodX.Select(x =>
-                        {
-                            if (up == null) return (double?)null;
-                            var from = new XYZ(c.X, c.Y, top + Ft(5)) + across * x;
-                            var d = up.Nearest(from, XYZ.BasisZ, maxRod);
-                            return d.HasValue ? from.Z + d.Value : (double?)null;
-                        }).ToArray(),
-                    };
-                    if (down != null)
-                    {
-                        var below = new XYZ(c.X, c.Y, pt.Bottom.Z - Ft(5));
-                        var d = down.Nearest(below, -XYZ.BasisZ, maxRod);
-                        if (d.HasValue) pt.FloorZ = below.Z - d.Value;
-                    }
-                    if (side != null)
-                    {
-                        // a wall beside the run, its face no more than wallGap from the side of the run: a wall bracket
-                        double? best = null;
-                        XYZ toWall = null;
-                        foreach (var s in new[] { across, -across })
-                        {
-                            var d = side.Nearest(c, s, w / 2 + wallGap + Ft(5));
-                            if (d.HasValue && d.Value > w / 2 - Ft(5) && (best == null || d.Value < best.Value)) { best = d; toWall = s; }
-                        }
-                        if (best.HasValue)
-                        {
-                            pt.Wall = true;
-                            pt.WallOut = -toWall;
-                            pt.WallGapFt = Math.Max(0, best.Value - w / 2);
-                            pt.WallPoint = new XYZ(c.X, c.Y, pt.Bottom.Z) + toWall * best.Value;
-                        }
-                    }
+                    Plan = plan, Line = line, Along = along, Across = new XYZ(-along.Y, along.X, 0), W = w, H = h,
+                    Trapeze = system == "tray" || (system == "duct" && !round),
+                });
+            }
+
+            // lowest runs first: a stack is built from its bottom tier up
+            var roots = new List<SupportPoint>();
+            foreach (var run in runs.OrderBy(r => Math.Min(r.Line.GetEndPoint(0).Z, r.Line.GetEndPoint(1).Z)))
+            {
+                var plan = run.Plan;
+                var anchors = new List<(double M, SupportPoint Root)>();
+                if (stack && run.Trapeze)
+                    foreach (var root in roots)
+                        if (TierPosition(run, root) is double m && !anchors.Any(a => Math.Abs(a.M - m) < 0.05))
+                            anchors.Add((m, root));
+                foreach (var m in SupportRules.Fill(plan.LengthM, plan.Rule.SpacingM, plan.Rule.EndM, anchors.Select(a => a.M)))
+                {
+                    var pt = MakePoint(run, m, side, wallGap);
+                    var root = anchors.FirstOrDefault(a => Math.Abs(a.M - m) < 1e-9).Root;
+                    if (root != null && !pt.Wall) { pt.Root = root; root.Tiers.Add(pt); }
+                    else if (run.Trapeze && !pt.Wall) roots.Add(pt);
                     plan.Points.Add(pt);
                 }
-                if (plan.Points.Any(p => p.NoStructure))
-                {
-                    plan.Status = "no structure";
-                    plan.Message = $"{plan.Points.Count(p => p.NoStructure)} support(s) found no slab, roof, beam or ceiling within {maxRodM:0.#} m above" +
-                                   (links ? "" : " (linked models were not searched)");
-                }
+            }
+
+            foreach (var p in plans.SelectMany(x => x.Points).Where(p => !p.IsTier)) Frame(p, up, maxRod);
+            foreach (var p in plans.SelectMany(x => x.Points))
+            {
+                var below = new XYZ(p.Center.X, p.Center.Y, p.Bottom.Z - Ft(5));
+                var d = down.Nearest(below, -XYZ.BasisZ, maxRod);
+                if (d.HasValue) p.FloorZ = below.Z - d.Value;
+            }
+            foreach (var plan in plans.Where(x => x.Points.Any(p => p.NoStructure)))
+            {
+                plan.Status = "no structure";
+                plan.Message = $"{plan.Points.Count(p => p.NoStructure)} support(s) found no slab, roof, beam or ceiling within {maxRodM:0.#} m above" +
+                               (links ? "" : " (linked models were not searched)") +
+                               (up.Count == 0 ? "; the model" + (links ? " and its loaded links have" : " has") + " no floors, roofs, beams or ceilings" : "");
             }
             return plans;
+        }
+
+        static SupportPoint MakePoint(Run run, double m, Ray side, double wallGap)
+        {
+            var c = run.Line.GetEndPoint(0) + run.Line.Direction * (m / 0.3048);
+            var w = run.W;
+            var pt = new SupportPoint
+            {
+                Plan = run.Plan, Center = c, Bottom = new XYZ(c.X, c.Y, c.Z - run.H / 2), Along = run.Along, Across = run.Across,
+                WidthFt = w, HeightFt = run.H, Trapeze = run.Trapeze, PositionM = m,
+            };
+            if (side != null)
+            {
+                // a wall beside the run, its face no more than wallGap from the side of the run: a wall bracket
+                double? best = null;
+                XYZ toWall = null;
+                foreach (var s in new[] { run.Across, -run.Across })
+                {
+                    var d = side.Nearest(c, s, w / 2 + wallGap + Ft(5));
+                    if (d.HasValue && d.Value > w / 2 - Ft(5) && (best == null || d.Value < best.Value)) { best = d; toWall = s; }
+                }
+                if (best.HasValue)
+                {
+                    pt.Wall = true;
+                    pt.WallOut = -toWall;
+                    pt.WallGapFt = Math.Max(0, best.Value - w / 2);
+                    pt.WallPoint = new XYZ(c.X, c.Y, pt.Bottom.Z) + toWall * best.Value;
+                }
+            }
+            return pt;
+        }
+
+        /// <summary>Across the root's run: the extent of every tier, from the root's centre line (ft).</summary>
+        static (double Lo, double Hi) Extent(SupportPoint root)
+        {
+            double lo = -root.WidthFt / 2, hi = root.WidthFt / 2;
+            foreach (var t in root.Tiers)
+            {
+                var off = (t.Center - root.Center).DotProduct(root.Across);
+                lo = Math.Min(lo, off - t.WidthFt / 2);
+                hi = Math.Max(hi, off + t.WidthFt / 2);
+            }
+            return (lo, hi);
+        }
+
+        /// <summary>
+        /// Where this run crosses the vertical through a support below it (m along the run), when the run lies right
+        /// above that support's tiers: parallel, footprints overlapping in plan, not more than 1.5 m higher.
+        /// </summary>
+        static double? TierPosition(Run run, SupportPoint root)
+        {
+            if (root.Plan == run.Plan || root.Tiers.Any(t => t.Plan == run.Plan)) return null;
+            if (Math.Abs(run.Along.DotProduct(root.Along)) < 0.98) return null;
+            var p0 = run.Line.GetEndPoint(0);
+            var dir = run.Line.Direction;
+            var h = Math.Sqrt(dir.X * dir.X + dir.Y * dir.Y);
+            var m = new XYZ(root.Center.X - p0.X, root.Center.Y - p0.Y, 0).DotProduct(run.Along) / h;
+            if (m < Ft(50) || m > run.Line.Length - Ft(50)) return null;
+            var c = p0 + dir * m;
+            var off = (c - root.Center).DotProduct(root.Across);
+            var (lo, hi) = Extent(root);
+            if (off + run.W / 2 <= lo || off - run.W / 2 >= hi) return null;
+            var highest = root.Tiers.Count == 0 ? root : root.Tiers.OrderBy(t => t.Center.Z).Last();
+            var topZ = highest.Center.Z + highest.HeightFt / 2;
+            var bottomZ = c.Z - run.H / 2;
+            if (bottomZ < topZ - Ft(5) || bottomZ - topZ > Ft(1500)) return null;
+            return m * 0.3048;
+        }
+
+        /// <summary>
+        /// The support's origin and span (one run, or every tier of a stack: common centre and width), its rods, and
+        /// the structure above each rod, searched from the top of the highest tier.
+        /// </summary>
+        static void Frame(SupportPoint root, Ray up, double maxRod)
+        {
+            var (lo, hi) = Extent(root);
+            var mid = (lo + hi) / 2;
+            var span = hi - lo;
+            var rodX = root.Trapeze ? new[] { -(span / 2 + ClearFt), span / 2 + ClearFt } : new[] { 0.0 };
+            var top = root.Center.Z + root.HeightFt / 2;
+            foreach (var t in new[] { root }.Concat(root.Tiers))
+            {
+                var b = root.Center + root.Across * mid;
+                t.Base = new XYZ(b.X, b.Y, t.Bottom.Z);
+                t.SpanFt = span;
+                t.RodX = rodX;
+                t.StructureZ = new double?[0];
+                top = Math.Max(top, t.Center.Z + t.HeightFt / 2);
+            }
+            root.StructureZ = rodX.Select(x =>
+            {
+                var from = new XYZ(root.Base.X, root.Base.Y, top + Ft(5)) + root.Across * x;
+                var d = up.Nearest(from, XYZ.BasisZ, maxRod);
+                return d.HasValue ? from.Z + d.Value : (double?)null;
+            }).ToArray();
         }
 
         static void Skip(HostPlan plan, string why)
@@ -387,9 +547,10 @@ namespace KH.Revit.Supports
         {
             var on = p.Wall ? "wall" : floor ? "floor" : "ceiling";
             var (key, value) = p.Wall ? ("arm", (double?)p.ArmMm) : floor ? ("leg", p.LegMm) : ("rod", p.RodMm);
-            return string.Format(CultureInfo.InvariantCulture, "{0} host={1} system={2} size={3} {4}={5} at={6:0.00}m on={7}",
+            var tier = p.IsTier ? " tier=upper" : p.Tiers.Count > 0 ? $" tiers={p.Tiers.Count + 1}" : "";
+            return string.Format(CultureInfo.InvariantCulture, "{0} host={1} system={2} size={3} {4}={5} at={6:0.00}m on={7}{8}",
                 Tag, plan.Id, plan.System, plan.SizeMm?.ToString(CultureInfo.InvariantCulture) ?? "?", key,
-                value?.ToString(CultureInfo.InvariantCulture) ?? "none", p.PositionM, on);
+                value?.ToString(CultureInfo.InvariantCulture) ?? "none", p.PositionM, on, tier);
         }
 
         /// <summary>The KH supports already in the model (Comments starting with KH-SUPPORT), with their host id.</summary>
@@ -422,13 +583,16 @@ namespace KH.Revit.Supports
             if (p.Wall) solids.AddRange(WallBracket(p));
             else if (p.Trapeze)
             {
-                var channelZ = p.Bottom.Z - ChannelFt;
-                var len = p.WidthFt + 2 * (ClearFt + Ft(50));
-                solids.Add(Box(new XYZ(p.Bottom.X, p.Bottom.Y, channelZ), p.Along, p.Across, ChannelFt, len, ChannelFt));
+                // a channel under each tier (one tier unless runs are stacked), rods from the lowest up to the structure
+                var len = p.SpanFt + 2 * (ClearFt + Ft(50));
+                foreach (var t in new[] { p }.Concat(p.Tiers))
+                    solids.Add(Box(new XYZ(t.Base.X, t.Base.Y, t.Base.Z - ChannelFt), p.Along, p.Across, ChannelFt, len, ChannelFt));
+                var channelZ = p.Base.Z - ChannelFt;
+                fallbackTop = p.Tiers.Select(t => t.Bottom.Z + t.HeightFt).DefaultIfEmpty(p.Bottom.Z + p.HeightFt).Max() + Ft(300);
                 for (var i = 0; i < p.RodX.Length; i++)
                 {
-                    var top = p.StructureZ[i] ?? fallbackTop;
-                    var b = new XYZ(p.Bottom.X, p.Bottom.Y, channelZ) + p.Across * p.RodX[i];
+                    var top = (p.StructureZ.Length > i ? p.StructureZ[i] : null) ?? fallbackTop;
+                    var b = new XYZ(p.Base.X, p.Base.Y, channelZ) + p.Across * p.RodX[i];
                     if (top - channelZ > RodFt) solids.Add(Rod(b, RodFt, top - channelZ));
                 }
             }
@@ -437,7 +601,7 @@ namespace KH.Revit.Supports
                 var strap = Ft(6);
                 solids.Add(Box(new XYZ(p.Bottom.X, p.Bottom.Y, p.Bottom.Z - strap), p.Along, p.Across, Ft(25), p.WidthFt + Ft(20), strap));
                 var topOfRun = p.Bottom.Z + p.HeightFt;
-                var top = p.StructureZ[0] ?? fallbackTop;
+                var top = (p.StructureZ.Length > 0 ? p.StructureZ[0] : null) ?? fallbackTop;
                 if (top - topOfRun > RodFt) solids.Add(Rod(new XYZ(p.Center.X, p.Center.Y, topOfRun), RodFt, top - topOfRun));
             }
             var ds = DirectShape.CreateElement(doc, new ElementId(BuiltInCategory.OST_GenericModel));
@@ -501,7 +665,7 @@ namespace KH.Revit.Supports
             var level = (plan.Element as MEPCurve)?.ReferenceLevel;
             // hangers / stands: origin under the run, family X across it; wall brackets: origin on the wall face,
             // family X out of the wall towards the run
-            var at = p.Wall ? p.WallPoint : p.Bottom;
+            var at = p.Wall ? p.WallPoint : p.Base ?? p.Bottom;
             var xDir = p.Wall ? p.WallOut : p.Across;
             var fi = level != null
                 ? doc.Create.NewFamilyInstance(at, symbol, level, StructuralType.NonStructural)
@@ -521,8 +685,9 @@ namespace KH.Revit.Supports
             }
             else if (mount != null)
             {
-                // a KH family: its own parameters, by name; the ones the family does not have are skipped
-                SetIf(fi, "KH Width", p.WidthFt);
+                // a KH family: its own parameters, by name; the ones the family does not have are skipped.
+                // Width = the span (all tiers of a stack); upper tiers: rod length 0 (the rods are the lowest tier's)
+                SetIf(fi, "KH Width", p.SpanFt > 0 ? p.SpanFt : p.WidthFt);
                 SetIf(fi, "KH Height", p.HeightFt);
                 SetIf(fi, "KH Service OD", p.WidthFt);
                 if (mount == "floor") SetIf(fi, "KH Leg Height", Ft(p.LegMm ?? 300));
@@ -530,7 +695,7 @@ namespace KH.Revit.Supports
             }
             else
             {
-                Set(fi, widthParam, p.WidthFt, missing);
+                Set(fi, widthParam, p.SpanFt > 0 ? p.SpanFt : p.WidthFt, missing);
                 if (p.RodMm.HasValue) Set(fi, rodParam, Ft(p.RodMm.Value), missing);
             }
             fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p, mount == "floor"));

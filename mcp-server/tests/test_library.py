@@ -188,3 +188,12 @@ async def test_support_rules(library_dir):
         assert "end_m" in error(bad)
         reset = data(await c.call_tool("set_support_rule", {"system": "duct", "project": "Tower"}))
         assert reset["rules"][0]["origin"] == "standard"
+
+
+def test_support_positions_with_fixed_tiers():
+    pos = library.support_positions_with(10, 3, 0.9, [1.2, 4.0])
+    assert pos[:2] == [0.9, 1.2] and 4.0 in pos and pos[-1] == 9.1
+    assert all(b - a <= 3 + 1e-9 for a, b in zip(pos, pos[1:]))
+    # the fixed ones already close enough to the ends: nothing added there
+    assert library.support_positions_with(6, 3, 0.9, [0.5, 3.0, 5.5]) == [0.5, 3.0, 5.5]
+    assert library.support_positions_with(6, 3, 0.9, []) == library.support_positions(6, 3, 0.9)
