@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using KH.Revit.Sizing;
+using KH.Revit.Supports.Core;
 using Newtonsoft.Json.Linq;
 
 namespace KH.Revit.Supports
@@ -154,6 +155,55 @@ namespace KH.Revit.Supports
             }
             if (rules == null || rules.Count == 0) target.Remove(system);
             else target[system] = new JArray(rules.Select(r => r.ToJson()));
+            if (File.Exists(file)) File.Copy(file, Path.ChangeExtension(file, ".json.bak"), true);
+            var tmp = file + ".tmp";
+            File.WriteAllText(tmp, root.ToString(), new UTF8Encoding(false));
+            if (File.Exists(file)) File.Delete(file);
+            File.Move(tmp, file);
+        }
+
+        // ------------------------------------------------------------ engineering limits (per project, like the rules)
+
+        /// <summary>The selection tables (support_config.json; a copy in the user data folder replaces the bundled one).</summary>
+        public static SupportConfig Config() => SupportConfig.From(Catalog.Read("support_config.json"));
+
+        /// <summary>The limits: support_config.json defaults, then the user's global values, then the project's.</summary>
+        public static SupportLimits Limits(string project)
+        {
+            JObject saved = null;
+            try
+            {
+                var file = UserDefaults.LibraryFile;
+                if (File.Exists(file)) saved = JObject.Parse(File.ReadAllText(file, Encoding.UTF8))["support_limits"] as JObject;
+            }
+            catch (Exception) { /* unreadable library: the defaults */ }
+            return SupportLimits.From(Catalog.Read("support_config.json"), saved, project, UserDefaults.ProjectKey);
+        }
+
+        /// <summary>Save one limit globally or for the project; null = back to the default.</summary>
+        public static void SaveLimit(string key, double? value, string project)
+        {
+            var known = Limits(project);
+            if (!known.Has(key)) throw new ArgumentException("unknown support limit " + key);
+            if (value.HasValue) SupportLimits.Check(key, value.Value);
+            var file = UserDefaults.LibraryFile;
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            var root = File.Exists(file) ? JObject.Parse(File.ReadAllText(file, Encoding.UTF8)) : new JObject { ["version"] = 1 };
+            var sl = root["support_limits"] as JObject ?? new JObject();
+            root["support_limits"] = sl;
+            var global = sl["global"] as JObject ?? new JObject();
+            var projects = sl["projects"] as JObject ?? new JObject();
+            sl["global"] = global;
+            sl["projects"] = projects;
+            var target = global;
+            if (!string.IsNullOrEmpty(project))
+            {
+                var name = projects.Properties().FirstOrDefault(p => UserDefaults.ProjectKey(p.Name) == UserDefaults.ProjectKey(project))?.Name ?? project;
+                target = projects[name] as JObject ?? new JObject();
+                projects[name] = target;
+            }
+            if (value.HasValue) target[key] = value.Value;
+            else target.Remove(key);
             if (File.Exists(file)) File.Copy(file, Path.ChangeExtension(file, ".json.bak"), true);
             var tmp = file + ".tmp";
             File.WriteAllText(tmp, root.ToString(), new UTF8Encoding(false));

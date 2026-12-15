@@ -18,8 +18,8 @@ def test_every_recipe_builds_at_its_defaults():
     lib = sf.library()
     fams = lib["families"]
     # the 57 of the reference library + CN-07, PP-13 .. PP-18 and the risers PP-19, PP-20, DT-09, DT-10, CT-09, CT-10
-    assert len(fams) == 70
-    assert len({f["code"] for f in fams}) == 70 and len({f["name"] for f in fams}) == 70
+    assert len(fams) == 71
+    assert len({f["code"] for f in fams}) == 71 and len({f["name"] for f in fams}) == 71
     problems = [p for f in fams for p in sf.check_family(f, lib)]
     assert problems == []
     for f in fams:
@@ -33,7 +33,7 @@ def test_groups_match_the_reference_library():
     counts = {}
     for f in sf.library()["families"]:
         counts[f["code"][:2]] = counts.get(f["code"][:2], 0) + 1
-    assert counts == {"CT": 10, "PP": 20, "DT": 10, "CN": 7, "MS": 4, "EQ": 6, "SB": 4, "FX": 9}
+    assert counts == {"CT": 10, "PP": 20, "DT": 10, "CN": 8, "MS": 4, "EQ": 6, "SB": 4, "FX": 9}
 
 
 def test_formulas():
@@ -130,6 +130,10 @@ def test_fischer_products_and_clamps():
     assert sf.product_for(lib, "FRSR", 88.9) == "fischer FRSR 87-92 M8 / M10"
     assert sf.product_for(lib, "USP", 25) == "fischer U-STRAP 27"
     assert sf.product_for(lib, "FRSR", 900) is None
+    # R-12: the design OD must be inside a clamping range: no "next range up"
+    assert sf.product_for(lib, "FRSR", 152) == "fischer FRSR 148-153 M8 / M10"
+    assert sf.product_for(lib, "FRSR", 203) == "fischer FRSR 193-203 M8 / M10"
+    assert sf.product_for(lib, "FRSR", 95) is None
 
 
 
@@ -150,3 +154,19 @@ def test_family_keys_match_everywhere():
     win = (addin / "Ribbon" / "SupportsWindow.cs").read_text(encoding="utf-8")
     rows = re.search(r"FamilyRows =\s*\{(.*?)\};", win, re.S).group(1)
     assert set(re.findall(r'\("(\w+)",', rows)) == keys
+
+
+def test_multi_tier_trapeze_one_instance_per_station():
+    """R-01 / R-05: CN-04 holds up to 4 tiers in one family (KH Tiers shows the channels), CN-08 clamps on the channel."""
+    lib = sf.library()
+    cn04 = next(f for f in lib["families"] if f["code"] == "CN-04")
+    assert cn04["ints"] == {"KH Tiers": 1}
+    vis = [p["visible"] for p in cn04["parts"] if "visible" in p]
+    assert vis == ["KH Tiers > 1", "KH Tiers > 2", "KH Tiers > 3"]
+    values = sf.default_values(cn04, lib)
+    for tiers, shown in ((1, 0), (2, 1), (3, 2), (4, 3)):
+        assert sum(sf.evaluate(v, {**values, "KH Tiers": tiers}) for v in vis) == shown
+    assert not sf.check_family(cn04, lib)
+    cn08 = next(f for f in lib["families"] if f["code"] == "CN-08")
+    assert cn08["mount"] == "channel" and cn08["clamp"]["list"] == "conduit"
+    assert lib["defaults"]["conduit_group"] == "CN-04" and lib["defaults"]["conduit_clamp"] == "CN-08"

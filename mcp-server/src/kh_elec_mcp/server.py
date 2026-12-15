@@ -76,7 +76,7 @@ method; nec_tray_fill is the NEC 392.22 check: say which one you used.
 MEP supports (ducts, pipes, cable trays, conduits): list_support_rules, then revit_preview_supports and,
 after the user agrees, revit_place_supports. Conduit spacing is NEC 2017; tray, duct and pipe spacing are
 project defaults, not code values: ask for the project's spec and save it with set_support_rule.
-mep_support_count works without Revit. Support families: list_support_families (70 KH types), build them in
+mep_support_count works without Revit. Support families: list_support_families (71 KH types), build them in
 Revit with revit_create_support_families, then revit_place_supports(kh_families=true or family_types).
 """
 
@@ -883,11 +883,22 @@ GroupPipes = Annotated[bool, Field(description="Parallel pipes at the same level
                                               "trapeze (spacing of the smallest pipe) with a clamp per pipe: insulated clamp "
                                               "(PP-15) on insulated pipes, lined clamp (PP-13) on bare ones; on the floor a "
                                               "two-post frame (PP-16) with each pipe hung under it")]
-GroupGap = Annotated[float, Field(ge=0, le=1, description="Largest side gap between pipes of one group, m")]
+GroupGap = Annotated[float | None, Field(ge=0, le=1, description="Largest side gap between pipes of one group, m; omit = "
+                                                                  "the project's pipe_group_gap_mm limit (300 mm by default)")]
+GroupConduits = Annotated[bool, Field(description="Conduits side by side (clear gap up to the group_gap_mm limit, 150 mm by "
+                                                 "default) or stacked share ONE support per station: a CN-04 trapeze with a "
+                                                 "channel per tier (KH Tiers) and a CN-08 strut clamp per conduit. Coincident "
+                                                 "conduits (same centre line and elevation) are reported as Warnings and get "
+                                                 "no supports")]
+Limits = Annotated[dict[str, float] | None, Field(description="Engineering limits for this call only, e.g. {'max_tiers': 4, "
+                                                             "'group_gap_mm': 200} (list_support_limits; save them per "
+                                                             "project with set_support_limit)")]
+MaxRod = Annotated[float | None, Field(description="Longest rod searched for structure above, m; omit = the project's "
+                                                    "max_rod_mm limit (6 m by default)")]
 # family_types keys: what kind of support point a family is used for
 FamilyKey = Literal["tray", "duct", "duct_round", "pipe", "conduit",
                     "tray_wall", "duct_wall", "pipe_wall", "pipe_wall_small", "conduit_wall",
-                    "conduit_soffit", "pipe_group", "pipe_clamp", "pipe_clamp_insulated",
+                    "conduit_soffit", "conduit_group", "conduit_clamp", "pipe_group", "pipe_clamp", "pipe_clamp_insulated",
                     "tray_floor", "duct_floor", "pipe_floor", "conduit_floor", "pipe_floor_group",
                     "tray_riser_slab", "tray_riser_wall", "duct_riser_slab", "duct_riser_wall",
                     "duct_round_riser_slab", "duct_round_riser_wall", "pipe_riser_slab", "pipe_riser_wall",
@@ -901,12 +912,12 @@ WallGap = Annotated[float, Field(ge=0, le=3, description="Wall face to the side 
 
 
 def _support_args(element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules=None,
-                  wall_brackets=True, wall_gap_m=0.3, stack_tiers=True, mount="auto", group_pipes=True, group_gap_m=0.3,
-                  risers=True, **extra):
+                  wall_brackets=True, wall_gap_m=0.3, stack_tiers=True, mount="auto", group_pipes=True, group_gap_m=None,
+                  risers=True, group_conduits=True, limits=None, excel=False, **extra):
     return _args(element_ids=element_ids, view=view or None, all=all_elements or None, systems=systems,
                  include_links=include_links, max_rod_m=max_rod_m, wall_brackets=wall_brackets, wall_gap_m=wall_gap_m,
                  stack_tiers=stack_tiers, mount=mount, group_pipes=group_pipes, group_gap_m=group_gap_m,
-                 risers=risers, project=project,
+                 risers=risers, group_conduits=group_conduits, limits=limits or None, excel=excel or None, project=project,
                  rules={k: [r.model_dump(exclude_none=True) for r in v] for k, v in rules.items()} if rules else None,
                  **extra)
 
@@ -933,6 +944,25 @@ def set_support_rule(
 
 
 @mcp.tool(annotations=READ_ONLY)
+def list_support_limits(project: Project = None) -> dict[str, Any]:
+    """The engineering limits of the MEP support tool (group_gap_mm, tier tolerance, max_tiers, max_rod_mm, max_leg_mm,
+    max_arm_mm, duplicate_tolerance_mm, ...): each with its value, default and origin (default / yours / project). The
+    defaults are PROJECT DEFAULTS from the change requirements, not code values; set the project's with set_support_limit."""
+    return _lib(library.support_limits, project)
+
+
+@mcp.tool(annotations=LOCAL_WRITE)
+def set_support_limit(
+    key: Annotated[str, Field(description="A limit from list_support_limits, e.g. 'group_gap_mm' or 'max_tiers'")],
+    value: Annotated[float | None, Field(description="New value (mm unless the name says otherwise); omit = back to the default")] = None,
+    project: Project = None,
+) -> dict[str, Any]:
+    """Save one engineering limit of the support tool for a project (or for all projects). The Revit MEP Supports
+    tool uses it on the next preview / place."""
+    return _lib(library.set_support_limit, key, value, project)
+
+
+@mcp.tool(annotations=READ_ONLY)
 def mep_support_count(
     system: SupportSystem,
     length_m: Annotated[float, Field(description="Length of a straight run, m")],
@@ -954,7 +984,7 @@ async def revit_preview_supports(
     all_elements: Annotated[bool, Field(description="Every run in the model")] = False,
     systems: Annotated[list[SupportSystem] | None, Field(description="Omit = all four")] = None,
     include_links: Annotated[bool, Field(description="Find slabs / beams above in linked models too")] = True,
-    max_rod_m: Annotated[float, Field(description="Longest rod searched for structure above, m")] = 6,
+    max_rod_m: MaxRod = None,
     project: Annotated[str | None, Field(description="Project name, for its saved support rules")] = None,
     rules: Annotated[dict[SupportSystem, list[SupportRuleIn]] | None,
                      Field(description="Override the saved spacing for this call only")] = None,
@@ -963,16 +993,21 @@ async def revit_preview_supports(
     stack_tiers: StackTiers = True,
     mount: Mount = "auto",
     group_pipes: GroupPipes = True,
-    group_gap_m: GroupGap = 0.3,
+    group_gap_m: GroupGap = None,
     risers: Risers = True,
+    group_conduits: GroupConduits = True,
+    limits: Limits = None,
+    excel: Annotated[bool, Field(description="Also write the report and the station BOQ to Excel")] = False,
 ) -> Any:
     """MEP supports PREVIEW in Revit: supports per run and per system, rule used, rod length from the slab / beam /
     ceiling above to the underside of each run, wall brackets where a wall is close beside the run, floor stands,
     shared pipe-group supports, conduit straps on the soffit, riser supports on slabs and walls, runs with no structure above, runs skipped (vertical,
-    curved, too short). Changes nothing."""
+    curved, too short). Returns the validation report: issues [{severity Error|Warning, rule (R-01 ...), ids, message}],
+    errors, warnings, can_place, and the conduit-group station BOQ (rods, channels per tier, clamps per size, anchors).
+    Any Error blocks revit_place_supports: tell the user each one. Changes nothing."""
     return await _revit(revit.call("preview_supports", _support_args(
         element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules, wall_brackets, wall_gap_m, stack_tiers, mount,
-        group_pipes, group_gap_m, risers)))
+        group_pipes, group_gap_m, risers, group_conduits, limits, excel)))
 
 
 @mcp.tool(annotations=MODIFIES)
@@ -982,7 +1017,7 @@ async def revit_place_supports(
     all_elements: bool = False,
     systems: list[SupportSystem] | None = None,
     include_links: bool = True,
-    max_rod_m: float = 6,
+    max_rod_m: MaxRod = None,
     project: str | None = None,
     rules: dict[SupportSystem, list[SupportRuleIn]] | None = None,
     wall_brackets: WallBrackets = True,
@@ -990,8 +1025,12 @@ async def revit_place_supports(
     stack_tiers: StackTiers = True,
     mount: Mount = "auto",
     group_pipes: GroupPipes = True,
-    group_gap_m: GroupGap = 0.3,
+    group_gap_m: GroupGap = None,
     risers: Risers = True,
+    group_conduits: GroupConduits = True,
+    limits: Limits = None,
+    allow_unassigned: Annotated[bool, Field(description="Place even where no catalogue product holds the run's design OD "
+                                                        "(KH Product left empty). Only when the user says so")] = False,
     kh_families: Annotated[bool, Field(description="Use the KH support families (default; false = simple Generic Model "
                                                    "supports). Missing ones, or ones built by an older version, are built "
                                                    "and loaded first (about a second each). Defaults in list_support_families: CT-01 "
@@ -1012,10 +1051,11 @@ async def revit_place_supports(
 ) -> Any:
     """Place MEP supports (hangers, trapezes for trays and rectangular ducts) along ducts, pipes, cable trays and
     conduits. Run revit_preview_supports first and tell the user the count and the spacing rules (say which are
-    project defaults, not code values). CHANGES THE MODEL (confirmed in Revit, one undo)."""
+    project defaults, not code values). Refused, changing nothing, while the report has an Error (allow_unassigned
+    lets 'no catalogue product' errors through). CHANGES THE MODEL (confirmed in Revit, one undo)."""
     return await _revit(revit.call("place_supports", _support_args(
         element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules, wall_brackets, wall_gap_m, stack_tiers, mount,
-        group_pipes, group_gap_m, risers, kh_families=kh_families, build_families=build_families, family_types=family_types, family_type=family_type,
+        group_pipes, group_gap_m, risers, group_conduits, limits, allow_unassigned=allow_unassigned or None, kh_families=kh_families, build_families=build_families, family_types=family_types, family_type=family_type,
         width_parameter=width_parameter, rod_parameter=rod_parameter, replace=replace)))
 
 
@@ -1024,7 +1064,7 @@ def list_support_families(
     code: Annotated[str | None, Field(description="One family, e.g. 'PP-02'")] = None,
     system: Annotated[SupportSystem | None, Field(description="Only families for this system")] = None,
 ) -> dict[str, Any]:
-    """The 70 KH MEP support families (CT trays, PP pipes, DT ducts, CN conduits, MS multi-service, EQ equipment,
+    """The 71 KH MEP support families (CT trays, PP pipes, DT ducts, CN conduits, MS multi-service, EQ equipment,
     SB seismic bracing, FX fixings): what each is, its mount (ceiling / floor types are placed along runs by
     revit_place_supports; wall, riser, rack, surface, equipment, bracing and fixing types are placed by hand) and
     its parameters. No Revit needed."""

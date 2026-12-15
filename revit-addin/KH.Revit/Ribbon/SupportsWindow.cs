@@ -28,6 +28,7 @@ namespace KH.Revit.Ribbon
             ("tray_wall", "Trays by a wall"), ("duct_wall", "Ducts by a wall"), ("pipe_wall", "Pipes by a wall"),
             ("pipe_wall_small", "Pipes ≤ 50 mm by a wall"), ("conduit_wall", "Conduits by a wall"),
             ("conduit_soffit", "Conduits under the slab"),
+            ("conduit_group", "Conduit group: trapeze (tiers)"), ("conduit_clamp", "Conduit group: strut clamp"),
             ("pipe_group", "Pipe group: trapeze"), ("pipe_clamp", "Pipe group: clamp"), ("pipe_clamp_insulated", "Pipe group: insulated"),
             ("tray_floor", "Trays on the floor"), ("duct_floor", "Ducts on the floor"), ("pipe_floor", "Pipes on the floor"),
             ("conduit_floor", "Conduits on the floor"), ("pipe_floor_group", "Pipe group on the floor"),
@@ -53,6 +54,7 @@ namespace KH.Revit.Ribbon
         readonly TextBox _widthParam = new TextBox { Text = "Width", Width = 120 };
         readonly TextBox _rodParam = new TextBox { Text = "Rod Length", Width = 120 };
         readonly CheckBox _links = new CheckBox { Content = "Look for slabs, beams and walls in linked models too", IsChecked = true };
+        readonly CheckBox _allowUnassigned = new CheckBox { Content = "Place even where no catalogue product fits (KH_Product left empty; the report still lists them)", IsChecked = false };
         readonly CheckBox _replace = new CheckBox { Content = "Replace the KH supports already on these runs", IsChecked = true };
         readonly TextBox _maxRod = new TextBox { Text = "6", Width = 50 };
         readonly TextBlock _result = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8), FontSize = 13 };
@@ -135,7 +137,7 @@ namespace KH.Revit.Ribbon
             create.Click += (s, e) => CreateFamilies();
             root.Children.Add(Row(create, new TextBlock
             {
-                Text = "   Builds the 70 KH families (trapezes, fischer clamps, straps, stands, frames, brackets, bracing, fixings) and loads them.",
+                Text = "   Builds the 71 KH families (trapezes, fischer clamps, straps, stands, frames, brackets, bracing, fixings) and loads them.",
                 Foreground = Brushes.Gray, FontSize = 11, VerticalAlignment = VerticalAlignment.Center,
             }));
             root.Children.Add(Row(new TextBlock { Text = "Other families - width parameter:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _widthParam,
@@ -159,15 +161,18 @@ namespace KH.Revit.Ribbon
             root.Children.Add(Row(new TextBlock { Text = "Longest rod (m):", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _maxRod,
                                   new TextBlock { Text = "   " }, _replace));
 
+            root.Children.Add(Row(_allowUnassigned));
             root.Children.Add(_result);
             var preview = new Button { Content = "Preview", Padding = new Thickness(14, 4, 14, 4) };
             var place = new Button { Content = "Place supports", Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0), IsDefault = true };
             var export = new Button { Content = "Export supports to Excel", Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0) };
+            var report = new Button { Content = "Report to Excel", Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0) };
+            report.Click += (s, e) => Report();
             var cancel = new Button { Content = "Close", Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0), IsCancel = true };
             preview.Click += (s, e) => Preview();
             place.Click += (s, e) => { if (Build() is JObject a) { Args = a; DialogResult = true; } };
             export.Click += (s, e) => Export();
-            root.Children.Add(Row(preview, place, export, cancel));
+            root.Children.Add(Row(preview, report, place, export, cancel));
             Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 900 };
         }
 
@@ -258,6 +263,7 @@ namespace KH.Revit.Ribbon
                 ["risers"] = _risers.IsChecked == true,
                 ["mount"] = (string)((ComboBoxItem)_mount.SelectedItem).Tag,
                 ["replace"] = _replace.IsChecked == true,
+                ["allow_unassigned"] = _allowUnassigned.IsChecked == true,
                 ["project"] = _project,
                 ["rules"] = rules,
             };
@@ -301,7 +307,36 @@ namespace KH.Revit.Ribbon
                               ((int)v["no_structure"] > 0 ? $", {v["no_structure"]} with no slab / beam above" : "") +
                               ((int)v["skipped_runs"] > 0 ? $", {v["skipped_runs"]} run(s) skipped (vertical, curved or too short)" : ""));
                 }
+                // the validation report (R-14): Errors block Place supports
+                var errors = (int)r["errors"];
+                var warnings = (int)r["warnings"];
+                var groups = r["conduit_groups"];
+                if ((int)groups["stations"] > 0)
+                    lines.Add($"  conduit groups: {groups["stations"]} shared support(s), {groups["channels"]} channel(s), {groups["clamps"]} strut clamp(s), {groups["rods"]} rods");
+                lines.Add(errors == 0 && warnings == 0 ? "Report: no errors, no warnings."
+                    : $"Report: {errors} Error(s), {warnings} Warning(s)" + ((bool)r["can_place"] ? "" : " - Place supports is blocked until the Errors are fixed") + ":");
+                foreach (var i in r["issues"].Children<JObject>().Take(14))
+                    lines.Add($"  {i["severity"]} | {i["rule"]} | {string.Join(", ", i["ids"].Select(t => (string)t))} | {i["message"]}");
+                var more = r["issues"].Count() - 14 + (int)r["more_issues"];
+                if (more > 0) lines.Add($"  ... {more} more (Report to Excel)");
                 _result.Text = string.Join("\n", lines);
+            }
+            catch (CommandException ex) { _result.Text = ex.Message; }
+        }
+
+        void Report()
+        {
+            var a = Build();
+            if (a == null) return;
+            try
+            {
+                a["excel"] = true;
+                var r = JObject.FromObject(CommandRegistry.Run(_uiapp, "preview_supports", a, Origin.User));
+                var file = (string)r["excel"]?["report"];
+                _result.Text = $"Report: {r["errors"]} Error(s), {r["warnings"]} Warning(s) -> {file}" +
+                               (r["excel"]?["boq"]?.Type == JTokenType.String ? $"\nStation BOQ -> {r["excel"]["boq"]}" : "");
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true }); }
+                catch (Exception) { /* no Excel: the path is shown */ }
             }
             catch (CommandException ex) { _result.Text = ex.Message; }
         }

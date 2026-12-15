@@ -45,6 +45,10 @@ jobs:
           "version=$v" >> $env:GITHUB_OUTPUT
           Write-Host "Version $v"
 
+      # ------------------------------------------------------------ support logic (no Revit needed)
+      - name: Support logic tests (KH.Core)
+        run: dotnet test revit-addin/KH.Core.Tests -c Release --nologo
+
       # ------------------------------------------------------------ MCP server
       - name: MCP server tests
         working-directory: mcp-server

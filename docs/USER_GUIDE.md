@@ -182,13 +182,29 @@
 - المسافة بين السبورتات هي نفس جدول المسافات الأفقي (project defaults)، فلو مواصفات مشروعك ليها مسافة مختلفة للرأسي، عدّلها.
 - ولو مش عايز سبورتات للرايزرات، شيل علامة الاختيار من الشباك.
 
+**مجموعات الـ conduits (R-01):** الـ conduits الموازية (في حدود 1°) اللي جنب بعض (المسافة الصافية بينهم لحد `group_gap_mm` = 150 mm) أو فوق بعض، ومتداخلين على الأقل 50% من طول الأقصر، بياخدوا **سبورت واحد في كل station**:
+- **CN-04** trapeze واحد فيه channel لكل tier (البارامتر `KH Tiers` من 1 لـ 4، مفيش instance منفصل لكل tier)، و **CN-08** strut clamp على كل conduit. Tier 1 هو الأقرب للبلاطة.
+- الـ tiers: المنسوب (centre) في حدود 10 mm = نفس الـ tier. المسافة بين الـ tiers لازم تكون على الأقل أكبر OD في الـ tier اللي تحت + ارتفاع الـ channel + 25 mm، ولو أقل = **Error** (البرنامج مش بيحرّك الـ runs).
+- طول الـ channel = من بره أول conduit لبره آخر conduit + 50 mm من كل ناحية. الـ rod = من البلاطة لتحت أوطى channel + 50 mm (`rod_tail_mm`). الـ channel 41×21 أو 41×41 حسب الجدول، ومقاس الـ rod M10 / M12 / M16 حسب الحمل.
+- الـ stations بمسافة أصغر rule في المجموعة، والـ conduit اللي بيخرج من المجموعة بياخد سبورتاته لوحده.
+- **Coincident:** conduitين على نفس الخط ونفس المنسوب (في حدود 1 mm) = **Warning** فيه الرقمين، والتاني مش بياخد سبورت ولا tier (غلطة موديلينج: حرّكه أو امسحه).
+- الـ Preview بيطلع BOQ لكل station: rods، channels لكل tier، clamps لكل مقاس، anchors.
+
+**تقرير المراجعة (R-14):** الـ **Preview** بيطلع جدول `Severity | Rule | Element IDs | Message`، وزرار **Report to Excel** بيطلعه Excel ومعاه الـ BOQ. **أي Error بيمنع Place supports** (مفيش حاجة بتتحط)، زي: سبورتين في حدود 5 mm من بعض، tiers أكتر من `max_tiers` (3)، حمل أكبر من أكبر rod، ومفيش منتج في الكتالوج يناسب الـ OD. علامة "Place even where no catalogue product fits" بتعدّي أخطاء المنتجات بس (و `KH_Product` بيفضل فاضي).
+
+**المنتج (R-12):** `KH Product` بيتحسب من الـ OD الحقيقي للـ run + 2 × الـ insulation، ولازم يقع جوه range الكلامب في الكتالوج. مفيش "أقرب مقاس أكبر": لو مفيش = Error والخانة فاضية. وبعد الـ regenerate البرنامج بيتأكد إن الكلامب أخد الـ OD فعلاً، ولو لأ مفيش حاجة بتتحط.
+
+**بيانات الـ run (R-02):** البرنامج بيقرا الـ System Type والـ System Classification والـ insulation. ماسورة hydronic / chilled / heating من غير insulation = **Warning**.
+
+**الحدود الهندسية (limits):** مفيش رقم ثابت في الكود: `group_gap_mm` و `tier_tolerance_mm` و `max_tiers` و `max_rod_mm` و `max_leg_mm` و `max_arm_mm` و `duplicate_tolerance_mm` ... كلها project defaults (مش أرقام كود) في `support_config.json`، وتتغيّر لكل مشروع بالـ AI («خلّي max_tiers 4 للمشروع ده» = `set_support_limit`) أو لمرة واحدة (`limits`). جداول الـ channel والـ rods والأحمال في نفس الملف، ولو حطيت نسخة منه في فولدر بيانات KH بتاعك بتتقري بدل الأصلية. أحمال الـ rods (M10 150 kg، M12 250 kg، M16 450 kg) **project defaults مش من كتالوج**: غيّرها من بيانات المصنّع.
+
 **Conduit لازق في السقف:** لو المسافة بين أعلى الـ conduit والبلاطة 50 mm أو أقل، بياخد **CN-07** U-strap بخرمين متثبت في البلاطة من غير rod، والتعليق `on=soffit gap=…`.
 
 **المسافات:**
 - الـ **Conduits** من الـ NEC 2017: EMT و IMC و RMC كل 3 متر وفي حدود 900 mm من كل علبة (358.30(A)، 342.30، 344.30)، والـ PVC من Table 352.30 حسب المقاس.
 - الـ **Trays والدكت والمواسير** أرقام البداية دي **مش من كود**، دي project defaults: الـ NEC 392.30(A) بيقول الـ tray حسب تعليمات المصنّع، والدكت والمواسير حسب مواصفات المشروع (SMACNA، MSS SP-58 ...). عدّلها في الجدول من مواصفات مشروعك واضغط **Save for this project** أو **Save as my default**. و **Back to standard** بيرجّع الأصلي.
 
-**فاميليز KH (70 نوع):** زرار **Create KH support families…** في نفس الشباك بيبني كل الأنواع اللي في مكتبة KH MEP Supports كـ families حقيقية (Generic Model) من الـ template بتاع Revit، ويحفظها .rfa في `%LOCALAPPDATA%\KH-Elec\families\Revit <الإصدار>` ويحمّلها في الموديل. بياخد حوالي دقيقة.
+**فاميليز KH (71 نوع):** زرار **Create KH support families…** في نفس الشباك بيبني كل الأنواع اللي في مكتبة KH MEP Supports كـ families حقيقية (Generic Model) من الـ template بتاع Revit، ويحفظها .rfa في `%LOCALAPPDATA%\KH-Elec\families\Revit <الإصدار>` ويحمّلها في الموديل. بياخد حوالي دقيقة.
 
 - الأنواع: CT (trays) و PP (مواسير) و DT (دكت) و CN (conduits) و MS (multi-service) و EQ (معدات) و SB (seismic bracing) و FX (fixings)، بنفس الأسامي اللي في المكتبة (مثلاً `KH_PP_01_Clevis_Hanger`).
 - الفاميلي parametric: `KH Width` و `KH Height` و `KH Service OD` و `KH Rod Length` و `KH Leg Height` و `KH Arm Length` ... كلها shared parameters تقدر تعملها schedule. الكلامب بيختار مقاسه لوحده من `KH Service OD` (`KH Clamp Size`).

@@ -5,6 +5,7 @@ using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Structure;
 using KH.Revit.Commands;
+using KH.Revit.Supports.Core;
 using KH.Revit.Util;
 
 namespace KH.Revit.Supports
@@ -43,7 +44,11 @@ namespace KH.Revit.Supports
         public string Riser;         // a vertical run: "slab" (resting on a slab it passes through) or "wall" (bracket between floors)
         public bool RiserNoWall;     // a riser support between floors with no wall near enough: not placed
         public double AlongWallFt, OutFt;   // riser wall bracket: size of the run along the wall and out from it
+        public Station Station;      // a conduit group's shared support (R-01): the station it is, on the root
+        public double StandOffFt;    // a run of a station: its tier channel top to its underside
         public bool InGroup => Group != null;
+        /// <summary>The tier (1 = highest) of a run of a station.</summary>
+        public int StandOffTier() => Group?.Station?.Members.FirstOrDefault(m => m.Run.Id == Plan.Id)?.Tier ?? 1;
         public bool IsGroupRoot => Group == this;
         public bool IsMember => Group != null && Group != this;
 
@@ -80,13 +85,18 @@ namespace KH.Revit.Supports
         public double LengthM;
         public SupportRule Rule;
         public List<SupportPoint> Points = new List<SupportPoint>();
-        public string Status = "ok";   // ok | no structure | skipped
+        public string Status = "ok";   // ok | no structure | skipped | coincident
+        public string SystemType, SystemClass;   // R-02: the run's system type and classification (service for conduits / trays)
+        public double InsulationMm, BareOdMm;
         public string Message;
 
         public object ToJson() => new
         {
             id = Id,
             system = System,
+            service = SystemType,
+            classification = SystemClass,
+            insulation_mm = InsulationMm,
             type = Type,
             level = Level,
             size_mm = SizeMm,
@@ -378,8 +388,12 @@ namespace KH.Revit.Supports
         public static List<HostPlan> Plan(Document doc, IEnumerable<Element> hosts, Dictionary<string, List<SupportRule>> rules,
                                           View3D view, bool links, double maxRodM, double? wallGapM = null, bool stack = true,
                                           string mount = "auto", bool groupPipes = true, double groupGapM = 0.3, double standOffMm = 50,
-                                          bool risers = true)
+                                          bool risers = true, SupportLimits limits = null, SupportConfig config = null,
+                                          IssueList issues = null, bool groupConduits = true)
         {
+            limits = limits ?? SupportRules.Limits(null);
+            config = config ?? SupportRules.Config();
+            issues = issues ?? new IssueList();
             var up = new Ray(doc, StructureCategories, links);
             var down = new Ray(doc, FloorCategories, links);
             mount = (mount ?? "auto").Trim().ToLowerInvariant();
@@ -387,7 +401,7 @@ namespace KH.Revit.Supports
                 throw new CommandException("mount: auto (default), ceiling, wall or floor.");
             if (mount == "ceiling" || mount == "floor") wallGapM = null;   // no wall brackets
             if (mount == "wall") wallGapM = ForcedWallSearchM;        // a wall bracket wherever a wall can be reached
-            if (mount == "wall") groupPipes = false;                  // a bracket per pipe
+            if (mount == "wall") groupPipes = groupConduits = false;  // a bracket per pipe / conduit
             var side = wallGapM.HasValue ? new Ray(doc, WallCategories, links) : null;
             var maxRod = Ft(maxRodM * 1000);
             var wallGap = Ft((wallGapM ?? 0) * 1000);
@@ -403,11 +417,15 @@ namespace KH.Revit.Supports
                     Level = (e as MEPCurve)?.ReferenceLevel?.Name,
                 };
                 plans.Add(plan);
+                ReadSystem(doc, e, plan);
                 var line = (e.Location as LocationCurve)?.Curve as Line;
                 if (line == null) { Skip(plan, "not a straight run"); continue; }
                 plan.LengthM = line.Length * 0.3048;
                 var (w, h, size, round, ins) = Dimensions(e, system);
                 plan.SizeMm = size;
+                plan.InsulationMm = SupportPoint.Mm(ins);
+                plan.BareOdMm = SupportPoint.Mm(w - 2 * ins);
+                Validation.Insulation(plan.Id, system, plan.SystemClass, plan.SystemType, plan.InsulationMm, config, issues);
                 plan.Round = round;
                 var dir = line.Direction;
                 var horizontal = Math.Sqrt(dir.X * dir.X + dir.Y * dir.Y);
@@ -442,6 +460,9 @@ namespace KH.Revit.Supports
                     foreach (var run in group) runs.Remove(run);
                 }
 
+            // conduits side by side / stacked (R-01): one shared support per station, a channel per tier, a clamp per conduit
+            if (groupConduits) ConduitGroups(runs, limits, config, issues, side, wallGap);
+
             // lowest runs first: a stack is built from its bottom tier up
             var roots = new List<SupportPoint>();
             foreach (var run in runs.OrderBy(r => Math.Min(r.Line.GetEndPoint(0).Z, r.Line.GetEndPoint(1).Z)))
@@ -465,8 +486,9 @@ namespace KH.Revit.Supports
 
             var all = plans.SelectMany(x => x.Points).ToList();
             foreach (var p in all.Where(p => !p.IsTier && !p.InGroup)) Frame(p, up, maxRod);
-            foreach (var p in all.Where(p => p.IsGroupRoot)) FrameGroup(p, up, maxRod, Ft(Math.Max(0, standOffMm)));
-            foreach (var p in all.Where(p => !p.IsTier && !p.IsMember))
+            foreach (var p in all.Where(p => p.IsGroupRoot && p.Station == null)) FrameGroup(p, up, maxRod, Ft(Math.Max(0, standOffMm)));
+            foreach (var p in all.Where(p => p.Station != null)) FrameStation(p, up, maxRod);
+            foreach (var p in all.Where(p => !p.IsTier && !p.IsMember && p.Station == null))
             {
                 var low = p.IsGroupRoot ? p.Members.Min(m => m.Bottom.Z) : p.Bottom.Z;
                 var at = p.IsGroupRoot ? p.Base : p.Center;
@@ -474,7 +496,7 @@ namespace KH.Revit.Supports
                 var d = down.Nearest(below, -XYZ.BasisZ, maxRod);
                 if (d.HasValue) p.FloorZ = below.Z - d.Value;
             }
-            Standing(all.Where(p => !p.IsTier && !p.IsMember && !p.Wall && p.Riser == null).ToList(), mount);
+            Standing(all.Where(p => !p.IsTier && !p.IsMember && !p.Wall && p.Riser == null && p.Station == null).ToList(), mount);
             // a conduit right under the slab: a strap on the soffit, no rod
             foreach (var p in all.Where(p => p.Plan.System == "conduit" && !p.Wall && !p.Floor && !p.IsTier && !p.InGroup && !p.Trapeze))
                 if (p.RodMm is double rod && rod - SupportPoint.Mm(p.HeightFt) <= SoffitStrapMm) p.Soffit = true;
@@ -517,6 +539,121 @@ namespace KH.Revit.Supports
                                (up.Count == 0 ? "; the model" + (links ? " and its loaded links have" : " has") + " no floors, roofs, beams or ceilings" : "");
             }
             return plans;
+        }
+
+        static Vec V(XYZ p) => new Vec(p.X * 304.8, p.Y * 304.8, p.Z * 304.8);
+        static XYZ X(Vec v) => new XYZ(v.X / 304.8, v.Y / 304.8, v.Z / 304.8);
+
+        /// <summary>R-02: system type and classification (pipes, ducts), service type (conduits, trays).</summary>
+        static void ReadSystem(Document doc, Element e, HostPlan plan)
+        {
+            string Text(BuiltInParameter bip)
+            {
+                var p = e.get_Parameter(bip);
+                if (p == null || !p.HasValue) return null;
+                return p.StorageType == StorageType.ElementId ? doc.GetElement(p.AsElementId())?.Name : p.AsString() ?? p.AsValueString();
+            }
+            switch (plan.System)
+            {
+                case "pipe":
+                    plan.SystemType = Text(BuiltInParameter.RBS_PIPING_SYSTEM_TYPE_PARAM);
+                    plan.SystemClass = Text(BuiltInParameter.RBS_SYSTEM_CLASSIFICATION_PARAM);
+                    break;
+                case "duct":
+                    plan.SystemType = Text(BuiltInParameter.RBS_DUCT_SYSTEM_TYPE_PARAM);
+                    plan.SystemClass = Text(BuiltInParameter.RBS_SYSTEM_CLASSIFICATION_PARAM);
+                    break;
+                default:
+                    plan.SystemType = Text(BuiltInParameter.RBS_CTC_SERVICE_TYPE);
+                    plan.SystemClass = plan.System;
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// R-01: conduits side by side (clear gap up to group_gap_mm) or stacked share one support per station (a channel
+        /// per tier, a strut clamp per conduit); coincident conduits are reported and get no supports; a conduit where no
+        /// other one of its group is beside it gets its own support.
+        /// </summary>
+        static void ConduitGroups(List<Run> runs, SupportLimits limits, SupportConfig config, IssueList issues, Ray side, double wallGap)
+        {
+            var geos = runs.Where(r => r.Plan.System == "conduit").Select(r => new RunGeo
+            {
+                Id = r.Plan.Id, System = "conduit", A = V(r.Line.GetEndPoint(0)), B = V(r.Line.GetEndPoint(1)),
+                WidthMm = r.W * 304.8, HeightMm = r.H * 304.8,
+                SpacingMm = r.Plan.Rule.SpacingM * 1000, EndMm = r.Plan.Rule.EndM * 1000,
+                KgPerM = config.KgPerM("conduit", r.W * 304.8, null, 0, r.W * 304.8, r.H * 304.8, true), Tag = r,
+            }).ToList();
+            if (geos.Count < 2) return;
+            var found = Grouping.Find(geos, limits, limits.GroupGapMm, tiers: true);
+            Validation.Coincident(found, issues);
+            foreach (var (keep, dup) in found.Coincident)
+            {
+                var r = (Run)dup.Tag;
+                r.Plan.Status = "coincident";
+                r.Plan.Message = $"same centre line and elevation as run {keep.Id} (modelling error): no supports";
+                runs.Remove(r);
+            }
+            foreach (var g in found.Groups)
+            {
+                var gp = Stations.Plan(g, limits, config, issues);
+                foreach (var st in gp.Stations)
+                {
+                    var pts = st.Members.Select(m =>
+                    {
+                        var r = (Run)m.Run.Tag;
+                        var pt = MakePoint(r, m.PositionMm / 1000, null, 0);
+                        pt.StandOffFt = Ft(m.StandOffMm);
+                        r.Plan.Points.Add(pt);
+                        return pt;
+                    }).ToList();
+                    var root = pts[0];
+                    root.Trapeze = true;
+                    root.Station = st;
+                    foreach (var pt in pts)
+                    {
+                        pt.Group = root;
+                        root.Members.Add(pt);
+                    }
+                }
+                foreach (var one in gp.Singles)
+                {
+                    var r = (Run)one.Run.Tag;
+                    r.Plan.Points.Add(MakePoint(r, one.PositionMm / 1000, side, wallGap));
+                }
+                foreach (var rg in g.Runs) runs.Remove((Run)rg.Tag);
+            }
+        }
+
+        /// <summary>
+        /// A station's support: origin at the centre of the top of the lowest channel, KH Width = channel length, two rods
+        /// edge margin / 2 inside the channel ends up to the structure above the highest conduit.
+        /// </summary>
+        static void FrameStation(SupportPoint root, Ray up, double maxRod)
+        {
+            var st = root.Station;
+            root.Base = X(st.Centre);
+            root.GroupZ = root.Base.Z;
+            root.SpanFt = Ft(st.ChannelLengthMm);
+            var rx = Ft(Math.Max(30, st.ChannelLengthMm / 2 - st.EdgeMarginMm / 2));
+            root.RodX = new[] { -rx, rx };
+            foreach (var m in root.Members)
+            {
+                m.Base = m.Bottom;
+                m.SpanFt = m.WidthFt;
+                m.RodX = new[] { 0.0 };
+                m.StructureZ = new double?[0];
+            }
+            var across = new XYZ(st.Across.X, st.Across.Y, 0);
+            var top = root.Members.Max(m => m.Bottom.Z + m.HeightFt);
+            root.StructureZ = root.RodX.Select(x =>
+            {
+                var from = new XYZ(root.Base.X, root.Base.Y, top + Ft(5)) + across * x;
+                var d = up.Nearest(from, XYZ.BasisZ, maxRod);
+                return d.HasValue ? from.Z + d.Value : (double?)null;
+            }).ToArray();
+            if (root.StructureZ.All(z => z.HasValue))
+                st.RodLengthMm = Math.Round(Stations.RodLength(root.StructureZ.Max(z => z.Value) * 304.8, st.LowestTopZ, st.ChannelHeightMm, st.RodTailMm));
         }
 
         static SupportPoint MakePoint(Run run, double m, Ray side, double wallGap)
@@ -968,7 +1105,7 @@ namespace KH.Revit.Supports
                 var g = p.Group;
                 on = g.Floor ? "frame" : "channel";
                 key = g.Floor ? "hanger" : "standoff";
-                value = SupportPoint.Mm(g.Floor ? g.GroupZ - p.Bottom.Z : p.Bottom.Z - g.GroupZ);
+                value = SupportPoint.Mm(g.Floor ? g.GroupZ - p.Bottom.Z : g.Station != null ? p.StandOffFt : p.Bottom.Z - g.GroupZ);
             }
             else if (frame && p.Floor) { on = "floor"; key = "leg"; value = p.LegMm; }
             else if (p.Wall) { on = "wall"; key = "arm"; value = p.ArmMm; }
@@ -978,6 +1115,8 @@ namespace KH.Revit.Supports
             var extra = p.IsTier ? " tier=upper" : p.Tiers.Count > 0 ? $" tiers={p.Tiers.Count + 1}" : "";
             if (p.InGroup)
                 extra += frame ? $" group={p.Members.Count}" : " group_root=" + p.Group.Plan.Id.ToString(CultureInfo.InvariantCulture);
+            if (p.InGroup && p.Group.Station is Station st)
+                extra += (frame ? $" tiers={st.TierCount}" : $" tier={p.StandOffTier()}") + " group_id=" + st.Id;
             return string.Format(CultureInfo.InvariantCulture, "{0} host={1} system={2} size={3} {4}={5} at={6:0.00}m on={7}{8}",
                 Tag, plan.Id, plan.System, plan.SizeMm?.ToString(CultureInfo.InvariantCulture) ?? "?", key,
                 value?.ToString(CultureInfo.InvariantCulture) ?? "none", p.PositionM, on, extra);
@@ -1020,7 +1159,8 @@ namespace KH.Revit.Supports
             {
                 if (p.IsGroupRoot && !clampOnly)
                 {
-                    solids.AddRange(p.Floor ? FloorFrame(p, p.GroupZ, p.SpanFt) : Trapeze(p, p.GroupZ, fallbackTop));
+                    solids.AddRange(p.Station != null ? StationTrapeze(p, fallbackTop)
+                                    : p.Floor ? FloorFrame(p, p.GroupZ, p.SpanFt) : Trapeze(p, p.GroupZ, fallbackTop));
                     frame = true;
                 }
                 if (!frameOnly) solids.AddRange(GroupClamp(p));
@@ -1092,6 +1232,23 @@ namespace KH.Revit.Supports
             }
             yield return Box(new XYZ(o.X, o.Y, p.Center.Z - Ft(120)) + p.WallOut * Ft(5), p.WallOut, side, Ft(10), p.AlongWallFt + Ft(140), Ft(160));
             foreach (var s in Collar(p, p.Center.Z)) yield return s;
+        }
+
+        /// <summary>A station of a conduit group: a channel per tier (channel length = SpanFt), two rods with the rod tail.</summary>
+        static IEnumerable<Solid> StationTrapeze(SupportPoint p, double fallbackTop)
+        {
+            var st = p.Station;
+            var ch = Ft(st.ChannelHeightMm);
+            foreach (var z in st.TierTopZ)
+                yield return Box(new XYZ(p.Base.X, p.Base.Y, z / 304.8 - ch), p.Along, p.Across, Ft(41), p.SpanFt, ch);
+            var bottom = p.Base.Z - ch - Ft(st.RodTailMm);
+            fallbackTop = p.Members.Max(m => m.Bottom.Z + m.HeightFt) + Ft(300);
+            for (var i = 0; i < p.RodX.Length; i++)
+            {
+                var top = (p.StructureZ.Length > i ? p.StructureZ[i] : null) ?? fallbackTop;
+                var b = new XYZ(p.Base.X, p.Base.Y, bottom) + p.Across * p.RodX[i];
+                if (top - bottom > RodFt) yield return Rod(b, RodFt, top - bottom);
+            }
         }
 
         /// <summary>A channel (top at topZ) under each tier, rods from the lowest channel to the structure above.</summary>
@@ -1167,8 +1324,13 @@ namespace KH.Revit.Supports
                 var top = p.Bottom.Z + p.HeightFt;
                 if (g.GroupZ - top > Ft(5)) yield return Rod(new XYZ(p.Bottom.X, p.Bottom.Y, top), RodFt, g.GroupZ - top);
             }
-            else if (p.Bottom.Z - strap - g.GroupZ > Ft(5))
-                yield return Rod(new XYZ(p.Bottom.X, p.Bottom.Y, g.GroupZ), RodFt, p.Bottom.Z - strap - g.GroupZ);
+            else
+            {
+                // on its own tier's channel (a station), or on the group's one channel
+                var channelTop = g.Station != null ? p.Bottom.Z - p.StandOffFt : g.GroupZ;
+                if (p.Bottom.Z - strap - channelTop > Ft(5))
+                    yield return Rod(new XYZ(p.Bottom.X, p.Bottom.Y, channelTop), RodFt, p.Bottom.Z - strap - channelTop);
+            }
         }
 
         /// <summary>A 41x41 channel arm from the wall under the run, a wall plate and a diagonal strut.</summary>
@@ -1236,7 +1398,8 @@ namespace KH.Revit.Supports
         /// KH families set their own parameters by name. A group root: its shared support (trapeze / floor frame).
         /// </summary>
         public static ElementId PlaceFamily(Document doc, HostPlan plan, SupportPoint p, FamilySymbol symbol,
-                                            string widthParam, string rodParam, ICollection<string> missing)
+                                            string widthParam, string rodParam, ICollection<string> missing,
+                                            ICollection<OdCheck> check = null)
         {
             var mount = KhMount(symbol);
             var frame = p.IsGroupRoot;
@@ -1294,13 +1457,14 @@ namespace KH.Revit.Supports
                     SetIf(fi, "KH Soffit Gap", Math.Max(0, soffit - p.Bottom.Z - clamp));
                 }
                 else SetIf(fi, "KH Rod Length", Ft(p.RodMm ?? 300));
+                if (frame && p.Station is Station st) Tiers(fi, st);
             }
             else
             {
                 Set(fi, widthParam, p.SpanFt > 0 ? p.SpanFt : p.WidthFt, missing);
                 if (p.RodMm.HasValue) Set(fi, rodParam, Ft(p.RodMm.Value), missing);
             }
-            Product(doc, fi, symbol);
+            Product(fi, symbol, frame ? 0 : SupportPoint.Mm(p.WidthFt), check, plan.Id);
             fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p, mount == "floor", frame));
             return fi.Id;
         }
@@ -1310,7 +1474,7 @@ namespace KH.Revit.Supports
         /// to the bottom of the pipe; an insulated clamp gets the bare OD and KH Insulation), or, under a floor frame, a
         /// hanger from its beam (KH Rod Length = bottom of the pipe to the underside of the beam).
         /// </summary>
-        public static ElementId PlaceClamp(Document doc, HostPlan plan, SupportPoint p, FamilySymbol symbol)
+        public static ElementId PlaceClamp(Document doc, HostPlan plan, SupportPoint p, FamilySymbol symbol, ICollection<OdCheck> check = null)
         {
             var g = p.Group;
             var fi = NewInstance(doc, plan, symbol, p.Bottom, p.Across);
@@ -1321,22 +1485,54 @@ namespace KH.Revit.Supports
             }
             else SetIf(fi, "KH Service OD", p.WidthFt);
             if (g.Floor) SetIf(fi, "KH Rod Length", g.GroupZ - p.Bottom.Z);
-            else SetIf(fi, "KH Stand Off", Math.Max(0, p.Bottom.Z - g.GroupZ));
-            Product(doc, fi, symbol);
+            else SetIf(fi, "KH Stand Off", g.Station != null ? p.StandOffFt : Math.Max(0, p.Bottom.Z - g.GroupZ));
+            Product(fi, symbol, SupportPoint.Mm(p.WidthFt), check, plan.Id);
             fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p));
             return fi.Id;
         }
 
-        /// <summary>KH Product: the catalogue item that fits (KH Service OD + 2 x KH Insulation).</summary>
-        static void Product(Document doc, FamilyInstance fi, FamilySymbol symbol)
+        /// <summary>A KH Service OD as set, to check once the model is regenerated (R-12: the clamp must hold the run).</summary>
+        public sealed class OdCheck
         {
+            public ElementId Id;
+            public double OdFt;
+            public long Host;
+        }
+
+        /// <summary>
+        /// KH Product (R-12): the catalogue item whose range holds the run's design OD (OD + 2 x insulation), from the run
+        /// itself, not from the family's parameter; empty when none fits (the report has the Error).
+        /// </summary>
+        static void Product(FamilyInstance fi, FamilySymbol symbol, double designOdMm, ICollection<OdCheck> check, long host)
+        {
+            var od = fi.LookupParameter("KH Service OD");
+            if (od != null && check != null && !od.IsReadOnly && od.StorageType == StorageType.Double)
+                check.Add(new OdCheck { Id = fi.Id, OdFt = od.AsDouble(), Host = host });
             var prm = fi.LookupParameter(FamilyBuilder.ProductParam);
             var code = symbol.LookupParameter("KH Code")?.AsString();
-            if (prm == null || prm.IsReadOnly || code == null) return;
-            var od = fi.LookupParameter("KH Service OD")?.AsDouble() ?? 0;
-            od += 2 * (fi.LookupParameter("KH Insulation")?.AsDouble() ?? 0);
-            var name = FamilyBuilder.ProductFor(code, UnitUtils.ConvertFromInternalUnits(od, UnitTypeId.Millimeters));
-            if (name != null) prm.Set(name);
+            if (prm == null || prm.IsReadOnly || code == null || designOdMm <= 0) return;
+            prm.Set(FamilyBuilder.ProductFor(code, designOdMm) ?? "");
+        }
+
+        /// <summary>
+        /// A multi-tier trapeze (CN-04): KH Tiers, the height of each channel above the lowest, channel height, rod tail
+        /// and edge margin. Heights of channels not shown are kept above the last one (valid geometry).
+        /// </summary>
+        static void Tiers(FamilyInstance fi, Station st)
+        {
+            var n = st.TierCount;
+            var tiers = fi.LookupParameter("KH Tiers");
+            if (tiers != null && !tiers.IsReadOnly && tiers.StorageType == StorageType.Integer) tiers.Set(n);
+            var last = 0.0;
+            for (var j = 2; j <= 4; j++)
+            {
+                var h = j <= n ? st.TierTopZ[n - j] - st.LowestTopZ : last + 200;
+                SetIf(fi, $"KH Tier {j} Height", Ft(h));
+                last = h;
+            }
+            SetIf(fi, "KH Channel Height", Ft(st.ChannelHeightMm));
+            SetIf(fi, "KH Rod Tail", Ft(st.RodTailMm));
+            SetIf(fi, "KH Edge Margin", Ft(st.EdgeMarginMm));
         }
 
         /// <summary>The KH Mount of a KH support family type (ceiling, floor, wall, ...), null for other families.</summary>

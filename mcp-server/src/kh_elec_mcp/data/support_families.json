@@ -350,6 +350,8 @@
   "pipe_wall_small": "PP-18",
   "conduit_wall": "PP-18",
   "conduit_soffit": "CN-07",
+  "conduit_group": "CN-04",
+  "conduit_clamp": "CN-08",
   "pipe_group": "PP-04",
   "pipe_clamp": "PP-13",
   "pipe_clamp_insulated": "PP-15",
@@ -407,6 +409,12 @@
   ],
   "conduit_soffit": [
    "soffit"
+  ],
+  "conduit_group": [
+   "ceiling"
+  ],
+  "conduit_clamp": [
+   "channel"
   ],
   "pipe_group": [
    "ceiling"
@@ -6507,46 +6515,103 @@
     "conduit"
    ],
    "mount": "ceiling",
-   "description": "Channel on two rods for a group of conduits; KH Width = width of the group.",
+   "description": "One support per station for a group of conduits: a strut channel per tier (KH Tiers 1-4, no separate instance per tier) on two common rods; a strut clamp (CN-08) per conduit. KH Width = channel length (outside of the outer conduits + 2 x edge margin); KH Tier n Height = n-th channel top above the lowest one.",
    "params": {
-    "KH Width": 300,
-    "KH Rod Length": 500
+    "KH Width": 400,
+    "KH Rod Length": 1000,
+    "KH Channel Height": 41,
+    "KH Rod Tail": 50,
+    "KH Edge Margin": 50,
+    "KH Tier 2 Height": 200,
+    "KH Tier 3 Height": 400,
+    "KH Tier 4 Height": 600
    },
    "parts": [
     {
      "shape": "box",
      "x": [
-      "-(KH Width / 2 + 100 mm)",
-      "KH Width / 2 + 100 mm"
+      "-(if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm))",
+      "if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm)"
      ],
      "y": [
       "-20.5",
       "20.5"
      ],
      "z": [
-      "-41",
+      "-(KH Channel Height)",
       "0"
      ],
      "mat": "steel"
     },
     {
+     "shape": "box",
+     "x": [
+      "-(if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm))",
+      "if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "KH Tier 2 Height - KH Channel Height",
+      "KH Tier 2 Height"
+     ],
+     "mat": "steel",
+     "visible": "KH Tiers > 1"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm))",
+      "if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "KH Tier 3 Height - KH Channel Height",
+      "KH Tier 3 Height"
+     ],
+     "mat": "steel",
+     "visible": "KH Tiers > 2"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm))",
+      "if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "KH Tier 4 Height - KH Channel Height",
+      "KH Tier 4 Height"
+     ],
+     "mat": "steel",
+     "visible": "KH Tiers > 3"
+    },
+    {
      "shape": "rod",
-     "x": "KH Width / 2 + 50 mm",
+     "x": "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm)",
      "y": "0",
      "z": [
-      "-49",
-      "KH Rod Length"
+      "-(KH Channel Height + KH Rod Tail)",
+      "if(KH Rod Length > -(KH Channel Height + KH Rod Tail) + 20 mm, KH Rod Length, -(KH Channel Height + KH Rod Tail) + 20 mm)"
      ],
      "d": 10,
      "mat": "steel"
     },
     {
      "shape": "rod",
-     "x": "-(KH Width / 2 + 50 mm)",
+     "x": "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm))",
      "y": "0",
      "z": [
-      "-49",
-      "KH Rod Length"
+      "-(KH Channel Height + KH Rod Tail)",
+      "if(KH Rod Length > -(KH Channel Height + KH Rod Tail) + 20 mm, KH Rod Length, -(KH Channel Height + KH Rod Tail) + 20 mm)"
      ],
      "d": 10,
      "mat": "steel"
@@ -6554,39 +6619,42 @@
     {
      "shape": "box",
      "x": [
-      "KH Width / 2 + 38 mm",
-      "KH Width / 2 + 62 mm"
+      "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) - 12 mm",
+      "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) + 12 mm"
      ],
      "y": [
       "-12",
       "12"
      ],
      "z": [
-      "-49",
-      "-41"
+      "-(KH Channel Height + KH Rod Tail)",
+      "8 mm - KH Channel Height - KH Rod Tail"
      ],
      "mat": "fixing"
     },
     {
      "shape": "box",
      "x": [
-      "-(KH Width / 2 + 62 mm)",
-      "-(KH Width / 2 + 38 mm)"
+      "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) + 12 mm)",
+      "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) - 12 mm)"
      ],
      "y": [
       "-12",
       "12"
      ],
      "z": [
-      "-49",
-      "-41"
+      "-(KH Channel Height + KH Rod Tail)",
+      "8 mm - KH Channel Height - KH Rod Tail"
      ],
      "mat": "fixing"
     }
    ],
+   "ints": {
+    "KH Tiers": 1
+   },
    "texts": {
     "KH Rod Size": "M10",
-    "KH Channel": "41x41"
+    "KH Channel": "41x41 / 41x21 (KH Channel Height)"
    }
   },
   {
@@ -7006,6 +7074,124 @@
     "list": "usp"
    },
    "product": "USP",
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CN-08",
+   "name": "KH_CN_08_Strut_Conduit_Clamp",
+   "title": "Strut Conduit Clamp",
+   "group": "Electrical Conduit",
+   "systems": [
+    "conduit"
+   ],
+   "mount": "channel",
+   "description": "Two-piece strut clamp over a conduit, bolted into the channel of a shared trapeze (origin at the bottom of the conduit; KH Stand Off = channel top to the bottom of the conduit). Schematic, no catalogue item: check the real clamp.",
+   "params": {
+    "KH Service OD": 25,
+    "KH Stand Off": 0
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "top",
+     "t": 2,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2",
+      "KH Clamp Size / 2 + 2 mm"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "-(KH Stand Off)",
+      "KH Clamp Size / 2"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 2 mm)",
+      "-(KH Clamp Size / 2)"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "-(KH Stand Off)",
+      "KH Clamp Size / 2"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 2 mm",
+      "KH Clamp Size / 2 + 14 mm"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "-(KH Stand Off)",
+      "2 mm - KH Stand Off"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 14 mm)",
+      "-(KH Clamp Size / 2 + 2 mm)"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "-(KH Stand Off)",
+      "2 mm - KH Stand Off"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-10",
+      "10"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "-8 mm - KH Stand Off",
+      "-(KH Stand Off)"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "conduit"
+   },
    "texts": {
     "KH Rod Size": "M10",
     "KH Channel": "41x41"

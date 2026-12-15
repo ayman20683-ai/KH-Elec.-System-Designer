@@ -64,29 +64,23 @@ namespace KH.Revit.Supports
         static JObject _products;
         static DateTime _productsRead;
 
-        /// <summary>
-        /// The catalogue item of a KH family's product table (fischer FRSR, USP, ...) for a service OD: the clamping range
-        /// that holds it, or the next size up. Null when the family names no product or the OD is beyond the table.
-        /// </summary>
-        public static string ProductFor(string code, double odMm)
+        /// <summary>The recipe library, read once a minute at most (product matching runs for every support placed).</summary>
+        public static JObject CachedLibrary()
         {
-            // read once a minute at most: this runs for every clamp placed
             if (_products == null || (DateTime.UtcNow - _productsRead).TotalSeconds > 60)
             {
                 _products = Library();
                 _productsRead = DateTime.UtcNow;
             }
-            var lib = _products;
-            var fam = lib["families"]?.Children<JObject>().FirstOrDefault(f => string.Equals((string)f["code"], code, StringComparison.OrdinalIgnoreCase));
-            var table = fam?["product"] == null ? null : lib["products"]?[(string)fam["product"]] as JObject;
-            if (table == null) return null;
-            var range = (string)table["fit"] == "range";
-            var items = ((JArray)table["items"]).Select(t => (Name: (string)t[0], Lo: (double)t[1], Hi: (double)t[2])).ToList();
-            foreach (var it in items)
-                if ((range && it.Lo <= odMm && odMm <= it.Hi) || (!range && odMm <= it.Hi)) return it.Name;
-            // between two ranges: the next range up
-            return range ? items.FirstOrDefault(it => odMm < it.Lo).Name : null;
+            return _products;
         }
+
+        /// <summary>
+        /// R-12: the catalogue item of a KH family's product table (fischer FRSR, USP, ...) whose range holds the design OD
+        /// (OD + 2 x insulation). Null when the family names no product or no item fits: never the next range up.
+        /// </summary>
+        public static string ProductFor(string code, double designOdMm) =>
+            KH.Revit.Supports.Core.Products.For(CachedLibrary(), code, designOdMm).Name;
 
         public static string DefaultFolder(Application app) =>
             Path.Combine(Paths.Root, "families", "Revit " + app.VersionNumber);
@@ -170,12 +164,16 @@ namespace KH.Revit.Supports
             Directory.CreateDirectory(folder);
             var lib = Library();
             var names = new HashSet<string>();
+            var ints = new HashSet<string>();
             foreach (var r in recipes)
             {
                 foreach (var p in ((JObject)r["params"] ?? new JObject()).Properties()) names.Add(p.Name);
+                foreach (var p in ((JObject)r["ints"] ?? new JObject()).Properties()) ints.Add(p.Name);
                 if (r["clamp"] != null) names.Add("KH Clamp Size");
             }
-            var wanted = names.Select(n => (n, SpecTypeId.Length)).Concat(TextParams.Select(n => (n, SpecTypeId.String.Text))).ToList();
+            var wanted = names.Select(n => (n, SpecTypeId.Length))
+                              .Concat(ints.Select(n => (n, SpecTypeId.Int.Integer)))
+                              .Concat(TextParams.Select(n => (n, SpecTypeId.String.Text))).ToList();
             var file = SharedParameterFile;
             Directory.CreateDirectory(Path.GetDirectoryName(file));
             if (!File.Exists(file)) File.WriteAllText(file, "", Encoding.Unicode);
@@ -254,6 +252,7 @@ namespace KH.Revit.Supports
             readonly Dictionary<string, ReferencePlane> _planes = new Dictionary<string, ReferencePlane>();
             readonly Dictionary<string, ElementId> _materials = new Dictionary<string, ElementId>();
             readonly List<FamilyParameter> _visible = new List<FamilyParameter>();
+            readonly Dictionary<string, FamilyParameter> _visibleBy = new Dictionary<string, FamilyParameter>();
             List<double> _clampSizes;
             int _n;
 
@@ -385,6 +384,12 @@ namespace KH.Revit.Supports
                 {
                     var fp = Shared(p.Name, true, GroupTypeId.Geometry);
                     _fm.Set(fp, Ft((double)p.Value));
+                }
+                // whole numbers (KH Tiers: how many channels of a multi-tier trapeze are shown)
+                foreach (var p in ((JObject)_r["ints"] ?? new JObject()).Properties())
+                {
+                    var fp = Shared(p.Name, true, GroupTypeId.Geometry);
+                    _fm.Set(fp, (int)p.Value);
                 }
                 var texts = new Dictionary<string, string>
                 {
@@ -567,6 +572,18 @@ namespace KH.Revit.Supports
             {
                 var mat = (string)part["mat"] ?? "steel";
                 if (_materials.TryGetValue(mat, out var id)) e.get_Parameter(BuiltInParameter.MATERIAL_ID_PARAM)?.Set(id);
+                // shown only when a Yes/No formula holds (e.g. "KH Tiers > 1": the second channel of a multi-tier trapeze)
+                if (part["visible"] is JValue v && v.Type == JTokenType.String)
+                {
+                    var formula = (string)v;
+                    if (!_visibleBy.TryGetValue(formula, out var fp))
+                    {
+                        fp = _fm.AddParameter($"kh_show_{_visibleBy.Count + 1:00}", GroupTypeId.Graphics, SpecTypeId.Boolean.YesNo, true);
+                        Formula(fp, formula);
+                        _visibleBy[formula] = fp;
+                    }
+                    _fm.AssociateElementParameterToFamilyParameter(e.get_Parameter(BuiltInParameter.IS_VISIBLE_PARAM), fp);
+                }
             }
 
             /// <summary>Extrusion start / end: set now, and follow their parameters.</summary>

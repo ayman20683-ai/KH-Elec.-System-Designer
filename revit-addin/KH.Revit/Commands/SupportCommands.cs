@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Autodesk.Revit.DB;
 using KH.Revit.Supports;
+using KH.Revit.Supports.Core;
 using KH.Revit.Util;
 using Newtonsoft.Json.Linq;
 
@@ -23,7 +24,13 @@ namespace KH.Revit.Commands
                                 "insulated pipes; on the floor a two-post frame with the pipes hung under it); stand_off_mm? (bare pipe clamp height on " +
                                 "the shared channel, default 50); risers? (default true: vertical runs get a support resting on every slab they pass " +
                                 "through and wall brackets between floors at the rule's spacing, on the nearest wall within 1 m); project?; " +
-                                "rules? {system: [{max_size_mm?, match?, spacing_m, end_m?}]} to override the saved spacing for this call";
+                                "rules? {system: [{max_size_mm?, match?, spacing_m, end_m?}]} to override the saved spacing for this call; " +
+                                "group_conduits? (default true: conduits side by side within group_gap_mm, or stacked, share one CN-04 trapeze per station " +
+                                "with a channel per tier and a CN-08 strut clamp per conduit; coincident conduits are reported, not supported twice); " +
+                                "limits? {key: value} this call's engineering limits (group_gap_mm, max_tiers, max_rod_mm, duplicate_tolerance_mm, ...; " +
+                                "saved per project with set_support_limit); excel? (write the report and the station BOQ to Excel). " +
+                                "The result has the report: issues [{severity Error|Warning, rule, ids, message}]; any Error blocks place_supports " +
+                                "(allow_unassigned? = true lets 'no catalogue product' errors through, KH_Product left empty)";
 
         public static void Register()
         {
@@ -31,7 +38,7 @@ namespace KH.Revit.Commands
             {
                 Name = "preview_supports",
                 Description = "Where MEP supports would go (count per run, spacing rule, rod lengths, runs with no slab / beam above). Changes nothing. " + ArgsHelp,
-                Run = ctx => Summary(PlanFor(ctx), ctx, placed: null),
+                Run = Preview,
             });
             CommandRegistry.Add(new BridgeCommand
             {
@@ -47,7 +54,7 @@ namespace KH.Revit.Commands
                 Modifies = true,
                 Describe = ctx =>
                 {
-                    var plans = PlanFor(ctx);
+                    var plans = PlanFor(ctx).Plans;
                     var build = ToBuild(ctx, KhCodesWanted(ctx)).Count;
                     return (build > 0 ? $"Build and load {build} KH support families (new or updated), then place " : "Place ") +
                            $"{plans.Sum(p => p.Points.Count(x => !x.RiserNoWall && !x.OnFloor))} MEP support(s) on {plans.Count(p => p.Points.Count > 0)} run(s)" +
@@ -71,7 +78,7 @@ namespace KH.Revit.Commands
             CommandRegistry.Add(new BridgeCommand
             {
                 Name = "create_support_families",
-                Description = "Build the KH MEP support families (70 types: CT, PP, DT, CN, MS, EQ, SB, FX) as parametric Generic Model " +
+                Description = "Build the KH MEP support families (71 types: CT, PP, DT, CN, MS, EQ, SB, FX) as parametric Generic Model " +
                               ".rfa files from the Revit Generic Model template, and load them into the model. Takes about a minute for all. " +
                               "args: codes? (e.g. ['CT-01','PP-02']; omit = all); folder? (default %LOCALAPPDATA%\\KH-Elec\\families\\Revit <version>); " +
                               "template_path? (Metric Generic Model.rft, found automatically); load? (default true)",
@@ -104,16 +111,38 @@ namespace KH.Revit.Commands
             });
         }
 
-        internal static List<HostPlan> PlanFor(CommandContext ctx) =>
-            SupportPlanner.WithStructureView(ctx.Doc, view => PlanIn(ctx, view));
+        /// <summary>A plan with its validation report (R-14) and the limits / tables it was made with.</summary>
+        internal sealed class Planned
+        {
+            public List<HostPlan> Plans;
+            public IssueList Issues = new IssueList();
+            public SupportLimits Limits;
+            public SupportConfig Config;
+        }
 
-        static List<HostPlan> PlanIn(CommandContext ctx, View3D view, double? standOffMm = null) =>
-            SupportPlanner.Plan(ctx.Doc, SupportPlanner.Targets(ctx), RulesFor(ctx), view,
-                                ctx.Bool("include_links", true), ctx.Double("max_rod_m") ?? 6,
+        /// <summary>The project's limits (support_config.json, your saved values, the project's), then args.limits {key: value}.</summary>
+        internal static SupportLimits LimitsFor(CommandContext ctx)
+        {
+            try { return SupportRules.Limits(ctx.Str("project") ?? ctx.Doc.Title).With(ctx.Args?["limits"] as JObject); }
+            catch (ArgumentException ex) { throw new CommandException(ex.Message); }
+        }
+
+        internal static Planned PlanFor(CommandContext ctx, double? standOffMm = null) =>
+            SupportPlanner.WithStructureView(ctx.Doc, view => PlanIn(ctx, view, standOffMm));
+
+        static Planned PlanIn(CommandContext ctx, View3D view, double? standOffMm = null)
+        {
+            var planned = new Planned { Limits = LimitsFor(ctx), Config = SupportRules.Config() };
+            var l = planned.Limits;
+            planned.Plans = SupportPlanner.Plan(ctx.Doc, SupportPlanner.Targets(ctx), RulesFor(ctx), view,
+                                ctx.Bool("include_links", true), ctx.Double("max_rod_m") ?? l.MaxRodMm / 1000,
                                 ctx.Bool("wall_brackets", true) ? Math.Max(0, ctx.Double("wall_gap_m") ?? 0.3) : (double?)null,
                                 ctx.Bool("stack_tiers", true), ctx.Str("mount", "auto"),
-                                ctx.Bool("group_pipes", true), ctx.Double("group_gap_m") ?? 0.3,
-                                ctx.Double("stand_off_mm") ?? standOffMm ?? 50, ctx.Bool("risers", true));
+                                ctx.Bool("group_pipes", true), ctx.Double("group_gap_m") ?? l.PipeGroupGapMm / 1000,
+                                ctx.Double("stand_off_mm") ?? standOffMm ?? 50, ctx.Bool("risers", true),
+                                l, planned.Config, planned.Issues, ctx.Bool("group_conduits", true));
+            return planned;
+        }
 
         /// <summary>The saved rules, with any system replaced by args.rules {system: [{max_size_mm?, match?, spacing_m, end_m?}]}.</summary>
         static Dictionary<string, List<SupportRule>> RulesFor(CommandContext ctx)
@@ -132,8 +161,123 @@ namespace KH.Revit.Commands
             return rules;
         }
 
-        static object Summary(List<HostPlan> plans, CommandContext ctx, object placed)
+        // ------------------------------------------------------------ validation (R-14)
+
+        /// <summary>
+        /// The family each key will use, as a KH code ("" = your own family, null = a simple support), from kh_families,
+        /// family_type and family_types: the same choice as Symbols, without needing the families loaded.
+        /// </summary>
+        internal static Dictionary<string, string> Codes(CommandContext ctx)
         {
+            var lib = FamilyBuilder.CachedLibrary();
+            var defaults = (JObject)lib["defaults"];
+            var result = Keys.ToDictionary(k => k, k => ctx.Bool("kh_families", true) ? (string)defaults[k] : null);
+            string Value(string what) =>
+                string.IsNullOrWhiteSpace(what) || string.Equals(what.Trim(), SimpleValue, StringComparison.OrdinalIgnoreCase) ? null
+                : IsKhCode(what) ? what.Trim().ToUpperInvariant() : "";
+            var one = ctx.Str("family_type");
+            if (!string.IsNullOrWhiteSpace(one)) foreach (var k in BaseKeys) result[k] = Value(one);
+            if (ctx.Args?["family_types"] is JObject given)
+                foreach (var kv in given)
+                {
+                    var key = kv.Key.ToLowerInvariant();
+                    if (!result.ContainsKey(key) && key.EndsWith("s")) key = key.Substring(0, key.Length - 1);
+                    if (result.ContainsKey(key)) result[key] = Value((string)kv.Value);
+                }
+            return result;
+        }
+
+        static string MountOfCode(string code)
+        {
+            if (code == null) return null;
+            if (code == "") return "";
+            var f = FamilyBuilder.CachedLibrary()["families"].Children<JObject>()
+                .FirstOrDefault(x => string.Equals((string)x["code"], code, StringComparison.OrdinalIgnoreCase));
+            return (string)f?["mount"] ?? "";
+        }
+
+        /// <summary>
+        /// R-12, R-01 checks before anything is placed: a catalogue product for every KH family that has a product table,
+        /// no two supports (or two clamps) within duplicate_tolerance_mm, including KH supports already in the model that
+        /// stay. Adds to planned.Issues.
+        /// </summary>
+        internal static void Validate(CommandContext ctx, Planned planned, Dictionary<string, string> codes)
+        {
+            var issues = planned.Issues;
+            var lib = FamilyBuilder.CachedLibrary();
+            string MountOf(string k) => codes.TryGetValue(k, out var c) ? MountOfCode(c) : null;
+            var supports = new List<PlannedSupport>();
+            var clamps = new List<PlannedSupport>();
+            Vec Mm(XYZ x) => new Vec(x.X * 304.8, x.Y * 304.8, x.Z * 304.8);
+            void Check(HostPlan plan, SupportPoint p, string key)
+            {
+                if (key == null || !codes.TryGetValue(key, out var code) || string.IsNullOrEmpty(code)) return;
+                var od = SupportPoint.Mm(p.WidthFt);
+                var m = Products.For(lib, code, od);
+                if (m.Ok) return;
+                issues.Add(Severity.Error, "R-12", new[] { plan.Id },
+                    $"No {m.Table} item of {code} holds design OD {od:0.#} mm" +
+                    (plan.InsulationMm > 0 ? $" (OD {plan.BareOdMm:0.#} + 2 x insulation {plan.InsulationMm:0.#})" : "") +
+                    $" at {p.PositionM:0.00} m: KH_Product would be left empty. Choose another family, or allow_unassigned.", unassigned: true);
+            }
+            foreach (var plan in planned.Plans)
+                foreach (var p in plan.Points.Where(x => !x.RiserNoWall && !x.OnFloor))
+                {
+                    var what = $"run {plan.Id} at {p.PositionM:0.00} m";
+                    if (p.InGroup)
+                    {
+                        if (p.IsGroupRoot)
+                            supports.Add(new PlannedSupport { Origin = Mm(p.Base), Ids = { plan.Id }, What = (p.Station?.Id ?? "group support") + " (" + what + ")" });
+                        clamps.Add(new PlannedSupport { Origin = Mm(p.Bottom), Ids = { plan.Id }, What = "clamp on " + what });
+                        Check(plan, p, ClampKey(plan, p, MountOf));
+                        continue;
+                    }
+                    var at = p.Riser != null ? p.Center : p.Wall ? p.WallPoint : p.Base ?? p.Bottom;
+                    supports.Add(new PlannedSupport { Origin = Mm(at), Ids = { plan.Id }, What = (p.IsTier ? "upper tier of " : "support of ") + what });
+                    Check(plan, p, KeyFor(plan, p, MountOf));
+                }
+            // KH supports already in the model that stay
+            var hosts = new HashSet<long>(planned.Plans.Select(p => p.Id));
+            foreach (var (e, host, comment) in SupportPlanner.Existing(ctx.Doc))
+            {
+                if (ctx.Bool("replace", true) && hosts.Contains(host)) continue;
+                if (!(e.Location is LocationPoint lp)) continue;
+                var target = SupportPlanner.Field(comment, "on") == "channel" || SupportPlanner.Field(comment, "on") == "frame" && SupportPlanner.Field(comment, "group") == null ? clamps : supports;
+                target.Add(new PlannedSupport { Origin = Mm(lp.Point), Ids = { e.Id.Id(), host }, What = $"existing KH support {e.Id.Id()}" });
+            }
+            Validation.Duplicates(supports, planned.Limits.DuplicateToleranceMm, issues);
+            Validation.Duplicates(clamps, planned.Limits.DuplicateToleranceMm, issues);
+        }
+
+        static List<object> IssueRows(Planned planned, int max) =>
+            planned.Issues.Sorted().Take(max).Select(i => (object)new { severity = i.Severity.ToString(), rule = i.Rule, ids = i.Ids, message = i.Message }).ToList();
+
+        static List<Boq> Quantities(Planned planned) =>
+            planned.Plans.SelectMany(p => p.Points).Where(p => p.Station != null).Select(p => Stations.Quantities(p.Station)).ToList();
+
+        static readonly string[] BoqColumns = { "Station", "Rods", "Rod size", "Rod length (mm)", "Channels (tiers)", "Channel", "Channel length (mm)", "Clamps", "Clamps by OD (mm)", "Anchors" };
+
+        static IList<object> BoqRow(Boq b) => new List<object>
+        {
+            b.Station, b.Rods, b.RodSize ?? "none fits", b.RodLengthMm.HasValue ? (object)b.RodLengthMm.Value : "no structure", b.Channels,
+            b.ChannelName ?? "none fits", Math.Round(b.ChannelLengthMm), b.ClampCount,
+            string.Join("; ", b.Clamps.Select(kv => $"{kv.Value} x {kv.Key:0.#}")), b.Anchors,
+        };
+
+        /// <summary>args.excel: the report (Severity | Rule | Element IDs | Message) and the station BOQ as Excel files.</summary>
+        static object ExcelReport(CommandContext ctx, Planned planned)
+        {
+            var title = ctx.Doc.Title + " - MEP support report";
+            var report = ExcelWriter.WriteTable(ctx.Str("file_name", title), title, IssueList.Columns, planned.Issues.Rows());
+            var boq = Quantities(planned);
+            var boqFile = boq.Count == 0 ? null : ExcelWriter.WriteTable(ctx.Str("file_name", title) + " - BOQ", ctx.Doc.Title + " - support stations BOQ",
+                                                                        BoqColumns, boq.Select(BoqRow));
+            return new { report, boq = boqFile };
+        }
+
+        static object Summary(Planned planned, CommandContext ctx, object placed)
+        {
+            var plans = planned.Plans;
             var bySystem = plans.GroupBy(p => p.System).ToDictionary(g => g.Key, g => new
             {
                 runs = g.Count(),
@@ -152,37 +296,91 @@ namespace KH.Revit.Commands
                 riser_no_wall = g.Sum(p => p.Points.Count(x => x.RiserNoWall)),
                 on_group_supports = g.Sum(p => p.Points.Count(x => x.InGroup)),
                 no_wall = g.Sum(p => p.Points.Count(x => x.WallMissing)),
+                coincident_runs = g.Count(p => p.Status == "coincident"),
                 skipped_runs = g.Count(p => p.Status == "skipped"),
                 rules = g.Where(p => p.Rule != null).Select(p => p.Rule.Describe + " [" + p.Rule.Source + "]").Distinct().ToList(),
             });
+            var boq = Quantities(planned);
+            var stations = plans.SelectMany(p => p.Points).Where(p => p.Station != null).Select(p => p.Station).ToList();
             return new
             {
                 supports = plans.Sum(p => p.Points.Count(x => !x.RiserNoWall && !x.OnFloor)),
                 runs = plans.Count,
+                errors = planned.Issues.Errors,
+                warnings = planned.Issues.Warnings,
+                can_place = planned.Issues.Blocking(ctx.Bool("allow_unassigned")).Count == 0,
+                issues = IssueRows(planned, 500),
+                more_issues = Math.Max(0, planned.Issues.Items.Count - 500),
+                rule_version = planned.Config.RuleVersion,
+                limits = planned.Limits.Entries.ToDictionary(e => e.Key, e => (object)new { value = e.Value, origin = e.Origin }),
                 by_system = bySystem,
                 placed,
+                conduit_groups = new
+                {
+                    stations = stations.Count,
+                    tiers = stations.Sum(s => s.TierCount),
+                    channels = boq.Sum(b => b.Channels),
+                    clamps = boq.Sum(b => b.ClampCount),
+                    rods = boq.Sum(b => b.Rods),
+                    anchors = boq.Sum(b => b.Anchors),
+                    boq = boq.Take(200).Select(b => new
+                    {
+                        station = b.Station, rods = b.Rods, rod_size = b.RodSize, rod_length_mm = b.RodLengthMm, channels = b.Channels,
+                        channel = b.ChannelName, channel_length_mm = Math.Round(b.ChannelLengthMm), clamps = b.ClampCount,
+                        clamps_by_od = b.Clamps.ToDictionary(kv => kv.Key.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture), kv => kv.Value),
+                        anchors = b.Anchors,
+                    }).ToList(),
+                },
+                excel = ctx.Bool("excel") ? ExcelReport(ctx, planned) : null,
                 rows = plans.Take(300).Select(p => p.ToJson()).ToList(),
                 more_rows = Math.Max(0, plans.Count - 300),
                 wall_brackets = plans.Sum(p => p.Points.Count(x => x.Wall)),
-                multi_tier_supports = plans.Sum(p => p.Points.Count(x => x.Tiers.Count > 0)),
-                pipe_group_supports = plans.Sum(p => p.Points.Count(x => x.IsGroupRoot)),
+                multi_tier_supports = plans.Sum(p => p.Points.Count(x => x.Tiers.Count > 0 || (x.Station?.TierCount ?? 0) > 1)),
+                pipe_group_supports = plans.Sum(p => p.Points.Count(x => x.IsGroupRoot && x.Station == null)),
+                conduit_group_supports = stations.Count,
                 floor_supports = plans.Sum(p => p.Points.Count(x => x.Floor)),
                 soffit_straps = plans.Sum(p => p.Points.Count(x => x.Soffit)),
-                note = "Rod = from the slab / beam above to the underside of the run. Wall bracket = a wall within wall_gap_m of the side of the run " +
-                       "(arm = gap + run width + 50 mm). Trays / rectangular ducts stacked right above each other share one multi-tier support " +
+                note = "Errors block place_supports (allow_unassigned = true lets product errors through). Rod = from the slab / beam above to the underside of the run. Wall bracket = a wall within wall_gap_m of the side of the run " +
+                       "(arm = gap + run width + 50 mm). Conduits side by side (clear gap up to group_gap_mm) or stacked share one support per station: a " +
+                       "CN-04 trapeze with a channel per tier (KH Tiers) and a CN-08 strut clamp per conduit; coincident conduits are reported and get none. " +
+                       "Trays / rectangular ducts stacked right above each other share one multi-tier support " +
                        "(common rods to the lowest tier, a channel per tier; stack_tiers = false to turn off). Pipes side by side at the same " +
                        "level share one trapeze (spacing of the smallest pipe) with a clamp per pipe. Floor = stand / frame on the floor or roof " +
                        "below, decided per run (one kind of support along a run); stacked runs on the floor stand as one multi-tier frame; a run " +
                        "lying on the floor (under 55 mm) gets none. Conduits within 50 mm of the slab get a strap on the soffit. Risers: a support resting on each slab they pass " +
                        "through, wall brackets between floors at the same spacing rule (nearest wall within 1 m; none placed where there is no wall). Conduit spacing is NEC 2017; tray, duct and pipe " +
-                       "spacing are project defaults unless you saved your own rules. Clamp products are fischer catalogue sizes; frames, " +
+                       "spacing are project defaults unless you saved your own rules. Limits (group gap, max rod, ...), rod and channel tables and loads are project defaults " +
+                       "(support_config.json; set_support_limit per project), not code values. Clamp products are fischer catalogue sizes; frames, " +
                        "posts and plates are schematic: check the real hardware.",
             };
         }
 
+        static object Preview(CommandContext ctx)
+        {
+            var planned = PlanFor(ctx, StandOffFor(Codes(ctx)));
+            Validate(ctx, planned, Codes(ctx));
+            return Summary(planned, ctx, placed: null);
+        }
+
+        /// <summary>A U-bolt over the pipe (PP-14) sits right on the channel: no stand-off.</summary>
+        static double? StandOffFor(Dictionary<string, string> codes) =>
+            codes.TryGetValue("pipe_clamp", out var c) && string.Equals(c, "PP-14", StringComparison.OrdinalIgnoreCase) ? 0 : (double?)null;
+
         static object Place(CommandContext ctx)
         {
             var doc = ctx.Doc;
+            // plan and check first: nothing is built or placed while the report has an Error (R-14)
+            var codes = Codes(ctx);
+            var planned = PlanFor(ctx, StandOffFor(codes));
+            Validate(ctx, planned, codes);
+            var blocking = planned.Issues.Blocking(ctx.Bool("allow_unassigned"));
+            if (blocking.Count > 0)
+                throw new CommandException($"Nothing placed: the support report has {blocking.Count} Error(s)" +
+                    (blocking.All(i => i.Unassigned) ? " (products only: allow_unassigned = true places them with KH_Product empty)" : "") + ":\n" +
+                    string.Join("\n", blocking.Take(12).Select(i => "  " + i)) +
+                    (blocking.Count > 12 ? $"\n  ... and {blocking.Count - 12} more" : "") +
+                    "\nPreview shows the whole report (Export report to Excel).");
+            var plans = planned.Plans;
             // the KH families these supports use: built (or rebuilt from the current recipes) and loaded first
             var built = EnsureFamilies(ctx, KhCodesWanted(ctx));
             var symbols = Symbols(ctx);
@@ -190,14 +388,10 @@ namespace KH.Revit.Commands
             var rodParam = ctx.Str("rod_parameter", "Rod Length");
             var missing = new HashSet<string>();
             var failed = new List<string>();
+            var check = new List<SupportPlanner.OdCheck>();
             var removed = 0;
-            List<HostPlan> plans = null;
-            // a U-bolt over the pipe sits right on the channel: no stand-off
-            var clampCode = symbols.TryGetValue("pipe_clamp", out var pc) ? pc?.LookupParameter("KH Code")?.AsString() : null;
-            double? standOff = clampCode == "PP-14" ? 0 : (double?)null;
             var created = EditCommands.InTransaction(doc, "Place MEP supports", () =>
             {
-                plans = SupportPlanner.WithStructureView(doc, view => PlanIn(ctx, view, standOff));
                 if (ctx.Bool("replace", true))
                 {
                     var hosts = new HashSet<long>(plans.Select(p => p.Id));
@@ -214,7 +408,7 @@ namespace KH.Revit.Commands
                         {
                             if (p.InGroup)
                             {
-                                PlaceGroup(doc, symbols, plan, p, ids, widthParam, rodParam, missing);
+                                PlaceGroup(doc, symbols, plan, p, ids, widthParam, rodParam, missing, check);
                                 continue;
                             }
                             var symbol = SymbolFor(symbols, plan, p);
@@ -228,16 +422,24 @@ namespace KH.Revit.Commands
                             }
                             ids.Add(symbol == null
                                 ? SupportPlanner.PlaceShape(doc, plan, p)
-                                : SupportPlanner.PlaceFamily(doc, plan, p, symbol, widthParam, rodParam, missing));
+                                : SupportPlanner.PlaceFamily(doc, plan, p, symbol, widthParam, rodParam, missing, check));
                         }
                         catch (Exception ex) when (!(ex is CommandException))
                         {
                             if (failed.Count < 20) failed.Add($"run {plan.Id} at {p.PositionM:0.0} m: {ex.Message}");
                         }
                     }
+                // R-12: every clamp kept the run's OD once the model is regenerated (a family that refuses it is not placed)
+                doc.Regenerate();
+                var bad = check.Where(c => doc.GetElement(c.Id) is Element e &&
+                                           Math.Abs((e.LookupParameter("KH Service OD")?.AsDouble() ?? c.OdFt) - c.OdFt) * 304.8 > 0.5).ToList();
+                if (bad.Count > 0)
+                    throw new CommandException($"Nothing placed: {bad.Count} support(s) did not keep the run's OD after regenerating " +
+                                               "(clamp size would not match the run), runs " + string.Join(", ", bad.Select(b => b.Host).Distinct().Take(10)) +
+                                               ". Rebuild the KH families (Create KH families) and try again.");
                 return ids;
             });
-            return Summary(plans, ctx, new
+            return Summary(planned, ctx, new
             {
                 created = created.Count,
                 removed_old = removed,
@@ -254,7 +456,7 @@ namespace KH.Revit.Commands
         {
             "tray", "duct", "duct_round", "pipe", "conduit",
             "tray_wall", "duct_wall", "pipe_wall", "pipe_wall_small", "conduit_wall",
-            "conduit_soffit", "pipe_group", "pipe_clamp", "pipe_clamp_insulated",
+            "conduit_soffit", "conduit_group", "conduit_clamp", "pipe_group", "pipe_clamp", "pipe_clamp_insulated",
             "tray_floor", "duct_floor", "pipe_floor", "conduit_floor", "pipe_floor_group",
             "tray_riser_slab", "tray_riser_wall", "duct_riser_slab", "duct_riser_wall", "duct_round_riser_slab", "duct_round_riser_wall",
             "pipe_riser_slab", "pipe_riser_wall", "conduit_riser_slab", "conduit_riser_wall",
@@ -263,7 +465,7 @@ namespace KH.Revit.Commands
         static readonly string[] BaseKeys = { "tray", "duct", "duct_round", "pipe", "conduit" };
 
         const string KeyList = "tray|duct|duct_round|pipe|conduit|tray_wall|duct_wall|pipe_wall|pipe_wall_small|conduit_wall|" +
-                               "conduit_soffit|pipe_group|pipe_clamp|pipe_clamp_insulated|tray_floor|duct_floor|pipe_floor|conduit_floor|pipe_floor_group|" +
+                               "conduit_soffit|conduit_group|conduit_clamp|pipe_group|pipe_clamp|pipe_clamp_insulated|tray_floor|duct_floor|pipe_floor|conduit_floor|pipe_floor_group|" +
                                "<tray|duct|duct_round|pipe|conduit>_riser_slab|<...>_riser_wall";
 
         /// <summary>Pipes up to this outside diameter by a wall get a stand-off clamp (pipe_wall_small), mm.</summary>
@@ -272,50 +474,71 @@ namespace KH.Revit.Commands
         static FamilySymbol Get(Dictionary<string, FamilySymbol> symbols, string key) =>
             key != null && symbols.TryGetValue(key, out var s) ? s : null;
 
-        /// <summary>The family for a support point; null = a simple Generic Model support.</summary>
-        static FamilySymbol SymbolFor(Dictionary<string, FamilySymbol> symbols, HostPlan plan, SupportPoint p)
+        /// <summary>
+        /// The family_types key a support point uses; null = a simple Generic Model support. mountOf(key): null when no
+        /// family is set for the key, else its KH mount ("" for your own family).
+        /// </summary>
+        internal static string KeyFor(HostPlan plan, SupportPoint p, Func<string, string> mountOf)
         {
+            string Has(string key) => key != null && mountOf(key) != null ? key : null;
             var baseKey = plan.System == "duct" && plan.Round ? "duct_round" : plan.System;
-            if (p.Riser != null) return Get(symbols, baseKey + "_riser_" + p.Riser);   // none: a simple riser support
+            if (p.Riser != null) return Has(baseKey + "_riser_" + p.Riser);   // none: a simple riser support
             if (p.Wall)
             {
                 // none: a simple wall bracket
                 if (plan.System == "pipe" && SupportPoint.Mm(p.WidthFt) <= SmallPipeMm)
-                    return Get(symbols, "pipe_wall_small") ?? Get(symbols, "pipe_wall");
-                return Get(symbols, plan.System + "_wall");
+                    return Has("pipe_wall_small") ?? Has("pipe_wall");
+                return Has(plan.System + "_wall");
             }
+            var own = Has(baseKey) ?? (baseKey == "duct_round" ? Has("duct") : null);
             if (p.Floor)
             {
                 // none: a simple floor stand (a ceiling hanger would be wrong here) - unless the run's own family is a floor type
                 var floorKey = plan.System == "duct" ? "duct_floor" : plan.System + "_floor";
-                var own = Get(symbols, baseKey) ?? (baseKey == "duct_round" ? Get(symbols, "duct") : null);
-                return Get(symbols, floorKey) ?? (own != null && SupportPlanner.KhMount(own) == "floor" ? own : null);
+                return Has(floorKey) ?? (own != null && mountOf(own) == "floor" ? own : null);
             }
-            if (p.Soffit && Get(symbols, "conduit_soffit") is FamilySymbol strap) return strap;
-            return Get(symbols, baseKey) ?? (baseKey == "duct_round" ? Get(symbols, "duct") : null);
+            if (p.Soffit && Has("conduit_soffit") != null) return "conduit_soffit";
+            return own;
         }
 
+        /// <summary>The key of a group's shared support (trapeze / floor frame) and of the clamp of a run of a group.</summary>
+        internal static string FrameKey(HostPlan plan, SupportPoint p) =>
+            plan.System == "conduit" ? "conduit_group" : p.Group.Floor ? "pipe_floor_group" : "pipe_group";
+
+        internal static string ClampKey(HostPlan plan, SupportPoint p, Func<string, string> mountOf)
+        {
+            string Has(string key) => mountOf(key) != null ? key : null;
+            if (plan.System == "conduit") return Has("conduit_clamp");
+            if (p.Group.Floor) return Has("pipe");
+            return p.InsFt > 0 ? Has("pipe_clamp_insulated") ?? Has("pipe_clamp") : Has("pipe_clamp");
+        }
+
+        static Func<string, string> MountsOf(Dictionary<string, FamilySymbol> symbols) =>
+            k => symbols.TryGetValue(k, out var s) && s != null ? SupportPlanner.KhMount(s) ?? "" : null;
+
+        /// <summary>The family for a support point; null = a simple Generic Model support.</summary>
+        static FamilySymbol SymbolFor(Dictionary<string, FamilySymbol> symbols, HostPlan plan, SupportPoint p) =>
+            Get(symbols, KeyFor(plan, p, MountsOf(symbols)));
+
         /// <summary>
-        /// A pipe of a group: the root places the shared support (trapeze, or floor frame) and every pipe its clamp
-        /// (insulated / bare on the channel; a hanger under a floor frame). No family for the shared support: all simple.
+        /// A run of a group: the root places the shared support (trapeze with a channel per tier, or floor frame) and every
+        /// run its clamp (strut clamp on a conduit; insulated / bare clamp on a pipe; a hanger under a floor frame).
         /// </summary>
         static void PlaceGroup(Document doc, Dictionary<string, FamilySymbol> symbols, HostPlan plan, SupportPoint p,
-                               List<ElementId> ids, string widthParam, string rodParam, ICollection<string> missing)
+                               List<ElementId> ids, string widthParam, string rodParam, ICollection<string> missing,
+                               ICollection<SupportPlanner.OdCheck> check)
         {
-            var g = p.Group;
-            var frame = Get(symbols, g.Floor ? "pipe_floor_group" : "pipe_group");
+            var frame = Get(symbols, FrameKey(plan, p));
             if (frame == null)
             {
                 ids.Add(SupportPlanner.PlaceShape(doc, plan, p));
                 return;
             }
-            if (p.IsGroupRoot) ids.Add(SupportPlanner.PlaceFamily(doc, plan, p, frame, widthParam, rodParam, missing));
-            var clamp = g.Floor ? Get(symbols, "pipe")
-                      : p.InsFt > 0 ? Get(symbols, "pipe_clamp_insulated") ?? Get(symbols, "pipe_clamp")
-                      : Get(symbols, "pipe_clamp");
+            if (p.IsGroupRoot) ids.Add(SupportPlanner.PlaceFamily(doc, plan, p, frame, widthParam, rodParam, missing, check));
+            var clamp = Get(symbols, ClampKey(plan, p, MountsOf(symbols)));
             ids.Add(clamp == null
                 ? SupportPlanner.PlaceShape(doc, plan, p, clampOnly: true)
-                : SupportPlanner.PlaceClamp(doc, plan, p, clamp));
+                : SupportPlanner.PlaceClamp(doc, plan, p, clamp, check));
         }
 
         /// <summary>The family type per system (null = simple Generic Model support), from kh_families / family_types / family_type.</summary>

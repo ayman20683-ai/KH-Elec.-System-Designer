@@ -61,7 +61,7 @@ def _now() -> str:
 
 def _empty() -> dict[str, Any]:
     return {"version": VERSION, "rules": [], "defaults": {"global": {}, "projects": {}}, "commands": [],
-            "support_rules": {"global": {}, "projects": {}}}
+            "support_rules": {"global": {}, "projects": {}}, "support_limits": {"global": {}, "projects": {}}}
 
 
 def _norm_project(project: str | None) -> str | None:
@@ -93,6 +93,8 @@ def load() -> dict[str, Any]:
     base["defaults"].setdefault("projects", {})
     base["support_rules"].setdefault("global", {})
     base["support_rules"].setdefault("projects", {})
+    base["support_limits"].setdefault("global", {})
+    base["support_limits"].setdefault("projects", {})
     return base
 
 
@@ -459,6 +461,68 @@ def set_support_rules(system: str, rules: list[dict[str, Any]] | None, project: 
         target.pop(system, None)
     save(data)
     return {"system": system, "project": project, "rules": support_rules(project)[system]}
+
+
+# ------------------------------------------------------------------ support engineering limits (per project)
+
+def support_config() -> dict[str, Any]:
+    from .calculations import _load
+    return _load("support_config.json")
+
+
+def _check_limit(key: str, value: float) -> float:
+    """The same checks as SupportLimits.Check in the Revit add-in."""
+    v = float(value)
+    if v != v or v in (float("inf"), float("-inf")) or v < 0:
+        raise LibraryError(f"{key}: a number of 0 or more")
+    if key == "group_overlap_min" and v > 1:
+        raise LibraryError(f"{key}: a share between 0 and 1")
+    if key == "seismic" and v not in (0, 1):
+        raise LibraryError(f"{key}: 0 or 1")
+    if key == "max_tiers" and (v < 1 or v > 4 or v != int(v)):
+        raise LibraryError(f"{key}: a whole number 1-4 (the KH trapeze families hold 4 tiers)")
+    if key == "group_parallel_deg" and v > 45:
+        raise LibraryError(f"{key}: 0-45 degrees")
+    return v
+
+
+def support_limits(project: str | None = None) -> dict[str, Any]:
+    """Every engineering limit of the support tool: the default (support_config.json, a project default, not a code
+    value), replaced by the user's global value, then by the project's. Same merge as the Revit add-in."""
+    project = _norm_project(project)
+    cfg = support_config()
+    saved = load()["support_limits"]
+    out = {k: {"value": v["value"], "default": v["value"], "origin": "default", "help": v.get("help", "")}
+           for k, v in cfg["limits"].items()}
+    for k, v in saved["global"].items():
+        if k in out:
+            out[k].update(value=v, origin="yours")
+    if project:
+        for p, values in saved["projects"].items():
+            if _same(p, project):
+                for k, v in values.items():
+                    if k in out:
+                        out[k].update(value=v, origin="project " + p)
+    return {"project": project, "rule_version": cfg.get("rule_version"), "limits": out}
+
+
+def set_support_limit(key: str, value: float | None, project: str | None = None) -> dict[str, Any]:
+    """Save one limit for a project (or globally); None = back to the default."""
+    cfg = support_config()
+    key = (key or "").strip()
+    if key not in cfg["limits"]:
+        raise LibraryError("unknown support limit; limits: " + ", ".join(cfg["limits"]))
+    project = _norm_project(project)
+    data = load()
+    sl = data["support_limits"]
+    target = sl["global"] if project is None else sl["projects"].setdefault(
+        next((p for p in sl["projects"] if _same(p, project)), project), {})
+    if value is None:
+        target.pop(key, None)
+    else:
+        target[key] = _check_limit(key, value)
+    save(data)
+    return {"key": key, **support_limits(project)["limits"][key], "project": project}
 
 
 def support_rule_for(rules: dict[str, Any], system: str, size_mm: float | None, type_name: str = "") -> dict[str, Any]:

@@ -197,3 +197,23 @@ def test_support_positions_with_fixed_tiers():
     # the fixed ones already close enough to the ends: nothing added there
     assert library.support_positions_with(6, 3, 0.9, [0.5, 3.0, 5.5]) == [0.5, 3.0, 5.5]
     assert library.support_positions_with(6, 3, 0.9, []) == library.support_positions(6, 3, 0.9)
+
+
+def test_support_limits(library_dir):
+    """Engineering limits are per-project rules like the spacing (no hard-coded limits)."""
+    d = library.support_limits()
+    assert d["limits"]["group_gap_mm"]["value"] == 150 and d["limits"]["max_leg_mm"]["value"] == 1200
+    assert d["limits"]["max_tiers"]["value"] == 3 and d["limits"]["duplicate_tolerance_mm"]["value"] == 5
+    assert d["rule_version"]
+    library.set_support_limit("max_leg_mm", 1000)
+    library.set_support_limit("max_leg_mm", 800, "Tower.rvt")
+    assert library.support_limits("tower")["limits"]["max_leg_mm"]["value"] == 800
+    assert library.support_limits("Other")["limits"]["max_leg_mm"]["value"] == 1000
+    assert library.support_limits()["limits"]["max_leg_mm"]["origin"] == "yours"
+    library.set_support_limit("max_leg_mm", None, "Tower.rvt")
+    assert library.support_limits("tower")["limits"]["max_leg_mm"]["value"] == 1000
+    for key, bad in (("nope", 1), ("max_tiers", 5), ("group_overlap_min", 2), ("max_rod_mm", -1)):
+        with pytest.raises(library.LibraryError):
+            library.set_support_limit(key, bad)
+    # the spacing rules are untouched by limits
+    assert "limits" not in library.support_rules()

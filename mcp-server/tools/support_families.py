@@ -28,6 +28,10 @@ G, A, WD, S = "KH Leg Height", "KH Arm Length", "KH Wall Distance", "KH Tier Spa
 BS, LG, BL, C = "KH Bracket Spacing", "KH Length", "KH Brace Length", "KH Clamp Size"
 SL, FT, PS, PH = "KH Stiffener Length", "KH Flange Thickness", "KH Plate Size", "KH Post Height"
 SO, IN, GP = "KH Stand Off", "KH Insulation", "KH Soffit Gap"
+# R-01 multi-tier trapeze: integer KH Tiers (1-4), channel tops above the lowest channel top
+TS, CH, RT, EM = "KH Tiers", "KH Channel Height", "KH Rod Tail", "KH Edge Margin"
+TIER_HEIGHTS = ["KH Tier 2 Height", "KH Tier 3 Height", "KH Tier 4 Height"]
+MAX_TIERS = 1 + len(TIER_HEIGHTS)
 
 sys.path.insert(0, str(Path(__file__).parent))
 import catalogue_fischer as fx  # noqa: E402
@@ -174,6 +178,28 @@ def tier_bar(w=W, z=S):
     return box([neg(half(w, 100)), half(w, 100)], sym(20.5), [f"{z} - 41 mm", z])
 
 
+def tier_trapeze(w=W):
+    """R-01 / R-05: ONE support per station for a group of runs: a channel per tier on two common rods. KH Tiers
+    (1-4) shows the channels above the lowest one (no separate instance per tier); KH Tier n Height = top of the n-th
+    channel from the bottom above the lowest channel top (the origin, under the lowest run); KH Width = channel
+    length; rods KH Edge Margin / 2 inside the channel ends, KH Rod Tail below the lowest channel; KH Channel Height
+    41 or 21 (41x41 / 41x21 strut)."""
+    half_w = at_least(half(w), "60 mm")
+    rx = at_least(f"{w} / 2 - {EM} / 2", "30 mm")
+    parts = [box([neg(half_w), half_w], sym(20.5), [neg(CH), "0"])]
+    for k, t in enumerate(TIER_HEIGHTS, start=2):
+        b = box([neg(half_w), half_w], sym(20.5), [f"{t} - {CH}", t])
+        b["visible"] = f"{TS} > {k - 1}"
+        parts.append(b)
+    bottom = f"-({CH} + {RT})"
+    parts += both_x(rod(rx, "0", [bottom, L]))
+    parts += both_x(box([f"{rx} - 12 mm", f"{rx} + 12 mm"], sym(12), [bottom, f"8 mm - {CH} - {RT}"], "fixing"))
+    return parts
+
+
+TIER_PARAMS = {W: 400, L: 1000, CH: 41, RT: 50, EM: 50, **{t: 200 * (i + 1) for i, t in enumerate(TIER_HEIGHTS)}}
+
+
 def floor_frame(w=W, leg=50, ext=100, sec=41, tiers=()):
     parts = [box([neg(half(w, ext)), half(w, ext)], sym(sec / 2), [mm(-sec), "0"])]
     top = mm(-sec)
@@ -317,7 +343,7 @@ def is_num(s: str) -> bool:
 
 
 def fam(code, title, group, systems, mount, params, parts, description, clamp=None, texts=None, product=None,
-        clamp_source=D):
+        clamp_source=D, ints=None):
     parts = guard(parts)
     f = {
         "code": code, "name": f"KH_{code.replace('-', '_')}_{title.replace(' / ', '___').replace(' ', '_').replace('-', '_')}",
@@ -328,6 +354,8 @@ def fam(code, title, group, systems, mount, params, parts, description, clamp=No
         f["clamp"] = {"source": clamp_source, "list": clamp}
     if product:
         f["product"] = product
+    if ints:
+        f["ints"] = ints
     f["texts"] = {"KH Rod Size": "M10", "KH Channel": "41x41", **(texts or {})}
     return f
 
@@ -510,8 +538,11 @@ def families():
             "Two-hole saddle on the surface.", clamp="conduit"),
         fam("CN-03", "Single Rod Hanger", cn, ["conduit"], "ceiling", {D: 25, **rl}, ring_hanger(t=3, band=10),
             "Ring clamp on one M10 rod.", clamp="conduit"),
-        fam("CN-04", "Conduit Trapeze", cn, ["conduit"], "ceiling", {W: 300, **rl}, trapeze(),
-            "Channel on two rods for a group of conduits; KH Width = width of the group."),
+        fam("CN-04", "Conduit Trapeze", cn, ["conduit"], "ceiling", dict(TIER_PARAMS), tier_trapeze(),
+            "One support per station for a group of conduits: a strut channel per tier (KH Tiers 1-4, no separate "
+            "instance per tier) on two common rods; a strut clamp (CN-08) per conduit. KH Width = channel length "
+            "(outside of the outer conduits + 2 x edge margin); KH Tier n Height = n-th channel top above the lowest one.",
+            ints={TS: 1}, texts={"KH Channel": "41x41 / 41x21 (KH Channel Height)"}),
         fam("CN-05", "Strut Mounted Clamp", cn, ["conduit"], "ceiling", {W: 300, D: 25, **rl},
             trapeze() + [ring("top", 2.5, (-10, 10))],
             "Channel on two rods with a strut clamp over the conduit.", clamp="conduit"),
@@ -527,6 +558,14 @@ def families():
             "Conduit right under the slab: two-hole U-strap fixed to the soffit, no rod (fischer U-strap USP sizes, "
             "p. 162; origin at the bottom of the conduit; KH Soffit Gap = top of the conduit to the soffit).",
             clamp="usp", product="USP"),
+        fam("CN-08", "Strut Conduit Clamp", cn, ["conduit"], "channel", {D: 25, SO: 0},
+            [ring("top", 2, (-12.5, 12.5))]
+            + both_x(box([half(C), half(C, 2)], sym(12.5), [neg(SO), half(C)]))
+            + both_x(box([half(C, 2), half(C, 14)], sym(12.5), [neg(SO), f"2 mm - {SO}"]))
+            + [box(sym(10), sym(10), [f"-8 mm - {SO}", neg(SO)], "fixing")],
+            "Two-piece strut clamp over a conduit, bolted into the channel of a shared trapeze (origin at the bottom of "
+            "the conduit; KH Stand Off = channel top to the bottom of the conduit). Schematic, no catalogue item: "
+            "check the real clamp.", clamp="conduit"),
 
         fam("DT-09", "Riser Frame On Slab", dt, ["duct"], "riser_slab", {**DUCT}, slab_riser_rect(),
             "Vertical rectangular duct at a floor: frame round the duct on two 41x41 channels resting on the slab "
@@ -644,7 +683,7 @@ def families():
 DEFAULTS = {
     "tray": "CT-01", "duct": "DT-01", "duct_round": "DT-05", "pipe": "PP-02", "conduit": "CN-03",
     "tray_wall": "CT-02", "duct_wall": "DT-06", "pipe_wall": "PP-17", "pipe_wall_small": "PP-18", "conduit_wall": "PP-18",
-    "conduit_soffit": "CN-07",
+    "conduit_soffit": "CN-07", "conduit_group": "CN-04", "conduit_clamp": "CN-08",
     "pipe_group": "PP-04", "pipe_clamp": "PP-13", "pipe_clamp_insulated": "PP-15",
     "tray_floor": "CT-05", "duct_floor": "DT-07", "pipe_floor": "PP-09", "conduit_floor": "PP-09", "pipe_floor_group": "PP-16",
     "tray_riser_slab": "CT-09", "tray_riser_wall": "CT-10", "duct_riser_slab": "DT-09", "duct_riser_wall": "DT-10",
@@ -657,7 +696,7 @@ KEY_MOUNTS = {
     "tray": ["ceiling", "floor"], "duct": ["ceiling", "floor"], "duct_round": ["ceiling", "floor"],
     "pipe": ["ceiling", "floor"], "conduit": ["ceiling", "floor"],
     "tray_wall": ["wall"], "duct_wall": ["wall"], "pipe_wall": ["wall"], "pipe_wall_small": ["wall"], "conduit_wall": ["wall"],
-    "conduit_soffit": ["soffit"], "pipe_group": ["ceiling"], "pipe_clamp": ["channel"], "pipe_clamp_insulated": ["channel"],
+    "conduit_soffit": ["soffit"], "conduit_group": ["ceiling"], "conduit_clamp": ["channel"], "pipe_group": ["ceiling"], "pipe_clamp": ["channel"], "pipe_clamp_insulated": ["channel"],
     "tray_floor": ["floor"], "duct_floor": ["floor"], "pipe_floor": ["floor"], "conduit_floor": ["floor"],
     "pipe_floor_group": ["floor_frame"],
     **{f"{k}_riser_{m}": [f"riser_{m}"] for k in ("tray", "duct", "duct_round", "pipe", "conduit") for m in ("slab", "wall")},

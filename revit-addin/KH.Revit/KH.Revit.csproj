@@ -46,6 +46,11 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
 
+  <!-- The Revit-independent support logic (tested by KH.Core.Tests on any OS). -->
+  <ItemGroup>
+    <Compile Include="..\KH.Core\**\*.cs" Link="Core\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <!-- One source of truth for catalog data: the MCP server's JSON files. -->
   <ItemGroup>
     <None Include="..\..\mcp-server\src\kh_elec_mcp\data\*.json" Link="Data\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

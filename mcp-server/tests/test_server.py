@@ -182,9 +182,9 @@ async def test_support_tools(fake_revit):
             "rules": {"duct": [{"spacing_m": 2.0, "end_m": 0.5}]}})
         assert not res.is_error, res.content
         assert fake_revit.calls[-1] == {"command": "place_supports", "args": {
-            "view": True, "systems": ["duct", "pipe"], "include_links": True, "max_rod_m": 6,
+            "view": True, "systems": ["duct", "pipe"], "include_links": True,
             "wall_brackets": True, "wall_gap_m": 0.3, "stack_tiers": True, "mount": "auto",
-            "group_pipes": True, "group_gap_m": 0.3, "risers": True,
+            "group_pipes": True, "risers": True, "group_conduits": True,
             "rules": {"duct": [{"spacing_m": 2.0, "end_m": 0.5}]}, "kh_families": True, "build_families": True,
             "family_type": "Hanger : Rod",
             "width_parameter": "Width", "rod_parameter": "Rod Length", "replace": True}}
@@ -206,6 +206,14 @@ async def test_support_tools(fake_revit):
         assert fake_revit.calls[-1]["args"]["family_types"]["pipe_floor_group"] == "PP-16"
         bad = await client.call_tool("revit_place_supports", {"view": True, "family_types": {"pipe_roof": "PP-09"}})
         assert bad.is_error
+        # R-01 / R-12 / R-14 arguments reach Revit
+        await client.call_tool("revit_preview_supports", {"view": True, "limits": {"max_tiers": 4}, "excel": True,
+                                                          "max_rod_m": 4, "group_gap_m": 0.2})
+        a = fake_revit.calls[-1]["args"]
+        assert a["limits"] == {"max_tiers": 4} and a["excel"] is True and a["max_rod_m"] == 4 and a["group_gap_m"] == 0.2
+        await client.call_tool("revit_place_supports", {"view": True, "allow_unassigned": True, "group_conduits": False})
+        a = fake_revit.calls[-1]["args"]
+        assert a["allow_unassigned"] is True and a["group_conduits"] is False and "excel" not in a
 
 
 async def test_support_family_tools(fake_revit):

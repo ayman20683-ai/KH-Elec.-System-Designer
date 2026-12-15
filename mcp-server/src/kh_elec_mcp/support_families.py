@@ -197,6 +197,7 @@ def default_values(fam: dict[str, Any], lib: dict[str, Any] | None = None) -> di
     """Every parameter of a family at its default values (mm), formulas evaluated."""
     lib = lib or library()
     values: dict[str, Any] = dict(fam.get("params", {}))
+    values.update(fam.get("ints", {}))
     values.update(fam.get("consts", {}))
     for name, formula in fam.get("defs", []):
         values[name] = evaluate(formula, values)
@@ -273,6 +274,14 @@ def check_family(fam: dict[str, Any], lib: dict[str, Any] | None = None) -> list
             fixed = ("y", "z") if part.get("axis") == "x" else ("x", "z")
             if not all(isinstance(part.get(k), (int, float)) for k in fixed + ("r",)):
                 errors.append(f"{where}: needs numbers {', '.join(fixed)} and r")
+        if "visible" in part:
+            # a Yes/No formula on the family's parameters (e.g. "KH Tiers > 1": the channel of tier 2)
+            try:
+                v = evaluate(part["visible"], values)
+                if not isinstance(v, bool):
+                    errors.append(f"{where}: visible '{part['visible']}' is not a yes/no formula")
+            except (FormulaError, KeyError, ZeroDivisionError, IndexError) as e:
+                errors.append(f"{where}: visible '{part['visible']}': {e}")
         if shape == "ring" and part.get("center", "clamp") not in ("clamp", "origin"):
             errors.append(f"{where}: center clamp (half a clamp size above the origin) or origin")
         if shape == "strut" and len(part.get("pts", [])) != 2:
@@ -283,19 +292,16 @@ def check_family(fam: dict[str, Any], lib: dict[str, Any] | None = None) -> list
 
 
 def product_for(lib: dict[str, Any], table: str, od_mm: float) -> str | None:
-    """The catalogue item for a service OD: the clamping range that holds it, or the next size up."""
+    """The catalogue item for a design OD (OD + 2 x insulation): the clamping range that holds it ("range"), or the
+    next nominal size up ("next"). No match = None (an Error in the support report, R-12): never the next range up.
+    Same as Products.For in the Revit add-in."""
     t = lib.get("products", {}).get(table)
     if not t:
         return None
-    for name, lo, hi in t["items"]:
-        if (t["fit"] == "range" and lo <= od_mm <= hi) or (t["fit"] == "next" and od_mm <= hi):
-            return name
+    tol = 0.05
     if t["fit"] == "range":
-        # between two ranges: the next range up
-        for name, lo, hi in t["items"]:
-            if od_mm < lo:
-                return name
-    return None
+        return next((name for name, lo, hi in t["items"] if lo - tol <= od_mm <= hi + tol), None)
+    return next((name for name, lo, hi in sorted(t["items"], key=lambda i: i[2]) if od_mm <= hi + tol), None)
 
 
 def summary(code: str | None = None, system: str | None = None) -> dict[str, Any]:
@@ -312,7 +318,7 @@ def summary(code: str | None = None, system: str | None = None) -> dict[str, Any
         "families": [{
             "code": f["code"], "family": f["name"], "title": f["title"], "group": f["group"],
             "systems": f.get("systems", []), "mount": f["mount"], "description": f.get("description", ""),
-            "parameters": f.get("params", {}), "auto_place": f["mount"] in ("ceiling", "floor"),
+            "parameters": {**f.get("params", {}), **f.get("ints", {})}, "auto_place": f["mount"] in ("ceiling", "floor"),
         } for f in fams],
         "count": len(fams),
         "defaults": lib.get("defaults", {}),
