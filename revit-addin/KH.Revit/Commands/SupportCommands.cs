@@ -282,6 +282,7 @@ namespace KH.Revit.Commands
             string MountOf(string k) => codes.TryGetValue(k, out var c) ? MountOfCode(c) : null;
             var supports = new List<PlannedSupport>();
             var clamps = new List<PlannedSupport>();
+            var productReported = new HashSet<(long, string)>();
             Vec Mm(XYZ x) => new Vec(x.X * 304.8, x.Y * 304.8, x.Z * 304.8);
             void Check(HostPlan plan, SupportPoint p, string key)
             {
@@ -289,10 +290,13 @@ namespace KH.Revit.Commands
                 var od = SupportPoint.Mm(p.WidthFt);
                 var m = Products.For(lib, code, od);
                 if (m.Ok) return;
+                if (!productReported.Add((plan.Id, code))) return;   // one report per run and family
+                var n = plan.Points.Count(x => !x.RiserNoWall && !x.OnFloor && x.Blocked == null && !x.IsTier);
                 issues.Add(Severity.Error, "R-12", new[] { plan.Id },
                     $"No {m.Table} item of {code} holds design OD {od:0.#} mm" +
                     (plan.InsulationMm > 0 ? $" (OD {plan.BareOdMm:0.#} + 2 x insulation {plan.InsulationMm:0.#})" : "") +
-                    $" at {p.PositionM:0.00} m: KH_Product would be left empty. Choose another family, or allow_unassigned.", unassigned: true);
+                    $" ({n} support(s) of this run): KH_Product would be left empty. Fix the pipe size, choose another family " +
+                    $"(family_types {key}), or allow_unassigned.", unassigned: true);
             }
             foreach (var plan in planned.Plans)
                 foreach (var p in plan.Points.Where(x => !x.RiserNoWall && !x.OnFloor && x.Blocked == null))

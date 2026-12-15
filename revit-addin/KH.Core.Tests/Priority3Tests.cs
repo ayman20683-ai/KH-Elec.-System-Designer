@@ -73,6 +73,18 @@ namespace KH.Core.Tests
         }
 
         [Fact]
+        public void A_fourth_tier_is_split_off_not_refused()
+        {
+            var stack = new[] { 3000.0, 3300, 3600 };
+            Assert.True(Stacks.WouldExceed(stack, 3900, L));                 // tier 4 > max_tiers 3: own supports
+            Assert.False(Stacks.WouldExceed(stack, 3605, L));                // beside on an existing level
+            Assert.False(Stacks.WouldExceed(new[] { 3000.0, 3300 }, 3600, L));
+            var four = SupportLimits.From(Data("support_config.json"), null, null).With(new JObject { ["max_tiers"] = 4 });
+            Assert.False(Stacks.WouldExceed(stack, 3900, four));
+            Assert.True(Stacks.WouldExceed(new[] { 3000.0, 3300, 3600, 3900 }, 4200, four));   // the families hold 4 at most
+        }
+
+        [Fact]
         public void Long_wall_bracket_arm_needs_structural_review()
         {
             Assert.Equal(50 + 400 + 50, Arms.ArmMm(50, 400, L));

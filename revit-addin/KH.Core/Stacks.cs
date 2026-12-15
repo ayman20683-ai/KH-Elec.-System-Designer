@@ -49,6 +49,17 @@ namespace KH.Revit.Supports.Core
             return levels;
         }
 
+        /// <summary>
+        /// R-05: would a run with this underside add a level past max_tiers (at most 4, the families' limit)? Then it gets
+        /// its own supports instead of joining the stack (the stack is split, not refused).
+        /// </summary>
+        public static bool WouldExceed(IEnumerable<double> stackBottomsMm, double bottomMm, SupportLimits limits)
+        {
+            var levels = Levels(stackBottomsMm, limits.TierToleranceMm);
+            if (levels.Any(z => Math.Abs(z - bottomMm) <= limits.TierToleranceMm)) return false;
+            return levels.Count + 1 > Math.Min(4, limits.MaxTiers);
+        }
+
         /// <summary>The support of runs that share one station (the first one is the lowest, the one with the rods).</summary>
         public static StackPlan Plan(IList<StackRun> runs, bool floor, SupportLimits limits, IssueList issues = null)
         {

@@ -507,18 +507,35 @@ namespace KH.Revit.Supports
                 var plan = run.Plan;
                 var anchors = new List<(double M, SupportPoint Root)>();
                 var beside = new HashSet<SupportPoint>();
+                var offsets = new List<double>();
+                var splitFrom = new HashSet<long>();
                 if (stack && run.Trapeze)
                     foreach (var root in roots)
                     {
                         if (TierPosition(run, root) is double m && !anchors.Any(a => Math.Abs(a.M - m) < 0.05))
+                        {
+                            if (StackFull(run, root, m, limits))
+                            {
+                                // R-05: the stack has max_tiers tiers: this run gets its own supports, 300 mm along from the
+                                // stack's (its rods clear the stack's channels), and the stack stays within max_tiers
+                                splitFrom.Add(root.Plan.Id);
+                                var o = m + StackSplitOffsetM <= plan.LengthM - 0.05 ? m + StackSplitOffsetM : m - StackSplitOffsetM;
+                                if (o >= 0.05 && !offsets.Any(x => Math.Abs(x - o) < 0.05)) offsets.Add(o);
+                                continue;
+                            }
                             anchors.Add((m, root));
+                        }
                         else if (BesidePosition(run, root, limits) is double b && !anchors.Any(a => Math.Abs(a.M - b) < 0.05))
                         {
                             anchors.Add((b, root));   // R-05: another service beside it: one combined trapeze
                             beside.Add(root);
                         }
                     }
-                foreach (var m in SupportRules.Fill(plan.LengthM, plan.Rule.SpacingM, plan.EndM, anchors.Select(a => a.M)))
+                if (splitFrom.Count > 0)
+                    issues.Warning("R-05", new[] { plan.Id }.Concat(splitFrom),
+                        $"Run {plan.Id} would be tier {limits.MaxTiers + 1}+ of the stack on run(s) {string.Join(", ", splitFrom)} " +
+                        $"(max_tiers {limits.MaxTiers}): it gets its own supports, {StackSplitOffsetM * 1000:0} mm along from the stack's.");
+                foreach (var m in SupportRules.Fill(plan.LengthM, plan.Rule.SpacingM, plan.EndM, anchors.Select(a => a.M).Concat(offsets)))
                 {
                     var pt = MakePoint(run, m, side, wallGap);
                     pt.ClearMm = limits.WallClearanceMm;
@@ -549,11 +566,16 @@ namespace KH.Revit.Supports
             Standing(all.Where(p => !p.IsTier && !p.IsMember && !p.Wall && p.Riser == null && p.Station == null).ToList(), mount,
                      maxRodM * 1000, limits.MaxLegMm, limits.TierToleranceMm);
             // R-05: one support per stack / combined trapeze
+            var reported = new HashSet<string>();
             foreach (var p in all.Where(p => p.Tiers.Count > 0 && p.Blocked == null && !p.OnFloor))
-                p.Stack = Stacks.Plan(new[] { p }.Concat(p.Tiers).Select(t => new StackRun
+            {
+                var stackRuns = new[] { p }.Concat(p.Tiers).Select(t => new StackRun
                 {
                     Id = t.Plan.Id, System = t.Plan.System, Service = t.Plan.SystemType, BottomMm = t.Bottom.Z * 304.8,
-                }).ToList(), p.Floor, limits, issues);
+                }).ToList();
+                var once = reported.Add(string.Join(",", stackRuns.Select(r => r.Id).Distinct().OrderBy(x => x)));   // one report per stack
+                p.Stack = Stacks.Plan(stackRuns, p.Floor, limits, once ? issues : null);
+            }
             // R-08: wall bracket arms
             foreach (var p in all.Where(p => p.Wall && p.Riser == null && !p.InGroup))
                 Arms.Check(p.Plan.Id, p.ArmMm, p.PositionM, limits, issues);
@@ -1176,6 +1198,18 @@ namespace KH.Revit.Supports
             var bottomZ = c.Z - run.H / 2;
             if (bottomZ < topZ - Ft(5) || bottomZ - topZ > Ft(1500)) return null;
             return m * 0.3048;
+        }
+
+        /// <summary>A run that would be a tier over max_tiers gets its own supports this far along from the stack's (m).</summary>
+        public const double StackSplitOffsetM = 0.3;
+
+        /// <summary>R-05: would this run, at m along it, add a level to the stack past max_tiers?</summary>
+        static bool StackFull(Run run, SupportPoint root, double m, SupportLimits limits)
+        {
+            var p0 = run.Line.GetEndPoint(0);
+            var dir = run.Line.Direction;
+            var bottomMm = ((p0 + dir * (m / 0.3048)).Z - run.H / 2) * 304.8;
+            return Stacks.WouldExceed(new[] { root }.Concat(root.Tiers).Select(t => t.Bottom.Z * 304.8), bottomMm, limits);
         }
 
         /// <summary>
