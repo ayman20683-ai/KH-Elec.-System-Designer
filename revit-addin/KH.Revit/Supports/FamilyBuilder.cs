@@ -40,7 +40,20 @@ namespace KH.Revit.Supports
             { "concrete", new Color(200, 200, 200) }, { "resin", new Color(225, 180, 120) }, { "rubber", new Color(38, 38, 38) },
         };
 
-        static readonly string[] TextParams = { "KH Code", "KH Description", "KH Mount", "KH Rod Size", "KH Channel", "KH Origin", ProductParam, RecipeParam };
+        static readonly string[] TextParams = { "KH Code", "KH Description", "KH Mount", "KH Rod Size", "KH Channel", "KH Origin", RecipeParam };
+
+        /// <summary>
+        /// R-13: instance parameters on EVERY KH support, written when it is placed (schedulable shared parameters).
+        /// KH_Tiers and KH_Group_Id are filled on grouped supports (conduit stations, pipe groups, stacks).
+        /// </summary>
+        public static readonly (string Name, string Kind)[] RunParams =
+        {
+            ("KH_Run_Id", "text"), ("KH_Service", "text"), ("KH_Run_OD_mm", "number"), ("KH_Insulation_mm", "number"),
+            (ProductParam, "text"), ("KH_Fixing", "text"), (ReasonParam, "text"), ("KH_Rule_Version", "text"),
+            ("KH_Tiers", "int"), ("KH_Group_Id", "text"),
+        };
+
+        static ForgeTypeId SpecOf(string kind) => kind == "number" ? SpecTypeId.Number : kind == "int" ? SpecTypeId.Int.Integer : SpecTypeId.String.Text;
 
         /// <summary>Type text: a hash of the recipe the family was built from, to rebuild families of an older recipe.</summary>
         public const string RecipeParam = "KH Recipe";
@@ -57,13 +70,13 @@ namespace KH.Revit.Supports
         }
 
         /// <summary>Instance text: the catalogue product that fits the service, written when the support is placed.</summary>
-        public const string ProductParam = "KH Product";
+        public const string ProductParam = "KH_Product";
 
         /// <summary>Instance text (R-07): why this support (hanger / floor / wall and the type), written when placed.</summary>
-        public const string ReasonParam = "KH Support Reason";
+        public const string ReasonParam = "KH_Support_Reason";
 
         /// <summary>Bumped when every family needs rebuilding (new instance parameters).</summary>
-        const string BuildVersion = "r07";
+        const string BuildVersion = "r13";
 
         public static JObject Library() => Catalog.Read("support_families.json");
 
@@ -179,7 +192,8 @@ namespace KH.Revit.Supports
             }
             var wanted = names.Select(n => (n, SpecTypeId.Length))
                               .Concat(ints.Select(n => (n, SpecTypeId.Int.Integer)))
-                              .Concat(TextParams.Select(n => (n, SpecTypeId.String.Text))).ToList();
+                              .Concat(TextParams.Select(n => (n, SpecTypeId.String.Text)))
+                              .Concat(RunParams.Select(p => (p.Name, SpecOf(p.Kind)))).ToList();
             var file = SharedParameterFile;
             Directory.CreateDirectory(Path.GetDirectoryName(file));
             if (!File.Exists(file)) File.WriteAllText(file, "", Encoding.Unicode);
@@ -410,16 +424,11 @@ namespace KH.Revit.Supports
                     var fp = Shared(kv.Key, false, GroupTypeId.IdentityData);
                     _fm.Set(fp, kv.Value);
                 }
+                // R-13: the run data, filled per support by the placement (KH_Product: the product range that fits the run)
+                foreach (var (name, kind) in RunParams)
                 {
-                    // R-07: filled per support by the placement
-                    var rp = Shared(ReasonParam, true, GroupTypeId.IdentityData);
-                    _fm.Set(rp, "");
-                }
-                if (_r["product"] != null)
-                {
-                    // filled per support by the placement (the product range that fits the pipe)
-                    var fp = Shared(ProductParam, true, GroupTypeId.IdentityData);
-                    _fm.Set(fp, "");
+                    var rp = Shared(name, true, GroupTypeId.IdentityData);
+                    if (kind == "text") _fm.Set(rp, "");
                 }
                 if (_r["clamp"] is JObject clamp)
                 {

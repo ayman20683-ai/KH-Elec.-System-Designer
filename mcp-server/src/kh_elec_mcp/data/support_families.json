@@ -362,6 +362,8 @@
   "floor_stack": "MS-04",
   "mixed_trapeze": "MS-01",
   "mixed_floor": "MS-03",
+  "brace_lateral": "SB-01",
+  "brace_longitudinal": "SB-02",
   "tray_floor": "CT-05",
   "duct_floor": "DT-07",
   "pipe_floor": "PP-09",
@@ -467,6 +469,12 @@
   ],
   "mixed_floor": [
    "floor"
+  ],
+  "brace_lateral": [
+   "bracing"
+  ],
+  "brace_longitudinal": [
+   "bracing"
   ],
   "tray_riser_slab": [
    "riser_slab"

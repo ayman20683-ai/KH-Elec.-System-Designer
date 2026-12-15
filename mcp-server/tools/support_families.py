@@ -56,7 +56,7 @@ CLAMP_LISTS = {
 # riser clamps: pipe clamp sizes, then round duct sizes above them
 CLAMP_LISTS["riser"] = CLAMP_LISTS["pipe_clamp"] + [d for d in CLAMP_LISTS["duct"] if d > CLAMP_LISTS["pipe_clamp"][-1]]
 
-# product per clamp size, for the KH Product parameter ("fischer FRSR 87-92 M8 / M10")
+# product per clamp size, for the KH_Product parameter ("fischer FRSR 87-92 M8 / M10")
 PRODUCTS = {
     "FRSR": {"source": f"fischer System Catalogue 2023 p. {fx.FRSR_PAGE} / {fx.FRSM_PAGE}", "fit": "range",
              "items": [[f"fischer {r[0]}", r[1], r[2]] for r in fx.FRSR]
@@ -718,6 +718,7 @@ DEFAULTS = {
     "conduit_soffit": "CN-07", "conduit_group": "CN-04", "conduit_clamp": "CN-08",
     "pipe_group": "PP-04", "pipe_clamp": "PP-13", "pipe_clamp_insulated": "PP-15",
     "tray_stack": "CT-04", "stack": "MS-02", "floor_stack": "MS-04", "mixed_trapeze": "MS-01", "mixed_floor": "MS-03",
+    "brace_lateral": "SB-01", "brace_longitudinal": "SB-02",
     "tray_floor": "CT-05", "duct_floor": "DT-07", "pipe_floor": "PP-09", "conduit_floor": "PP-09", "pipe_floor_group": "PP-16",
     "tray_riser_slab": "CT-09", "tray_riser_wall": "CT-10", "duct_riser_slab": "DT-09", "duct_riser_wall": "DT-10",
     "duct_round_riser_slab": "PP-19", "duct_round_riser_wall": "PP-20", "pipe_riser_slab": "PP-19",
@@ -734,6 +735,7 @@ KEY_MOUNTS = {
     "tray_floor": ["floor"], "duct_floor": ["floor"], "pipe_floor": ["floor"], "conduit_floor": ["floor"],
     "pipe_floor_group": ["floor_frame"],
     "tray_stack": ["ceiling"], "stack": ["ceiling"], "floor_stack": ["floor"], "mixed_trapeze": ["ceiling"], "mixed_floor": ["floor"],
+    "brace_lateral": ["bracing"], "brace_longitudinal": ["bracing"],
     **{f"{k}_riser_{m}": [f"riser_{m}"] for k in ("tray", "duct", "duct_round", "pipe", "conduit") for m in ("slab", "wall")},
 }
 

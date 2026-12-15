@@ -14,7 +14,8 @@ def anyio_backend():
 async def test_tools_listed():
     async with Client(mcp) as client:
         names = {t.name for t in (await client.list_tools()).tools}
-    assert {"search_cables", "size_cable_tray", "size_conduit", "revit_set_containment_size", "revit_add_my_tool"} <= names
+    assert {"search_cables", "size_cable_tray", "size_conduit", "revit_set_containment_size", "revit_add_my_tool",
+            "revit_check_supports"} <= names
 
 
 async def test_size_tray_call():

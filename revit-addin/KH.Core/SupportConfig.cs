@@ -38,6 +38,21 @@ namespace KH.Revit.Supports.Core
 
         public Dictionary<string, List<PipeRow>> PipeSelection = new Dictionary<string, List<PipeRow>>();
 
+        /// <summary>R-10: a fixing row (null conditions = any).</summary>
+        public sealed class FixingRow
+        {
+            public string Structure;
+            public bool? Seismic;
+            public string Code, Why;
+        }
+
+        public List<FixingRow> FixingRules = new List<FixingRow>();
+        public Dictionary<string, FixingRow> FixingByStructure = new Dictionary<string, FixingRow>();
+        public double AnchorsPerRod = 1, AnchorsPerFloorPost = 4, AnchorsPerWallBracket = 2;
+
+        /// <summary>R-09: every n-th braced support of a run also gets a longitudinal brace.</summary>
+        public int LongitudinalEvery = 2;
+
         /// <summary>The key of the first row of the table that holds (null = no row: the caller's default).</summary>
         public PipeRow PipeRowFor(string table, bool insulated, double? dnMm)
         {
@@ -78,6 +93,15 @@ namespace KH.Revit.Supports.Core
                         Key = (string)r["key"], Why = (string)r["why"],
                     }).ToList();
             c.HydronicWords = ((j?["hydronic"]?["name_words"] as JArray) ?? new JArray()).Select(t => (string)t).ToList();
+            var fx = j?["fixings"];
+            foreach (var r in (fx?["rules"] as JArray) ?? new JArray())
+                c.FixingRules.Add(new FixingRow { Structure = (string)r["structure"], Seismic = (bool?)r["seismic"], Code = (string)r["code"], Why = (string)r["why"] });
+            foreach (var p in (fx?["by_structure"] as JObject)?.Properties() ?? Enumerable.Empty<JProperty>())
+                c.FixingByStructure[p.Name] = new FixingRow { Structure = p.Name, Code = (string)p.Value["code"], Why = (string)p.Value["why"] };
+            c.AnchorsPerRod = (double?)fx?["anchors"]?["per_rod"] ?? c.AnchorsPerRod;
+            c.AnchorsPerFloorPost = (double?)fx?["anchors"]?["per_floor_post"] ?? c.AnchorsPerFloorPost;
+            c.AnchorsPerWallBracket = (double?)fx?["anchors"]?["per_wall_bracket"] ?? c.AnchorsPerWallBracket;
+            c.LongitudinalEvery = Math.Max(1, (int?)j?["bracing"]?["longitudinal_every"] ?? c.LongitudinalEvery);
             return c;
         }
 

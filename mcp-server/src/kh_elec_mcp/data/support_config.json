@@ -1,6 +1,6 @@
 {
  "_note": "KH MEP supports: engineering limits and selection tables. Every value here is a PROJECT DEFAULT, not a code or catalogue value, unless its source says otherwise. Change a limit per project with set_support_limit (MCP) or the MEP Supports window; to change a table, copy this file to the KH user data folder (same name) and edit it there: that copy is used instead of this one.",
- "rule_version": "KH-SUP-2026.12-P3",
+ "rule_version": "KH-SUP-2026.12-P4",
  "limits": {
   "group_gap_mm": {
    "value": 150,
@@ -179,5 +179,43 @@
     "why": "bare pipe on a shared channel / frame (PP-13)"
    }
   ]
+ },
+ "bracing": {
+  "_note": "R-09 sway bracing (project defaults, not code values; check with the seismic / structural design): a braced support gets a lateral brace (family_types brace_lateral, SB-01); every n-th braced support of a run also a longitudinal one (brace_longitudinal, SB-02). The triggers are the limits brace_rod_mm, brace_pipe_dn, brace_duct_width_mm and seismic.",
+  "longitudinal_every": 2
+ },
+ "fixings": {
+  "_note": "R-10 fixing to the structure (project defaults: edit to your specification). The first rule that holds wins, then by_structure. structure: concrete, steel, metal_deck (found from the slab / beam / roof hit by the ray), wall. anchors = how many fixings one support needs (counted in the BOQ).",
+  "rules": [
+   {
+    "structure": "concrete",
+    "seismic": true,
+    "code": "FX-03",
+    "why": "seismic: bonded (chemical) anchor in concrete"
+   }
+  ],
+  "by_structure": {
+   "concrete": {
+    "code": "FX-01",
+    "why": "concrete: expansion anchor"
+   },
+   "steel": {
+    "code": "FX-04",
+    "why": "steel beam: beam clamp"
+   },
+   "metal_deck": {
+    "code": "FX-09",
+    "why": "metal deck: deck insert"
+   },
+   "wall": {
+    "code": "FX-01",
+    "why": "wall: expansion anchor (check the wall construction)"
+   }
+  },
+  "anchors": {
+   "per_rod": 1,
+   "per_floor_post": 4,
+   "per_wall_bracket": 2
+  }
  }
 }

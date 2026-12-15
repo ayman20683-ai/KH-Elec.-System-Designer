@@ -109,6 +109,80 @@ namespace KH.Revit.Commands
                 Description = "Excel list of the KH supports in the model (host run, system, size, rod length, level, position), with totals per system. args: file_name?",
                 Run = Export,
             });
+            CommandRegistry.Add(new BridgeCommand
+            {
+                Name = "check_supports",
+                Description = "R-15 model check of the KH supports already placed (changes nothing): counts that must all be 0 - identical_xyz " +
+                              "(two supports / two clamps within duplicate_tolerance_mm), legs_over_max_leg, clamp_range_not_od (KH Service OD " +
+                              "+ insulation is not the run's OD, or no product), hangers_under_floor_frames, separate_upper_tier_instances, " +
+                              "hydronic_on_non_insulated_supports; with the report rows. args: project?, limits?, excel?",
+                Run = Check,
+            });
+        }
+
+        /// <summary>R-15: the checks on the KH supports in the model.</summary>
+        static object Check(CommandContext ctx)
+        {
+            var doc = ctx.Doc;
+            var limits = LimitsFor(ctx);
+            var config = SupportRules.Config();
+            var issues = new IssueList();
+            var list = new List<AuditSupport>();
+            var plans = new Dictionary<long, (double Od, double Ins, bool Hydronic)>();
+            (double Od, double Ins, bool Hydronic) Run(long host)
+            {
+                if (plans.TryGetValue(host, out var r)) return r;
+                var e = doc.GetElement(RevitUtil.ToId(host));
+                if (e == null) return plans[host] = (0, 0, false);
+                var plan = SupportPlanner.Describe(doc, e);
+                return plans[host] = (plan.BareOdMm + 2 * plan.InsulationMm, plan.InsulationMm, config.IsHydronic(plan.SystemClass, plan.SystemType));
+            }
+            double? Num(string v) => double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : (double?)null;
+            foreach (var (e, host, comment) in SupportPlanner.Existing(doc))
+            {
+                if (SupportPlanner.Field(comment, "brace") != null) continue;   // bracing is not a support
+                var at = (e.Location as LocationPoint)?.Point ?? e.get_BoundingBox(null)?.Min;
+                if (at == null) continue;
+                var fi = e as FamilyInstance;
+                var on = SupportPlanner.Field(comment, "on");
+                var system = SupportPlanner.Field(comment, "system");
+                var a = new AuditSupport
+                {
+                    Id = e.Id.Id(), Host = host, On = on, Origin = new Vec(at.X * 304.8, at.Y * 304.8, at.Z * 304.8),
+                    Clamp = on == "channel" || on == "frame",
+                    LegMm = Num(SupportPlanner.Field(comment, "leg")),
+                    HangerKey = SupportPlanner.Field(comment, "hanger") != null,
+                    UpperTier = fi != null && SupportPlanner.Field(comment, "tier") == "upper",
+                };
+                var odPrm = fi?.LookupParameter("KH Service OD");
+                if (system == "pipe" && odPrm != null && odPrm.StorageType == StorageType.Double)
+                {
+                    var run = Run(host);
+                    var ins = fi.LookupParameter("KH Insulation");
+                    a.ClampOdMm = odPrm.AsDouble() * 304.8 + (ins != null ? 2 * ins.AsDouble() * 304.8 : 0);
+                    a.RunOdMm = run.Od > 0 ? run.Od : (double?)null;
+                    a.HostHydronic = run.Hydronic;
+                    a.HostInsulated = run.Ins > 0;
+                    a.InsulatedSupport = ins != null || (fi.Symbol.LookupParameter("KH Code")?.AsString() is string code &&
+                                                         (code == "PP-10" || code == "PP-15"));
+                    var lib = FamilyBuilder.CachedLibrary();
+                    var kh = fi.Symbol.LookupParameter("KH Code")?.AsString();
+                    if (kh != null && Products.For(lib, kh, a.ClampOdMm.Value).HasTable)
+                        a.ProductMissing = string.IsNullOrEmpty(fi.LookupParameter(FamilyBuilder.ProductParam)?.AsString());
+                }
+                list.Add(a);
+            }
+            var counts = Audit.Run(list, limits, issues);
+            var title = doc.Title + " - MEP support check";
+            return new
+            {
+                supports = list.Count,
+                pass = counts.Values.All(v => v == 0),
+                counts,
+                errors = issues.Errors,
+                issues = issues.Sorted().Take(500).Select(i => (object)new { severity = i.Severity.ToString(), rule = i.Rule, ids = i.Ids, message = i.Message }).ToList(),
+                excel = ctx.Bool("excel") ? ExcelWriter.WriteTable(ctx.Str("file_name", title), title, IssueList.Columns, issues.Rows()) : null,
+            };
         }
 
         /// <summary>A plan with its validation report (R-14) and the limits / tables it was made with.</summary>
@@ -247,6 +321,7 @@ namespace KH.Revit.Commands
             {
                 if (ctx.Bool("replace", true) && hosts.Contains(host)) continue;
                 if (!(e.Location is LocationPoint lp)) continue;
+                if (SupportPlanner.Field(comment, "brace") != null) continue;   // bracing is not a support
                 var target = SupportPlanner.Field(comment, "on") == "channel" || SupportPlanner.Field(comment, "on") == "frame" && SupportPlanner.Field(comment, "group") == null ? clamps : supports;
                 target.Add(new PlannedSupport { Origin = Mm(lp.Point), Ids = { e.Id.Id(), host }, What = $"existing KH support {e.Id.Id()}" });
             }
@@ -259,6 +334,15 @@ namespace KH.Revit.Commands
 
         static List<Boq> Quantities(Planned planned) =>
             planned.Plans.SelectMany(p => p.Points).Where(p => p.Station != null).Select(p => Stations.Quantities(p.Station)).ToList();
+
+        /// <summary>The supports that are placed with a fixing of their own (not tiers / clamps on a shared support).</summary>
+        static IEnumerable<SupportPoint> Fixed(Planned planned) =>
+            planned.Plans.SelectMany(p => p.Points).Where(x => !x.IsTier && !x.IsMember && x.Blocked == null && !x.OnFloor && !x.RiserNoWall);
+
+        /// <summary>R-10 BOQ: fixings by code (with why), R-09 braces.</summary>
+        static List<(string Code, string Why, int Count)> FixingTotals(Planned planned) =>
+            Fixed(planned).GroupBy(x => x.Fixing ?? "not known").Select(g => (g.Key, g.Select(x => x.FixingWhy).FirstOrDefault(w => w != null) ?? "see R-10 warnings", g.Sum(x => x.FixingCount)))
+                          .OrderBy(t => t.Item1).ToList();
 
         static readonly string[] BoqColumns = { "Station", "Rods", "Rod size", "Rod length (mm)", "Channels (tiers)", "Channel", "Channel length (mm)", "Clamps", "Clamps by OD (mm)", "Anchors" };
 
@@ -277,7 +361,14 @@ namespace KH.Revit.Commands
             var boq = Quantities(planned);
             var boqFile = boq.Count == 0 ? null : ExcelWriter.WriteTable(ctx.Str("file_name", title) + " - BOQ", ctx.Doc.Title + " - support stations BOQ",
                                                                         BoqColumns, boq.Select(BoqRow));
-            return new { report, boq = boqFile };
+            var fixings = FixingTotals(planned);
+            var braced = Fixed(planned).Where(x => x.Brace.Count > 0).ToList();
+            var rows = fixings.Select(t => (IList<object>)new List<object> { t.Code, t.Why, t.Count }).ToList();
+            rows.Add(new List<object> { "SB-01", "R-09 lateral brace", braced.Count });
+            rows.Add(new List<object> { "SB-02", "R-09 longitudinal brace", braced.Count(x => x.BraceLongitudinal) });
+            var fixFile = ExcelWriter.WriteTable(ctx.Str("file_name", title) + " - fixings", ctx.Doc.Title + " - fixings and bracing",
+                                                 new[] { "Item", "Why", "Count" }, rows);
+            return new { report, boq = boqFile, fixings = fixFile };
         }
 
         static object Summary(Planned planned, CommandContext ctx, object placed)
@@ -336,6 +427,14 @@ namespace KH.Revit.Commands
                         clamps_by_od = b.Clamps.ToDictionary(kv => kv.Key.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture), kv => kv.Value),
                         anchors = b.Anchors,
                     }).ToList(),
+                },
+                fixings = FixingTotals(planned).ToDictionary(t => t.Code, t => (object)new { count = t.Count, why = t.Why }),
+                bracing = new
+                {
+                    braced_supports = Fixed(planned).Count(x => x.Brace.Count > 0),
+                    lateral = Fixed(planned).Count(x => x.Brace.Count > 0),
+                    longitudinal = Fixed(planned).Count(x => x.Brace.Count > 0 && x.BraceLongitudinal),
+                    why = Fixed(planned).SelectMany(x => x.Brace).GroupBy(w => w.Split(' ')[0]).ToDictionary(g => g.Key, g => g.Count()),
                 },
                 excel = ctx.Bool("excel") ? ExcelReport(ctx, planned) : null,
                 rows = plans.Take(300).Select(p => p.ToJson()).ToList(),
@@ -415,6 +514,7 @@ namespace KH.Revit.Commands
                             if (p.InGroup)
                             {
                                 PlaceGroup(doc, symbols, plan, p, ids, widthParam, rodParam, missing, check);
+                                if (p.IsGroupRoot) SupportPlanner.PlaceBraces(doc, plan, p, Get(symbols, "brace_lateral"), Get(symbols, "brace_longitudinal"), ids);
                                 continue;
                             }
                             if (CarriedByRoot(p, MountsOf(symbols))) continue;   // R-05: on the root's one support
@@ -430,6 +530,7 @@ namespace KH.Revit.Commands
                             ids.Add(symbol == null
                                 ? SupportPlanner.PlaceShape(doc, plan, p)
                                 : SupportPlanner.PlaceFamily(doc, plan, p, symbol, widthParam, rodParam, missing, check));
+                            if (!p.IsTier) SupportPlanner.PlaceBraces(doc, plan, p, Get(symbols, "brace_lateral"), Get(symbols, "brace_longitudinal"), ids);
                         }
                         catch (Exception ex) when (!(ex is CommandException))
                         {
@@ -465,7 +566,7 @@ namespace KH.Revit.Commands
             "tray_wall", "duct_wall", "pipe_wall", "pipe_wall_small", "conduit_wall",
             "conduit_soffit", "conduit_group", "conduit_clamp", "pipe_group", "pipe_clamp", "pipe_clamp_insulated",
             "tray_floor", "duct_floor", "pipe_floor", "conduit_floor", "pipe_floor_group",
-            "tray_stack", "stack", "floor_stack", "mixed_trapeze", "mixed_floor",
+            "tray_stack", "stack", "floor_stack", "mixed_trapeze", "mixed_floor", "brace_lateral", "brace_longitudinal",
             "tray_riser_slab", "tray_riser_wall", "duct_riser_slab", "duct_riser_wall", "duct_round_riser_slab", "duct_round_riser_wall",
             "pipe_riser_slab", "pipe_riser_wall", "conduit_riser_slab", "conduit_riser_wall",
         };
@@ -795,7 +896,8 @@ namespace KH.Revit.Commands
                 var arm = SupportPlanner.Field(comment, "arm");
                 var leg = SupportPlanner.Field(comment, "leg");
                 var on = SupportPlanner.Field(comment, "on");
-                object rodCell = SupportPlanner.Field(comment, "tier") != null ? "upper tier (on the rods of the tier below)"
+                object rodCell = SupportPlanner.Field(comment, "brace") is string brace ? $"R-09 {brace} brace"
+                    : SupportPlanner.Field(comment, "tier") != null ? "upper tier (on the rods of the tier below)"
                     : on == "channel" ? "clamp on a shared trapeze, stand-off " + SupportPlanner.Field(comment, "standoff") + " mm"
                     : on == "frame" ? "clamp on a floor frame, stand-off " + (SupportPlanner.Field(comment, "standoff") ?? SupportPlanner.Field(comment, "hanger")) + " mm"
                     : on == "slab" ? "riser support on the slab"

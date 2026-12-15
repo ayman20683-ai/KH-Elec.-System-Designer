@@ -39,6 +39,12 @@ namespace KH.Revit.Supports
         public bool Beside;          // R-05: a run of another service beside the root's run, on the root's channel (a tier at its level)
         public StackPlan Stack;      // R-05: on the root of a stack / combined trapeze: its one support
         public double ClearMm = 50;  // R-08: wall_clearance_mm past the far side of the run (wall brackets)
+        public string Structure;     // R-10: what the rods are fixed to (concrete, steel, metal_deck; null = not known)
+        public string FloorStructure;// R-10: what a floor stand stands on
+        public List<string> Brace = new List<string>();   // R-09: why it is braced (empty = not braced)
+        public bool BraceLongitudinal;                     // R-09: also a longitudinal brace here
+        public string Fixing, FixingWhy;                   // R-10: fixing code (FX-..) and why
+        public int FixingCount;                            // R-10: fixings of this support (BOQ)
         public string MountReason;   // R-07: why a hanger / floor stand / wall bracket
         public string Reason;        // why this support type (R-04 table row), for KH_Support_Reason
         public string Blocked;       // R-03: neither a hanger nor a floor stand within the limits (why): an Error, not placed
@@ -87,6 +93,8 @@ namespace KH.Revit.Supports
         public long Id;
         public string System, Type, Level;
         public double? SizeMm;
+        public double EndM;          // R-11: first / last support from the run end (the rule's, capped at end_distance_mm)
+        public string RuleVersion;   // R-13 KH_Rule_Version
         public bool Round;              // pipes, conduits, round ducts
         public double LengthM;
         public SupportRule Rule;
@@ -268,7 +276,10 @@ namespace KH.Revit.Supports
             }
 
             /// <summary>Distance from 'from' along 'dir' to the first solid within max, or null.</summary>
-            public double? Nearest(XYZ from, XYZ dir, double max)
+            public double? Nearest(XYZ from, XYZ dir, double max) => Hit(from, dir, max)?.D;
+
+            /// <summary>The first solid along 'dir' within max: its distance and element (R-10: what it is made of).</summary>
+            public (double D, Element E)? Hit(XYZ from, XYZ dir, double max)
             {
                 var to = from + dir * max;
                 var lo = new XYZ(Math.Min(from.X, to.X), Math.Min(from.Y, to.Y), Math.Min(from.Z, to.Z));
@@ -277,6 +288,7 @@ namespace KH.Revit.Supports
                 try { line = Line.CreateBound(from, to); }
                 catch (Exception) { return null; }
                 double? best = null;
+                Element bestE = null;
                 var options = new SolidCurveIntersectionOptions { ResultType = SolidCurveIntersectionMode.CurveSegmentsInside };
                 foreach (var item in _items)
                 {
@@ -290,11 +302,11 @@ namespace KH.Revit.Supports
                         {
                             var seg = hits.GetCurveSegment(i);
                             var d = Math.Min(seg.GetEndPoint(0).DistanceTo(from), seg.GetEndPoint(1).DistanceTo(from));
-                            if (best == null || d < best.Value) best = d;
+                            if (best == null || d < best.Value) { best = d; bestE = item.Element; }
                         }
                     }
                 }
-                return best;
+                return best.HasValue ? (best.Value, bestE) : ((double, Element)?)null;
             }
         }
 
@@ -340,6 +352,19 @@ namespace KH.Revit.Supports
         }
 
         /// <summary>Outside width and height (ft, insulation included) and the size the rules use (mm).</summary>
+        /// <summary>A run's data without planning it (R-15 check): system, its type and class, OD and insulation.</summary>
+        public static HostPlan Describe(Document doc, Element e)
+        {
+            var plan = new HostPlan { Element = e, Id = e.Id.Id(), System = SystemOf(e) };
+            ReadSystem(doc, e, plan);
+            var (w, _, size, round, ins) = Dimensions(e, plan.System);
+            plan.SizeMm = size;
+            plan.Round = round;
+            plan.InsulationMm = SupportPoint.Mm(ins);
+            plan.BareOdMm = SupportPoint.Mm(w - 2 * ins);
+            return plan;
+        }
+
         static (double W, double H, double? SizeMm, bool Round, double Ins) Dimensions(Element e, string system)
         {
             double? w, h, size;
@@ -439,7 +464,13 @@ namespace KH.Revit.Supports
                 if (vertical && !risers) { Skip(plan, "vertical run (riser supports turned off)"); continue; }
                 plan.Rule = SupportRules.RuleFor(rules, system, size, plan.Type + " " + RevitUtil.FamilyName(doc, e));
                 if (plan.Rule == null) { Skip(plan, "no support rule for this size"); continue; }
-                if (plan.LengthM < 0.15) { Skip(plan, "shorter than 150 mm"); continue; }
+                plan.EndM = Ends.EndM(plan.Rule.EndM, limits);   // R-11: never further than end_distance_mm
+                if (plan.LengthM < 0.15)
+                {
+                    Skip(plan, "shorter than 150 mm");
+                    Ends.Check(plan.Id, plan.LengthM, new double[0], limits, issues);   // R-11: a short run without supports
+                    continue;
+                }
                 if (vertical)
                 {
                     // a riser: width direction from its connector, the other horizontal axis across it
@@ -487,7 +518,7 @@ namespace KH.Revit.Supports
                             beside.Add(root);
                         }
                     }
-                foreach (var m in SupportRules.Fill(plan.LengthM, plan.Rule.SpacingM, plan.Rule.EndM, anchors.Select(a => a.M)))
+                foreach (var m in SupportRules.Fill(plan.LengthM, plan.Rule.SpacingM, plan.EndM, anchors.Select(a => a.M)))
                 {
                     var pt = MakePoint(run, m, side, wallGap);
                     pt.ClearMm = limits.WallClearanceMm;
@@ -508,8 +539,12 @@ namespace KH.Revit.Supports
                 var low = p.IsGroupRoot ? p.Members.Min(m => m.Bottom.Z) : p.Bottom.Z;
                 var at = p.IsGroupRoot ? p.Base : p.Center;
                 var below = new XYZ(at.X, at.Y, low - Ft(5));
-                var d = down.Nearest(below, -XYZ.BasisZ, maxRod);
-                if (d.HasValue) p.FloorZ = below.Z - d.Value;
+                var hit = down.Hit(below, -XYZ.BasisZ, maxRod);
+                if (hit.HasValue)
+                {
+                    p.FloorZ = below.Z - hit.Value.D;
+                    p.FloorStructure = StructureKind(hit.Value.E);
+                }
             }
             Standing(all.Where(p => !p.IsTier && !p.IsMember && !p.Wall && p.Riser == null && p.Station == null).ToList(), mount,
                      maxRodM * 1000, limits.MaxLegMm, limits.TierToleranceMm);
@@ -541,6 +576,7 @@ namespace KH.Revit.Supports
                 var walls = side ?? new Ray(doc, WallCategories, links);
                 foreach (var run in riserRuns) RiserPoints(run, slabs, walls);
             }
+            Priority4(plans, plans.SelectMany(x => x.Points).ToList(), limits, config, issues);
             foreach (var plan in plans.Where(x => x.Points.Any(p => p.RiserNoWall)))
             {
                 plan.Status = "riser: no wall";
@@ -580,6 +616,99 @@ namespace KH.Revit.Supports
                                (up.Count == 0 ? "; the model" + (links ? " and its loaded links have" : " has") + " no floors, roofs, beams or ceilings" : "");
             }
             return plans;
+        }
+
+        /// <summary>R-09 bracing, R-10 fixings, R-11 end supports, R-13 run data of every support.</summary>
+        static void Priority4(List<HostPlan> plans, List<SupportPoint> all, SupportLimits limits, SupportConfig config, IssueList issues)
+        {
+            var seismic = limits["seismic"] >= 0.5;
+            foreach (var plan in plans) plan.RuleVersion = limits.RuleVersion;
+            var supports = all.Where(p => !p.IsTier && !p.IsMember && p.Blocked == null && !p.OnFloor && !p.RiserNoWall).ToList();
+            // R-09: hangers (and conduit stations, pipe groups, stacks) that need sway bracing
+            foreach (var run in supports.Where(p => !p.Floor && !p.Wall && p.Riser == null && !p.Soffit).GroupBy(p => p.Plan))
+            {
+                var k = 0;
+                foreach (var p in run.OrderBy(p => p.PositionM))
+                {
+                    var tiers = p.Station?.TierCount ?? p.Stack?.Tiers ?? 1;
+                    var widest = p.IsGroupRoot ? p.Members.Max(m => SupportPoint.Mm(m.WidthFt)) : SupportPoint.Mm(p.WidthFt);
+                    var dn = p.IsGroupRoot ? p.Members.Max(m => m.Plan.SizeMm ?? 0) : p.Plan.SizeMm;
+                    var systems = p.IsGroupRoot ? p.Members.Select(m => m.Plan.System) : new[] { p.Plan.System }.Concat(p.Tiers.Select(t => t.Plan.System));
+                    p.Brace = systems.Distinct()
+                        .SelectMany(sys => Bracing.Reasons(p.RodMm, tiers, sys, dn, widest, limits)).Distinct().ToList();
+                    if (p.Brace.Count == 0) continue;
+                    p.BraceLongitudinal = Bracing.Longitudinal(k++, config.LongitudinalEvery);
+                }
+            }
+            // R-10: the fixing by what the support is fixed to
+            foreach (var p in supports)
+            {
+                string hold, structure;
+                int n;
+                if (p.Wall || p.Riser == "wall") { hold = "wall"; structure = "wall"; n = 1; }
+                else if (p.Riser == "slab") { hold = "floor"; structure = "concrete"; n = 2; }
+                else if (p.Floor) { hold = "floor"; structure = p.FloorStructure; n = p.Trapeze || p.IsGroupRoot || p.Stack != null ? 2 : 1; }
+                else { hold = "hanger"; structure = p.Structure; n = Math.Max(1, p.RodX?.Length ?? 1); }
+                var row = Fixings.For(structure, seismic, config);
+                p.Fixing = row?.Code;
+                p.FixingWhy = row?.Why;
+                p.FixingCount = Fixings.Count(hold, n, config);
+            }
+            foreach (var plan in plans)
+            {
+                var unknown = plan.Points.Where(p => supports.Contains(p) && p.Fixing == null).ToList();
+                if (unknown.Count > 0)
+                    issues.Warning("R-10", new[] { plan.Id },
+                        $"{unknown.Count} support(s): the fixing is not known (the structure hit is not a concrete / steel / metal deck " +
+                        "slab or beam, e.g. a ceiling or a beam without a structural material): KH_Fixing left empty, not in the BOQ.");
+            }
+            // R-11: first / last support within end_distance_mm of every end (fittings end the runs)
+            foreach (var plan in plans.Where(x => x.Rule != null && x.Status == "ok" && x.Points.Count > 0 && x.Points.All(p => p.Riser == null)))
+                Ends.Check(plan.Id, plan.LengthM, plan.Points.Where(p => p.Blocked == null && !p.OnFloor).Select(p => p.PositionM).ToList(), limits, issues);
+        }
+
+        /// <summary>The structure above a support's rod: its distance, and (first rod) what it is made of (R-10).</summary>
+        static double? UpHit(Ray up, SupportPoint root, XYZ from, double max)
+        {
+            var hit = up.Hit(from, XYZ.BasisZ, max);
+            if (hit == null) return null;
+            if (root.Structure == null) root.Structure = StructureKind(hit.Value.E);
+            return hit.Value.D;
+        }
+
+        /// <summary>
+        /// R-10: concrete, steel or metal_deck from the element a ray hit: beams / columns by their structural material;
+        /// floors / roofs with a structural deck layer, or a metal structural layer, are metal deck, else concrete;
+        /// ceilings and anything else: null (fixing not known, a Warning).
+        /// </summary>
+        public static string StructureKind(Element e)
+        {
+            if (e == null) return null;
+            try
+            {
+                if (e is FamilyInstance fi)
+                {
+                    switch (fi.StructuralMaterialType)
+                    {
+                        case StructuralMaterialType.Steel: return "steel";
+                        case StructuralMaterialType.Concrete:
+                        case StructuralMaterialType.PrecastConcrete: return "concrete";
+                        default: return null;
+                    }
+                }
+                CompoundStructure cs = null;
+                if (e is Floor f) cs = f.FloorType?.GetCompoundStructure();
+                else if (e is RoofBase r) cs = r.RoofType?.GetCompoundStructure();
+                else return null;
+                if (cs == null) return "concrete";
+                var layers = cs.GetLayers();
+                if (layers.Any(l => l.Function == MaterialFunctionAssignment.StructuralDeck)) return "metal_deck";
+                var structural = layers.Where(l => l.Function == MaterialFunctionAssignment.Structure).OrderByDescending(l => l.Width).FirstOrDefault();
+                var mat = structural == null ? null : e.Document.GetElement(structural.MaterialId) as Material;
+                var cls = (mat?.MaterialClass ?? "").ToLowerInvariant();
+                return cls.Contains("metal") || cls.Contains("steel") ? "metal_deck" : "concrete";
+            }
+            catch (Exception) { return null; }
         }
 
         static Vec V(XYZ p) => new Vec(p.X * 304.8, p.Y * 304.8, p.Z * 304.8);
@@ -622,7 +751,7 @@ namespace KH.Revit.Supports
             {
                 Id = r.Plan.Id, System = "conduit", A = V(r.Line.GetEndPoint(0)), B = V(r.Line.GetEndPoint(1)),
                 WidthMm = r.W * 304.8, HeightMm = r.H * 304.8,
-                SpacingMm = r.Plan.Rule.SpacingM * 1000, EndMm = r.Plan.Rule.EndM * 1000,
+                SpacingMm = r.Plan.Rule.SpacingM * 1000, EndMm = r.Plan.EndM * 1000,
                 KgPerM = config.KgPerM("conduit", r.W * 304.8, null, 0, r.W * 304.8, r.H * 304.8, true), Tag = r,
             }).ToList();
             if (geos.Count < 2) return;
@@ -690,7 +819,7 @@ namespace KH.Revit.Supports
             root.StructureZ = root.RodX.Select(x =>
             {
                 var from = new XYZ(root.Base.X, root.Base.Y, top + Ft(5)) + across * x;
-                var d = up.Nearest(from, XYZ.BasisZ, maxRod);
+                var d = UpHit(up, root, from, maxRod);
                 return d.HasValue ? from.Z + d.Value : (double?)null;
             }).ToArray();
             if (root.StructureZ.All(z => z.HasValue))
@@ -784,7 +913,7 @@ namespace KH.Revit.Supports
             }
             var lengthM = (zhi - zlo) * 0.3048;
             var fixedM = tops.Where(z => z > zlo + Ft(50) && z < zhi - Ft(50)).Select(z => (z - zlo) * 0.3048).ToList();
-            foreach (var m in SupportRules.Fill(lengthM, plan.Rule.SpacingM, plan.Rule.EndM, fixedM))
+            foreach (var m in SupportRules.Fill(lengthM, plan.Rule.SpacingM, plan.EndM, fixedM))
             {
                 var c = At(zlo + m / 0.3048);
                 var pt = new SupportPoint
@@ -952,7 +1081,7 @@ namespace KH.Revit.Supports
             var lo = spans.Values.Min(x => x.Lo);
             var hi = spans.Values.Max(x => x.Hi);
             var spacing = group.Min(r => r.Plan.Rule.SpacingM);
-            var end = group.Min(r => r.Plan.Rule.EndM);
+            var end = group.Min(r => r.Plan.EndM);
             var edge = Ft(50);
             foreach (var m in SupportRules.Fill((hi - lo) * 0.3048, spacing, end, Enumerable.Empty<double>()))
             {
@@ -1007,7 +1136,7 @@ namespace KH.Revit.Supports
             root.StructureZ = root.RodX.Select(x =>
             {
                 var from = new XYZ(root.Base.X, root.Base.Y, top + Ft(5)) + root.Across * x;
-                var d = up.Nearest(from, XYZ.BasisZ, maxRod);
+                var d = UpHit(up, root, from, maxRod);
                 return d.HasValue ? from.Z + d.Value : (double?)null;
             }).ToArray();
         }
@@ -1095,7 +1224,7 @@ namespace KH.Revit.Supports
             root.StructureZ = rodX.Select(x =>
             {
                 var from = new XYZ(root.Base.X, root.Base.Y, top + Ft(5)) + root.Across * x;
-                var d = up.Nearest(from, XYZ.BasisZ, maxRod);
+                var d = UpHit(up, root, from, maxRod);
                 return d.HasValue ? from.Z + d.Value : (double?)null;
             }).ToArray();
         }
@@ -1530,7 +1659,7 @@ namespace KH.Revit.Supports
                 if (p.RodMm.HasValue) Set(fi, rodParam, Ft(p.RodMm.Value), missing);
             }
             Product(fi, symbol, frame ? 0 : SupportPoint.Mm(p.WidthFt), check, plan.Id);
-            SetReason(fi, p);
+            RunData(fi, plan, p);
             fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p, mount == "floor", frame));
             return fi.Id;
         }
@@ -1553,17 +1682,82 @@ namespace KH.Revit.Supports
             // R-06: on a channel or on top of a floor frame beam, always a stand-off from its top, never a rod
             SetIf(fi, "KH Stand Off", g.Station != null ? p.StandOffFt : Math.Max(0, p.Bottom.Z - g.GroupZ));
             Product(fi, symbol, SupportPoint.Mm(p.WidthFt), check, plan.Id);
-            SetReason(fi, p);
+            RunData(fi, plan, p);
             fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p));
             return fi.Id;
         }
 
-        /// <summary>R-07 KH Support Reason: why it hangs / stands / is on a wall, and why this type.</summary>
-        static void SetReason(FamilyInstance fi, SupportPoint p)
+        /// <summary>
+        /// R-13 run data on a KH support: KH_Run_Id, KH_Service, KH_Run_OD_mm, KH_Insulation_mm, KH_Fixing,
+        /// KH_Support_Reason (R-07), KH_Rule_Version, and on grouped supports KH_Tiers and KH_Group_Id. A shared support
+        /// carries every run on it (ids comma separated, the largest OD); a clamp its own run.
+        /// </summary>
+        static void RunData(FamilyInstance fi, HostPlan plan, SupportPoint p, string reasonPrefix = null)
         {
-            var prm = fi.LookupParameter(FamilyBuilder.ReasonParam);
-            if (prm == null || prm.IsReadOnly || prm.StorageType != StorageType.String) return;
-            prm.Set(ReasonOf(p));
+            var frame = p.IsGroupRoot && fi.LookupParameter("KH Service OD") == null || p.Stack != null;
+            var runs = p.IsGroupRoot && frame ? p.Members : p.Stack != null ? new[] { p }.Concat(p.Tiers).ToList() : new List<SupportPoint> { p };
+            Text(fi, "KH_Run_Id", string.Join(",", runs.Select(r => r.Plan.Id.ToString(CultureInfo.InvariantCulture)).Distinct()));
+            Text(fi, "KH_Service", string.Join(", ", runs.Select(r => r.Plan.SystemType ?? r.Plan.System).Where(x => !string.IsNullOrEmpty(x)).Distinct()));
+            var od = runs.Select(r => r.Plan.System == "pipe" || r.Plan.Round ? r.Plan.BareOdMm : SupportPoint.Mm(r.WidthFt)).DefaultIfEmpty(0).Max();
+            Number(fi, "KH_Run_OD_mm", od);
+            Number(fi, "KH_Insulation_mm", runs.Select(r => r.Plan.InsulationMm).DefaultIfEmpty(0).Max());
+            var holder = p.IsMember || (p.InGroup && !frame) ? null : p;   // a clamp on a shared support has no fixing of its own
+            Text(fi, "KH_Fixing", holder?.Fixing ?? "");
+            Text(fi, FamilyBuilder.ReasonParam, string.Join("; ", new[] { reasonPrefix, ReasonOf(p), holder?.FixingWhy, holder != null && holder.Brace.Count > 0 ? "braced (R-09): " + string.Join(", ", holder.Brace) : null }
+                .Where(x => !string.IsNullOrEmpty(x))));
+            Text(fi, "KH_Rule_Version", plan.RuleVersion ?? "");
+            var (tiers, group) = GroupOf(p);
+            if (group != null)
+            {
+                var prm = fi.LookupParameter("KH_Tiers");
+                if (prm != null && !prm.IsReadOnly && prm.StorageType == StorageType.Integer) prm.Set(tiers);
+                Text(fi, "KH_Group_Id", group);
+            }
+        }
+
+        /// <summary>KH_Tiers and KH_Group_Id of a grouped support (null group = not grouped).</summary>
+        public static (int Tiers, string Group) GroupOf(SupportPoint p)
+        {
+            var root = p.Group ?? p.Root ?? p;
+            if (root.Station != null) return (root.Station.TierCount, root.Station.Id);
+            if (root.IsGroupRoot) return (1, $"PG-{root.Plan.Id}-{root.PositionM:0.00}".Replace(",", "."));
+            if (root.Stack != null) return (root.Stack.Tiers, $"ST-{root.Plan.Id}-{root.PositionM:0.00}".Replace(",", "."));
+            return (1, null);
+        }
+
+        static void Text(Element e, string name, string value)
+        {
+            var prm = e.LookupParameter(name);
+            if (prm != null && !prm.IsReadOnly && prm.StorageType == StorageType.String) prm.Set(value ?? "");
+        }
+
+        static void Number(Element e, string name, double value)
+        {
+            var prm = e.LookupParameter(name);
+            if (prm != null && !prm.IsReadOnly && prm.StorageType == StorageType.Double) prm.Set(value);
+        }
+
+        /// <summary>
+        /// R-09: SB-01 at the rod end of a braced support (45 degrees across the run up to the structure), and on every
+        /// n-th braced support of a run SB-02 along it. Schematic: brace length = rod length x 1.41; check the bracing
+        /// design (spacing, angle, anchorage) with the seismic / structural engineer.
+        /// </summary>
+        public static void PlaceBraces(Document doc, HostPlan plan, SupportPoint p, FamilySymbol lateral, FamilySymbol longitudinal, List<ElementId> ids)
+        {
+            if (p.Brace.Count == 0 || !(p.RodMm is double rod) || rod <= 0) return;
+            var x = p.RodX != null && p.RodX.Length > 0 ? p.RodX.Max() : 0;
+            var at = (p.Base ?? p.Bottom) + p.Across * x;
+            var length = Ft(Math.Max(300, rod) * Math.Sqrt(2));
+            foreach (var (symbol, which) in new[] { (lateral, "lateral"), (p.BraceLongitudinal ? longitudinal : null, "longitudinal") })
+            {
+                if (symbol == null) continue;
+                var fi = NewInstance(doc, plan, symbol, at, p.Across);
+                SetIf(fi, "KH Brace Length", length);
+                RunData(fi, plan, p, $"R-09 {which} brace");
+                fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(string.Format(CultureInfo.InvariantCulture,
+                    "{0} host={1} system={2} brace={3} at={4:0.00}m on=bracing", Tag, plan.Id, plan.System, which, p.PositionM));
+                ids.Add(fi.Id);
+            }
         }
 
         /// <summary>The R-07 reason text of a support.</summary>
@@ -1589,7 +1783,7 @@ namespace KH.Revit.Supports
         }
 
         /// <summary>
-        /// KH Product (R-12): the catalogue item whose range holds the run's design OD (OD + 2 x insulation), from the run
+        /// KH_Product (R-12): the catalogue item whose range holds the run's design OD (OD + 2 x insulation), from the run
         /// itself, not from the family's parameter; empty when none fits (the report has the Error).
         /// </summary>
         static void Product(FamilyInstance fi, FamilySymbol symbol, double designOdMm, ICollection<OdCheck> check, long host)

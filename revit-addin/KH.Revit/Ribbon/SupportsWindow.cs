@@ -35,6 +35,7 @@ namespace KH.Revit.Ribbon
             ("conduit_floor", "Conduits on the floor"), ("pipe_floor_group", "Pipe group on the floor"),
             ("tray_stack", "Stacked trays, one service"), ("stack", "Stacked runs, mixed services"), ("floor_stack", "Stacked runs on the floor"),
             ("mixed_trapeze", "Mixed services side by side"), ("mixed_floor", "Mixed services side by side, floor"),
+            ("brace_lateral", "Sway brace across (R-09)"), ("brace_longitudinal", "Sway brace along (R-09)"),
             ("tray_riser_slab", "Tray riser at a slab"), ("tray_riser_wall", "Tray riser on a wall"),
             ("duct_riser_slab", "Duct riser at a slab"), ("duct_riser_wall", "Duct riser on a wall"),
             ("duct_round_riser_slab", "Round duct riser, slab"), ("duct_round_riser_wall", "Round duct riser, wall"),
@@ -175,7 +176,10 @@ namespace KH.Revit.Ribbon
             preview.Click += (s, e) => Preview();
             place.Click += (s, e) => { if (Build() is JObject a) { Args = a; DialogResult = true; } };
             export.Click += (s, e) => Export();
-            root.Children.Add(Row(preview, report, place, export, cancel));
+            var check = new Button { Content = "Check model", Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0),
+                                     ToolTip = "R-15: checks the KH supports already placed (duplicates, legs, clamp sizes, hangers under frames, upper-tier instances, hydronic pipes)" };
+            check.Click += (s, e) => CheckModel();
+            root.Children.Add(Row(preview, report, place, export, check, cancel));
             Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 900 };
         }
 
@@ -340,6 +344,19 @@ namespace KH.Revit.Ribbon
                                (r["excel"]?["boq"]?.Type == JTokenType.String ? $"\nStation BOQ -> {r["excel"]["boq"]}" : "");
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true }); }
                 catch (Exception) { /* no Excel: the path is shown */ }
+            }
+            catch (CommandException ex) { _result.Text = ex.Message; }
+        }
+
+        void CheckModel()
+        {
+            try
+            {
+                var r = JObject.FromObject(CommandRegistry.Run(_uiapp, "check_supports", new JObject { ["excel"] = true }, Origin.User));
+                var lines = new List<string> { $"Model check (R-15) of {r["supports"]} KH support(s): " + ((bool)r["pass"] ? "PASS" : "FAIL") };
+                foreach (var kv in (JObject)r["counts"]) lines.Add($"  {kv.Key}: {kv.Value}");
+                if (r["excel"]?.Type == JTokenType.String) lines.Add("Report -> " + r["excel"]);
+                _result.Text = string.Join("\n", lines);
             }
             catch (CommandException ex) { _result.Text = ex.Message; }
         }

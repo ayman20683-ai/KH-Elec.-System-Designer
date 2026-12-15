@@ -76,7 +76,7 @@ method; nec_tray_fill is the NEC 392.22 check: say which one you used.
 MEP supports (ducts, pipes, cable trays, conduits): list_support_rules, then revit_preview_supports and,
 after the user agrees, revit_place_supports. Conduit spacing is NEC 2017; tray, duct and pipe spacing are
 project defaults, not code values: ask for the project's spec and save it with set_support_rule.
-mep_support_count works without Revit. Support families: list_support_families (71 KH types), build them in
+mep_support_count works without Revit. After placing, revit_check_supports reports the R-15 model check. Support families: list_support_families (71 KH types), build them in
 Revit with revit_create_support_families, then revit_place_supports(kh_families=true or family_types).
 """
 
@@ -901,6 +901,7 @@ FamilyKey = Literal["tray", "duct", "duct_round", "pipe", "conduit", "pipe_large
                     "conduit_soffit", "conduit_group", "conduit_clamp", "pipe_group", "pipe_clamp", "pipe_clamp_insulated",
                     "tray_floor", "duct_floor", "pipe_floor", "conduit_floor", "pipe_floor_group",
                     "tray_stack", "stack", "floor_stack", "mixed_trapeze", "mixed_floor",
+                    "brace_lateral", "brace_longitudinal",
                     "tray_riser_slab", "tray_riser_wall", "duct_riser_slab", "duct_riser_wall",
                     "duct_round_riser_slab", "duct_round_riser_wall", "pipe_riser_slab", "pipe_riser_wall",
                     "conduit_riser_slab", "conduit_riser_wall"]
@@ -1031,7 +1032,7 @@ async def revit_place_supports(
     group_conduits: GroupConduits = True,
     limits: Limits = None,
     allow_unassigned: Annotated[bool, Field(description="Place even where no catalogue product holds the run's design OD "
-                                                        "(KH Product left empty). Only when the user says so")] = False,
+                                                        "(KH_Product left empty). Only when the user says so")] = False,
     kh_families: Annotated[bool, Field(description="Use the KH support families (default; false = simple Generic Model "
                                                    "supports). Missing ones, or ones built by an older version, are built "
                                                    "and loaded first (about a second each). Defaults in list_support_families: CT-01 "
@@ -1099,6 +1100,18 @@ async def revit_delete_supports(
     """Delete the supports this tool placed (Comments start with KH-SUPPORT) on the given runs, or all of them.
     CHANGES THE MODEL (confirmed in Revit, one undo)."""
     return await _revit(revit.call("delete_supports", _args(element_ids=element_ids, all=all_elements or None)))
+
+
+@mcp.tool(annotations=WRITES_FILE)
+async def revit_check_supports(
+    project: Annotated[str | None, Field(description="Project name, for its saved limits")] = None,
+    limits: Limits = None,
+    excel: Annotated[bool, Field(description="Also write the report to Excel")] = False,
+) -> Any:
+    """R-15 check of the KH supports already in the model (changes nothing). counts must all be 0: identical_xyz,
+    legs_over_max_leg, clamp_range_not_od, hangers_under_floor_frames, separate_upper_tier_instances,
+    hydronic_on_non_insulated_supports; pass = all zero; issues = Severity | Rule | IDs | Message rows."""
+    return await _revit(revit.call("check_supports", _args(project=project, limits=limits, excel=excel or None)))
 
 
 @mcp.tool(annotations=WRITES_FILE)
