@@ -185,7 +185,8 @@ async def test_support_tools(fake_revit):
             "view": True, "systems": ["duct", "pipe"], "include_links": True, "max_rod_m": 6,
             "wall_brackets": True, "wall_gap_m": 0.3, "stack_tiers": True, "mount": "auto",
             "group_pipes": True, "group_gap_m": 0.3, "risers": True,
-            "rules": {"duct": [{"spacing_m": 2.0, "end_m": 0.5}]}, "family_type": "Hanger : Rod",
+            "rules": {"duct": [{"spacing_m": 2.0, "end_m": 0.5}]}, "kh_families": True, "build_families": True,
+            "family_type": "Hanger : Rod",
             "width_parameter": "Width", "rod_parameter": "Rod Length", "replace": True}}
         await client.call_tool("revit_delete_supports", {"all_elements": True})
         assert fake_revit.calls[-1] == {"command": "delete_supports", "args": {"all": True}}

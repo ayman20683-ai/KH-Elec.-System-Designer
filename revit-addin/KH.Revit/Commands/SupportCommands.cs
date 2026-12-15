@@ -37,17 +37,20 @@ namespace KH.Revit.Commands
             {
                 Name = "place_supports",
                 Description = "Place MEP supports along ducts, pipes, cable trays and conduits. " + ArgsHelp +
-                              "; kh_families? (true = the KH support families, see list_support_families defaults: CT-01 trays, DT-01 / DT-05 ducts, " +
+                              "; kh_families? (default true = the KH support families, built and loaded automatically when missing or older than " +
+                              "this version (build_families? default true); false = simple Generic Model supports; defaults in list_support_families: CT-01 trays, DT-01 / DT-05 ducts, " +
                               "PP-02 pipes, CN-03 conduits, CN-07 conduits right under the slab; near walls CT-02, DT-06, PP-17 pipes, PP-18 pipes up to 50 mm " +
                               "and conduits; pipe groups PP-04 with PP-13 / PP-15 clamps; on the floor CT-05, DT-07, PP-09, PP-16 for pipe groups; " +
-                              "run create_support_families first); family_types? {" + KeyList + ": KH code like 'PP-02' or 'Family : Type'}; " +
-                              "family_type? (one 'Family : Type' for every system); omit all = simple Generic Model supports; " +
+                              "built automatically); family_types? {" + KeyList + ": KH code like 'PP-02', 'Family : Type', or 'simple'}; " +
+                              "family_type? (one 'Family : Type' for the duct, pipe, tray and conduit hangers); " +
                               "width_parameter? / rod_parameter? (for your own families: default Width / Rod Length); replace? (remove this tool's earlier supports on these runs, default true)",
                 Modifies = true,
                 Describe = ctx =>
                 {
                     var plans = PlanFor(ctx);
-                    return $"Place {plans.Sum(p => p.Points.Count(x => !x.RiserNoWall))} MEP support(s) on {plans.Count(p => p.Points.Count > 0)} run(s)" +
+                    var build = ToBuild(ctx, KhCodesWanted(ctx)).Count;
+                    return (build > 0 ? $"Build and load {build} KH support families (new or updated), then place " : "Place ") +
+                           $"{plans.Sum(p => p.Points.Count(x => !x.RiserNoWall))} MEP support(s) on {plans.Count(p => p.Points.Count > 0)} run(s)" +
                            (ctx.Bool("replace", true) ? ", replacing the KH supports already on them" : "");
                 },
                 Run = Place,
@@ -178,6 +181,8 @@ namespace KH.Revit.Commands
         static object Place(CommandContext ctx)
         {
             var doc = ctx.Doc;
+            // the KH families these supports use: built (or rebuilt from the current recipes) and loaded first
+            var built = EnsureFamilies(ctx, KhCodesWanted(ctx));
             var symbols = Symbols(ctx);
             var widthParam = ctx.Str("width_parameter", "Width");
             var rodParam = ctx.Str("rod_parameter", "Rod Length");
@@ -234,6 +239,7 @@ namespace KH.Revit.Commands
             {
                 created = created.Count,
                 removed_old = removed,
+                kh_families_built = built,
                 families = symbols.Where(kv => kv.Value != null).ToDictionary(kv => kv.Key, kv => kv.Value.FamilyName + " : " + kv.Value.Name),
                 parameters_not_found = missing.Count > 0 ? missing.ToList() : null,
                 failed = failed.Count > 0 ? failed : null,
@@ -328,16 +334,19 @@ namespace KH.Revit.Commands
                 throw new CommandException($"Family type '{what}' is not loaded. Use 'Family : Type' as shown in the Project Browser, or a KH code like PP-02.");
             }
 
+            // KH families by default (kh_families = false: simple Generic Model supports unless a family is given);
+            // a default family that is not loaded (could not be built): a simple support there
+            if (ctx.Bool("kh_families", true))
+            {
+                var defaults = (JObject)FamilyBuilder.Library()["defaults"];
+                foreach (var k in Keys)
+                    result[k] = defaults[k] != null && loaded.TryGetValue((string)defaults[k], out var kh) ? kh : null;
+            }
             var one = ctx.Str("family_type");
             if (!string.IsNullOrWhiteSpace(one))
             {
                 var s = Resolve(one);
                 foreach (var k in BaseKeys) result[k] = s;
-            }
-            if (ctx.Bool("kh_families"))
-            {
-                var defaults = (JObject)FamilyBuilder.Library()["defaults"];
-                foreach (var k in Keys) result[k] = defaults[k] == null ? null : Resolve((string)defaults[k]);
             }
             if (ctx.Args?["family_types"] is JObject given)
                 foreach (var kv in given)
@@ -345,7 +354,8 @@ namespace KH.Revit.Commands
                     var key = kv.Key.ToLowerInvariant();
                     if (!result.ContainsKey(key) && key.EndsWith("s")) key = key.Substring(0, key.Length - 1);
                     if (!result.ContainsKey(key)) throw new CommandException("family_types keys: " + string.Join(", ", Keys));
-                    result[key] = Resolve((string)kv.Value);
+                    var what = (string)kv.Value;
+                    result[key] = string.Equals(what?.Trim(), SimpleValue, StringComparison.OrdinalIgnoreCase) ? null : Resolve(what);
                 }
             // each key takes KH families of the mounts it is for (key_mounts); your own families are not checked
             var lib = FamilyBuilder.Library();
@@ -363,6 +373,64 @@ namespace KH.Revit.Commands
                                             mount == "rack" || mount == "surface" ? "This one is placed by hand, not along runs." : ""));
             }
             return result;
+        }
+
+        /// <summary>family_types value for a simple Generic Model support (no family).</summary>
+        internal const string SimpleValue = "simple";
+
+        static bool IsKhCode(string s) => s != null && Regex.IsMatch(s.Trim(), @"^[A-Za-z]{2}-\d{2}$");
+
+        /// <summary>The KH codes place_supports will use: the defaults (unless kh_families = false) and the codes in family_types.</summary>
+        static List<string> KhCodesWanted(CommandContext ctx)
+        {
+            var codes = new List<string>();
+            if (ctx.Bool("kh_families", true))
+                codes.AddRange(((JObject)FamilyBuilder.Library()["defaults"]).Properties().Select(p => (string)p.Value));
+            if (ctx.Args?["family_types"] is JObject given)
+                codes.AddRange(given.Properties().Select(p => (string)p.Value).Where(IsKhCode).Select(c => c.Trim().ToUpperInvariant()));
+            if (IsKhCode(ctx.Str("family_type"))) codes.Add(ctx.Str("family_type").Trim().ToUpperInvariant());
+            return codes.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        /// <summary>The recipes of the KH families to build: not loaded, or loaded from an older recipe.</summary>
+        static List<JObject> ToBuild(CommandContext ctx, List<string> codes)
+        {
+            if (codes.Count == 0 || !ctx.Bool("build_families", true)) return new List<JObject>();
+            var lib = FamilyBuilder.Library();
+            var recipes = lib["families"].Children<JObject>().ToDictionary(f => (string)f["code"], StringComparer.OrdinalIgnoreCase);
+            var loaded = FamilyBuilder.Loaded(ctx.Doc);
+            return codes.Where(recipes.ContainsKey)
+                .Where(c => !loaded.TryGetValue(c, out var s) ||
+                            s.LookupParameter(FamilyBuilder.RecipeParam)?.AsString() != FamilyBuilder.RecipeHash(recipes[c], lib))
+                .Select(c => recipes[c]).ToList();
+        }
+
+        /// <summary>
+        /// Build and load the KH families that are not loaded, or were built from an older recipe (their KH Recipe differs),
+        /// so supports always use the current families. Outside any transaction. Null when nothing was needed.
+        /// </summary>
+        static object EnsureFamilies(CommandContext ctx, List<string> codes)
+        {
+            var doc = ctx.Doc;
+            var need = ToBuild(ctx, codes);
+            if (need.Count == 0) return null;
+            var app = ctx.UiApp.Application;
+            string template;
+            try { template = FamilyBuilder.FindTemplate(app, ctx.Str("template_path")); }
+            catch (CommandException ex)
+            {
+                return new { built = 0, error = ex.Message + " Simple Generic Model supports are used where a KH family is missing." };
+            }
+            var results = FamilyBuilder.BuildAll(app, need, template, FamilyBuilder.DefaultFolder(app));
+            if (results.Any(r => r.Status != "failed"))
+                EditCommands.InTransaction(doc, "Load KH support families", () => { FamilyBuilder.Load(doc, results); return 0; });
+            var bad = results.Where(r => r.Status == "failed" || r.Status == "built, not loaded").Select(r => $"{r.Code}: {r.Message}").ToList();
+            return new
+            {
+                built = results.Count(r => r.Status != "failed"),
+                codes = results.Where(r => r.Status != "failed").Select(r => r.Code).ToList(),
+                failed = bad.Count > 0 ? bad : null,
+            };
         }
 
         static List<JObject> Recipes(CommandContext ctx)

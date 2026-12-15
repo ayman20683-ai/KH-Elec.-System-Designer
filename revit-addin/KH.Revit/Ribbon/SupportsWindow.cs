@@ -319,7 +319,11 @@ namespace KH.Revit.Ribbon
                 var allowed = (keyMounts?[key] as JArray)?.Select(t => (string)t).ToList() ?? new List<string>();
                 var keep = (combo.SelectedItem as ComboBoxItem)?.Tag as string;
                 combo.Items.Clear();
-                combo.Items.Add(new ComboBoxItem { Content = wallRow ? SimpleWall : Simple, Tag = null });
+                combo.Items.Add(new ComboBoxItem { Content = wallRow ? SimpleWall : Simple, Tag = SupportCommands.SimpleValue });
+                // the KH default even when not loaded yet: Place supports builds it
+                var code = (string)defaults[key];
+                if (code != null && !options.Any(o => string.Equals(o.Value, code, StringComparison.OrdinalIgnoreCase)))
+                    combo.Items.Add(new ComboBoxItem { Content = $"{code}  (KH default, built when you place)", Tag = code });
                 // each row: the KH families of its mounts; your own families on the system rows
                 foreach (var (label, value, mount) in options.Where(o => o.Mount == null ? baseRow : allowed.Contains(o.Mount)))
                     combo.Items.Add(new ComboBoxItem { Content = label, Tag = value });

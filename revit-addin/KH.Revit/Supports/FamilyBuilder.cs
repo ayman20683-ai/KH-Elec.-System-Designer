@@ -40,7 +40,21 @@ namespace KH.Revit.Supports
             { "concrete", new Color(200, 200, 200) }, { "resin", new Color(225, 180, 120) }, { "rubber", new Color(38, 38, 38) },
         };
 
-        static readonly string[] TextParams = { "KH Code", "KH Description", "KH Mount", "KH Rod Size", "KH Channel", "KH Origin", ProductParam };
+        static readonly string[] TextParams = { "KH Code", "KH Description", "KH Mount", "KH Rod Size", "KH Channel", "KH Origin", ProductParam, RecipeParam };
+
+        /// <summary>Type text: a hash of the recipe the family was built from, to rebuild families of an older recipe.</summary>
+        public const string RecipeParam = "KH Recipe";
+
+        /// <summary>Short hash of a recipe and its clamp list: changes whenever the family's geometry or parameters do.</summary>
+        public static string RecipeHash(JObject recipe, JObject lib)
+        {
+            var list = recipe["clamp"] is JObject c ? lib["clamp_lists"]?[(string)c["list"]]?.ToString(Newtonsoft.Json.Formatting.None) : "";
+            using (var md5 = MD5.Create())
+            {
+                var hash = md5.ComputeHash(Encoding.UTF8.GetBytes(recipe.ToString(Newtonsoft.Json.Formatting.None) + "|" + list));
+                return BitConverter.ToString(hash, 0, 6).Replace("-", "").ToLowerInvariant();
+            }
+        }
 
         /// <summary>Instance text: the catalogue product that fits the service, written when the support is placed.</summary>
         public const string ProductParam = "KH Product";
@@ -377,6 +391,7 @@ namespace KH.Revit.Supports
                     { "KH Code", (string)_r["code"] },
                     { "KH Description", (string)_r["title"] + ". " + (string)_r["description"] },
                     { "KH Mount", (string)_r["mount"] },
+                    { RecipeParam, RecipeHash(_r, _lib) },
                 };
                 foreach (var p in ((JObject)_r["texts"] ?? new JObject()).Properties()) texts[p.Name] = (string)p.Value;
                 foreach (var kv in texts)

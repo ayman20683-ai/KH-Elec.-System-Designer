@@ -992,14 +992,18 @@ async def revit_place_supports(
     group_pipes: GroupPipes = True,
     group_gap_m: GroupGap = 0.3,
     risers: Risers = True,
-    kh_families: Annotated[bool, Field(description="Use the KH support families (defaults in list_support_families: CT-01 "
+    kh_families: Annotated[bool, Field(description="Use the KH support families (default; false = simple Generic Model "
+                                                   "supports). Missing ones, or ones built by an older version, are built "
+                                                   "and loaded first (about a second each). Defaults in list_support_families: CT-01 "
                                                    "trays, DT-01 / DT-05 ducts, PP-02 pipes, CN-03 conduits, CN-07 conduits "
                                                    "right under the slab; by a wall CT-02, DT-06, PP-17, PP-18 for pipes up to "
                                                    "50 mm and conduits; pipe groups PP-04 + PP-13 / PP-15; on the floor CT-05, "
                                                    "DT-07, PP-09, PP-16; risers PP-19 / PP-20, DT-09 / "
-                                                   "DT-10, CT-09 / CT-10); build them first with revit_create_support_families")] = False,
+                                                   "DT-10, CT-09 / CT-10)")] = True,
+    build_families: Annotated[bool, Field(description="Build / rebuild the KH families needed first (default)")] = True,
     family_types: Annotated[dict[FamilyKey, str] | None,
-                            Field(description="Per system: a KH code like 'PP-02' / 'CT-05', or 'Family : Type'")] = None,
+                            Field(description="Per kind of support: a KH code like 'PP-02' / 'CT-05', 'Family : Type', "
+                                              "or 'simple' (Generic Model, no family)")] = None,
     family_type: Annotated[str | None, Field(description="One 'Family : Type' for every system (origin at the top centre of the "
                                                          "support bar, X across the run); omit all = simple Generic Model supports")] = None,
     width_parameter: str = "Width",
@@ -1011,7 +1015,7 @@ async def revit_place_supports(
     project defaults, not code values). CHANGES THE MODEL (confirmed in Revit, one undo)."""
     return await _revit(revit.call("place_supports", _support_args(
         element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules, wall_brackets, wall_gap_m, stack_tiers, mount,
-        group_pipes, group_gap_m, risers, kh_families=kh_families or None, family_types=family_types, family_type=family_type,
+        group_pipes, group_gap_m, risers, kh_families=kh_families, build_families=build_families, family_types=family_types, family_type=family_type,
         width_parameter=width_parameter, rod_parameter=rod_parameter, replace=replace)))
 
 
