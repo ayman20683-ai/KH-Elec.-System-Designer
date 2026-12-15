@@ -17,23 +17,22 @@ def anyio_backend():
 def test_every_recipe_builds_at_its_defaults():
     lib = sf.library()
     fams = lib["families"]
-    assert len(fams) == 57
-    assert len({f["code"] for f in fams}) == 57 and len({f["name"] for f in fams}) == 57
+    assert len(fams) == 64   # the 57 of the reference library + CN-07 and PP-13 .. PP-18
+    assert len({f["code"] for f in fams}) == 64 and len({f["name"] for f in fams}) == 64
     problems = [p for f in fams for p in sf.check_family(f, lib)]
     assert problems == []
     for f in fams:
         assert f["name"].startswith("KH_" + f["code"].replace("-", "_") + "_")
-        assert f["mount"] in ("ceiling", "floor", "wall", "riser", "rack", "surface", "equipment", "bracing", "fixing")
-    for key, code in lib["defaults"].items():
-        f = next(f for f in fams if f["code"] == code)
-        assert f["mount"] == ("wall" if key.endswith("_wall") else "ceiling")
+        assert f["mount"] in ("ceiling", "floor", "wall", "riser", "rack", "surface", "equipment", "bracing", "fixing",
+                              "soffit", "channel", "floor_frame")
+    assert set(lib["defaults"]) == set(lib["key_mounts"])
 
 
 def test_groups_match_the_reference_library():
     counts = {}
     for f in sf.library()["families"]:
         counts[f["code"][:2]] = counts.get(f["code"][:2], 0) + 1
-    assert counts == {"CT": 8, "PP": 12, "DT": 8, "CN": 6, "MS": 4, "EQ": 6, "SB": 4, "FX": 9}
+    assert counts == {"CT": 8, "PP": 18, "DT": 8, "CN": 7, "MS": 4, "EQ": 6, "SB": 4, "FX": 9}
 
 
 def test_formulas():
@@ -76,7 +75,9 @@ def test_wall_defaults_are_wall_brackets():
     lib = sf.library()
     mounts = {f["code"]: f["mount"] for f in lib["families"]}
     for key, code in lib["defaults"].items():
-        assert mounts[code] == ("wall" if key.endswith("_wall") else "ceiling"), (key, code)
+        assert mounts[code] in lib["key_mounts"][key], (key, code)
+        if key.endswith("_wall") or key == "pipe_wall_small":
+            assert mounts[code] == "wall"
 
 
 def test_rods_are_round():
@@ -84,7 +85,9 @@ def test_rods_are_round():
     lib = sf.library()
     rods = [(f["code"], p) for f in lib["families"] for p in f["parts"] if p["shape"] == "rod"]
     assert len(rods) > 40
-    assert all(p["d"] == 10 for _, p in rods)
+    # hanger rods M10; the floor stand's adjusting stud (12) and tube post (42) are rod parts too
+    assert all(p["d"] == 10 for _, p in rods if "KH Rod Length" in p["z"][1])
+    assert {p["d"] for _, p in rods} == {10, 12, 42}
     ct01 = [p for c, p in rods if c == "CT-01"]
     assert sorted(p["x"] for p in ct01) == ["-(KH Width / 2 + 50 mm)", "KH Width / 2 + 50 mm"]
     # no 10 x 10 mm square box left from the old rods
@@ -107,3 +110,38 @@ async def test_list_tool():
         assert one["family"] == "KH_FX_04_Beam_Clamp" and one["auto_place"] is False and "KH Flange Thickness" in one["parameters"]
         bad = await c.call_tool("list_support_families", {"code": "ZZ-99"})
         assert bad.is_error
+
+
+def test_fischer_products_and_clamps():
+    lib = sf.library()
+    frsr = lib["products"]["FRSR"]["items"]
+    assert frsr[0] == ["fischer FRSR 11-14 M8", 11.0, 14.0] and "140" in lib["products"]["FRSR"]["source"]
+    assert lib["clamp_lists"]["pipe_clamp"][0] == 14.0 and lib["clamp_lists"]["pipe_clamp"][-1] == 508.0
+    assert lib["clamp_lists"]["usp"][0] == 21.0
+    # the insulated clamp fits the outside of the insulation
+    pp15 = next(f for f in lib["families"] if f["code"] == "PP-15")
+    v = sf.default_values(pp15, lib)
+    assert v["KH Clamp Size"] == min(x for x in lib["clamp_lists"]["usp"] if x >= 88.9 + 50)
+    assert sf.product_for(lib, "FRSR", 88.9) == "fischer FRSR 87-92 M8 / M10"
+    assert sf.product_for(lib, "USP", 25) == "fischer U-STRAP 27"
+    assert sf.product_for(lib, "FRSR", 900) is None
+
+
+
+def test_family_keys_match_everywhere():
+    """defaults / key_mounts, the MCP family_types keys, the add-in's Keys and the window rows name the same keys."""
+    import re
+    import typing
+    from pathlib import Path
+
+    from kh_elec_mcp import server
+
+    keys = set(sf.library()["defaults"])
+    assert set(typing.get_args(server.FamilyKey)) == keys
+    addin = Path(__file__).parents[2] / "revit-addin" / "KH.Revit"
+    cmd = (addin / "Commands" / "SupportCommands.cs").read_text(encoding="utf-8")
+    block = re.search(r"string\[\] Keys =\s*\{(.*?)\};", cmd, re.S).group(1)
+    assert set(re.findall(r'"(\w+)"', block)) == keys
+    win = (addin / "Ribbon" / "SupportsWindow.cs").read_text(encoding="utf-8")
+    rows = re.search(r"FamilyRows =\s*\{(.*?)\};", win, re.S).group(1)
+    assert set(re.findall(r'\("(\w+)",', rows)) == keys

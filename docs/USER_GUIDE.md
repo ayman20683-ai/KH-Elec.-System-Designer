@@ -156,23 +156,36 @@
 
 **الـ trays اللي فوق بعض (multi-tier):** لو فيه trays أو دكت مستطيل فوق بعض على طول (موازيين، والـ footprint متداخل في الـ plan، والمسافة بين كل طبقة واللي فوقها 1.5 m أو أقل)، بيتعملهم سبورت واحد: 2 rod مشتركين من البلاطة لحد أوطى طبقة، وchannel تحت كل طبقة، بعرض يغطي كل الطبقات. الطبقة اللي فوق بتاخد سبورتات الطبقة اللي تحتها، ولو المسافة عندها محتاجة زيادة بيضيف سبورتات لوحدها بس في الأماكن دي. التعليق على الطبقات العليا `tier=upper`. ولو عايز كل طبقة لوحدها، شيل علامة الاختيار من الشباك.
 
-**Wall brackets:** لو فيه حيطة جنب الـ run والمسافة بين وش الحيطة وجنب الـ run أقل من أو تساوي 0.3 m (تقدر تغيّرها في الشباك)، البرنامج بيحط wall bracket بدل الـ hanger: دراع من الحيطة تحت الـ run، طوله = المسافة + عرض الـ run + 50 mm. الفاميليز الافتراضية: CT-02 للـ trays، و DT-06 للدكت، و PP-05 للمواسير والـ conduits، أو تختار غيرها من صفوف "… by a wall". التعليق بيبقى `on=wall arm=…`. ولو عايز hangers بس، شيل علامة الاختيار.
+**Wall brackets:** لو فيه حيطة جنب الـ run والمسافة بين وش الحيطة وجنب الـ run أقل من أو تساوي 0.3 m (تقدر تغيّرها في الشباك)، البرنامج بيحط wall bracket بدل الـ hanger: دراع من الحيطة تحت الـ run، طوله = المسافة + عرض الـ run + 50 mm. الفاميليز الافتراضية: CT-02 للـ trays، و DT-06 للدكت، و PP-17 للمواسير (كلامب على دراع FCA)، و PP-18 للمواسير لحد 50 mm وللـ conduits (كلامب على stud من base plate)، أو تختار غيرها من صفوف "… by a wall". التعليق بيبقى `on=wall arm=…`. ولو عايز hangers بس، شيل علامة الاختيار.
 
 **نوع السبورت (Support type):** اختيار منفصل في الشباك:
-- **Auto** (الافتراضي): wall bracket جنب الحيطة، و hanger من السقف في أي مكان تاني.
+- **Auto** (الافتراضي): wall bracket جنب الحيطة، وسبورت أرضي لو فيه أرضية أو roof تحت ومفيش حاجة فوق أو الأرض أقرب من البلاطة اللي فوق، و hanger من السقف في أي مكان تاني.
 - **Always hang from the ceiling**: كله hangers من البلاطة حتى لو جنب حيطة.
 - **Always wall brackets**: كله wall brackets على أقرب حيطة في حدود 3 m من جنب الـ run؛ اللي مالقاش حيطة بياخد hanger والـ Preview بيقولك عددهم.
+- **Always on the floor / roof**: كله stands و frames على الأرض أو الـ roof اللي تحت؛ اللي مالقاش أرض بياخد hanger.
+
+**مواسير جنب بعض (pipe groups):** لو فيه مواسير موازية على نفس المنسوب (الـ bottom في حدود 50 mm) والمسافة بين جنب كل ماسورة واللي جنبها 300 mm أو أقل، بتاخد trapeze واحد مشترك (PP-04: channel و 2 rod) بالمسافة بتاعة أصغر ماسورة، وعلى كل ماسورة كلامب لوحدها:
+- ماسورة عليها insulation: **PP-15** بلوك عازل أسود (نص ارتفاعه) و strap صاج فوق الـ insulation مربوط في الـ channel، والماسورة قاعدة على الـ channel على طول.
+- ماسورة من غير insulation: **PP-13** كلامب FRSR مبطّن EPDM على stud في الـ channel، والـ channel تحت أوطى ماسورة بـ 50 mm (`KH Stand Off`). ولو اخترت **PP-14** (U-bolt) الـ channel بيبقى تحت الماسورة على طول.
+- على الأرض أو الـ roof: **PP-16** frame بعمودين بس على الأطراف، كل عمود على base plate بـ anchors، والمواسير متعلقة تحت الـ beam كل واحدة على hanger (PP-02).
+- التعليق على الكلامب `on=channel standoff=…` أو `on=frame hanger=…`. ولو عايز كل ماسورة لوحدها، شيل علامة الاختيار من الشباك.
+
+**ماسورة لوحدها على الأرض أو الـ roof:** **PP-09** stand قابل للضبط: كلامب FRSR على stud M12، و post، و base plate 150×150 بـ 4 anchors، و `KH Leg Height` = من الأرض لحد أسفل الماسورة (BOP). الـ trays بتاخد CT-05 والدكت DT-07.
+
+**Conduit لازق في السقف:** لو المسافة بين أعلى الـ conduit والبلاطة 50 mm أو أقل، بياخد **CN-07** U-strap بخرمين متثبت في البلاطة من غير rod، والتعليق `on=soffit gap=…`.
 
 **المسافات:**
 - الـ **Conduits** من الـ NEC 2017: EMT و IMC و RMC كل 3 متر وفي حدود 900 mm من كل علبة (358.30(A)، 342.30، 344.30)، والـ PVC من Table 352.30 حسب المقاس.
 - الـ **Trays والدكت والمواسير** أرقام البداية دي **مش من كود**، دي project defaults: الـ NEC 392.30(A) بيقول الـ tray حسب تعليمات المصنّع، والدكت والمواسير حسب مواصفات المشروع (SMACNA، MSS SP-58 ...). عدّلها في الجدول من مواصفات مشروعك واضغط **Save for this project** أو **Save as my default**. و **Back to standard** بيرجّع الأصلي.
 
-**فاميليز KH (57 نوع):** زرار **Create KH support families…** في نفس الشباك بيبني كل الأنواع اللي في مكتبة KH MEP Supports كـ families حقيقية (Generic Model) من الـ template بتاع Revit، ويحفظها .rfa في `%LOCALAPPDATA%\KH-Elec\families\Revit <الإصدار>` ويحمّلها في الموديل. بياخد حوالي دقيقة.
+**فاميليز KH (64 نوع):** زرار **Create KH support families…** في نفس الشباك بيبني كل الأنواع اللي في مكتبة KH MEP Supports كـ families حقيقية (Generic Model) من الـ template بتاع Revit، ويحفظها .rfa في `%LOCALAPPDATA%\KH-Elec\families\Revit <الإصدار>` ويحمّلها في الموديل. بياخد حوالي دقيقة.
 
 - الأنواع: CT (trays) و PP (مواسير) و DT (دكت) و CN (conduits) و MS (multi-service) و EQ (معدات) و SB (seismic bracing) و FX (fixings)، بنفس الأسامي اللي في المكتبة (مثلاً `KH_PP_01_Clevis_Hanger`).
 - الفاميلي parametric: `KH Width` و `KH Height` و `KH Service OD` و `KH Rod Length` و `KH Leg Height` و `KH Arm Length` ... كلها shared parameters تقدر تعملها schedule. الكلامب بيختار مقاسه لوحده من `KH Service OD` (`KH Clamp Size`).
-- في الشباك تختار فاميلي لكل سيستم (trays، دكت مستطيل، دكت دائري، مواسير، conduits)؛ الافتراضي CT-01 و DT-01 و DT-05 و PP-01 و CN-03. أنواع الـ floor (CT-05، CT-08، DT-07، PP-09، MS-03، MS-04) البرنامج بيحسبلها `KH Leg Height` لحد الأرض اللي تحت.
-- أنواع الحيطة (CT-02، DT-06، PP-05) البرنامج بيستخدمها للـ wall brackets لوحده. والـ risers والـ racks والمعدات والـ bracing والـ fixings بتتحط باليد (Generic Model عادي)، مش أوتوماتيك على الـ runs.
+- في الشباك تختار فاميلي لكل حالة: السيستمات (الافتراضي CT-01 و DT-01 و DT-05 و PP-02 و CN-03)، وجنب الحيطة، والـ conduit تحت البلاطة، والـ pipe groups، وعلى الأرض. كل صف بيعرض الفاميليز اللي تنفع للحالة دي بس.
+- أنواع الـ floor البرنامج بيحسبلها `KH Leg Height` لحد الأرض اللي تحت، وأنواع الحيطة `KH Arm Length` أو `KH Wall Distance` (من وش الحيطة لمحور الماسورة).
+- **مقاسات fischer:** الكلامبس بتختار مقاسها من كتالوج fischer System Catalogue 2023: FRSR و FRSM (ص 140 و 150)، و U-strap USP (ص 162)، و U-bolt UB50 (ص 157)، و FCH (ص 154)، و الـ channel FUS 41 (ص 172)، ودراع FCA 41 (ص 183)، و base plate GPL (ص 251). البرنامج بيكتب اسم المنتج اللي يناسب الماسورة في `KH Product` لكل سبورت، وبيطلع في ملف الـ Excel. البلوك العازل والـ stand والـ base plates وسُمك الـ EPDM مش من الكتالوج: schematic.
+- **مهم:** لو كنت بنيت الفاميليز قبل كده، اضغط **Create KH support families…** تاني عشان تتبني بالأشكال والـ parameters الجديدة. والـ risers والـ racks والمعدات والـ bracing والـ fixings بتتحط باليد (Generic Model عادي)، مش أوتوماتيك على الـ runs.
 - الـ rods دائرية (M10). في الـ trapeze، الـ rod فاميلي nested اسمها `KH_Rod_M10` ومقفولة على reference planes، فبتمشي مع `KH Width`.
 - الشكل schematic زي المكتبة (channel 41×41، rod M10): راجع الهاردوير الحقيقي من كتالوج المورّد ومواصفات المشروع.
 - لو فاميلي معيّنة طلع عليها warning ("did not flex" أو "cannot lock")، البرنامج بيقولك اسمها؛ ابعتلي الرسالة.

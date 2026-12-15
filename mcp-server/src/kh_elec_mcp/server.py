@@ -76,7 +76,7 @@ method; nec_tray_fill is the NEC 392.22 check: say which one you used.
 MEP supports (ducts, pipes, cable trays, conduits): list_support_rules, then revit_preview_supports and,
 after the user agrees, revit_place_supports. Conduit spacing is NEC 2017; tray, duct and pipe spacing are
 project defaults, not code values: ask for the project's spec and save it with set_support_rule.
-mep_support_count works without Revit. Support families: list_support_families (57 KH types), build them in
+mep_support_count works without Revit. Support families: list_support_families (64 KH types), build them in
 Revit with revit_create_support_families, then revit_place_supports(kh_families=true or family_types).
 """
 
@@ -874,20 +874,32 @@ class SupportRuleIn(BaseModel):
 
 WallBrackets = Annotated[bool, Field(description="A run whose side is within wall_gap_m of a wall gets a wall bracket "
                                                 "(arm out of the wall), not a hanger from the slab")]
-Mount = Annotated[Literal["auto", "ceiling", "wall"], Field(
-    description="auto (default): wall bracket where a wall is within wall_gap_m, hanger elsewhere; ceiling: always hangers "
-                "from the slab; wall: always wall brackets on the nearest wall within 3 m (hanger where there is none). "
-                "Use ceiling / wall only when the user asks to force it")]
+Mount = Annotated[Literal["auto", "ceiling", "wall", "floor"], Field(
+    description="auto (default): wall bracket where a wall is within wall_gap_m, floor stand / frame where a floor or roof "
+                "is below and nothing is above or the floor is closer, hanger elsewhere; ceiling: always hangers from the "
+                "slab; wall: always wall brackets on the nearest wall within 3 m (hanger where there is none); floor: always "
+                "stands / frames on the floor or roof below (hanger where there is none). Force one only when the user asks")]
+GroupPipes = Annotated[bool, Field(description="Parallel pipes at the same level, side by side within group_gap_m, share one "
+                                              "trapeze (spacing of the smallest pipe) with a clamp per pipe: insulated clamp "
+                                              "(PP-15) on insulated pipes, lined clamp (PP-13) on bare ones; on the floor a "
+                                              "two-post frame (PP-16) with each pipe hung under it")]
+GroupGap = Annotated[float, Field(ge=0, le=1, description="Largest side gap between pipes of one group, m")]
+# family_types keys: what kind of support point a family is used for
+FamilyKey = Literal["tray", "duct", "duct_round", "pipe", "conduit",
+                    "tray_wall", "duct_wall", "pipe_wall", "pipe_wall_small", "conduit_wall",
+                    "conduit_soffit", "pipe_group", "pipe_clamp", "pipe_clamp_insulated",
+                    "tray_floor", "duct_floor", "pipe_floor", "conduit_floor", "pipe_floor_group"]
 StackTiers = Annotated[bool, Field(description="Trays / rectangular ducts stacked right above each other share one "
                                               "multi-tier support (common rods to the lowest tier, a channel per tier)")]
 WallGap = Annotated[float, Field(ge=0, le=3, description="Wall face to the side of the run, m, for a wall bracket")]
 
 
 def _support_args(element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules=None,
-                  wall_brackets=True, wall_gap_m=0.3, stack_tiers=True, mount="auto", **extra):
+                  wall_brackets=True, wall_gap_m=0.3, stack_tiers=True, mount="auto", group_pipes=True, group_gap_m=0.3,
+                  **extra):
     return _args(element_ids=element_ids, view=view or None, all=all_elements or None, systems=systems,
                  include_links=include_links, max_rod_m=max_rod_m, wall_brackets=wall_brackets, wall_gap_m=wall_gap_m,
-                 stack_tiers=stack_tiers, mount=mount,
+                 stack_tiers=stack_tiers, mount=mount, group_pipes=group_pipes, group_gap_m=group_gap_m,
                  project=project,
                  rules={k: [r.model_dump(exclude_none=True) for r in v] for k, v in rules.items()} if rules else None,
                  **extra)
@@ -944,12 +956,16 @@ async def revit_preview_supports(
     wall_gap_m: WallGap = 0.3,
     stack_tiers: StackTiers = True,
     mount: Mount = "auto",
+    group_pipes: GroupPipes = True,
+    group_gap_m: GroupGap = 0.3,
 ) -> Any:
     """MEP supports PREVIEW in Revit: supports per run and per system, rule used, rod length from the slab / beam /
-    ceiling above to the underside of each run, wall brackets where a wall is close beside the run, runs with no
-    structure above, runs skipped (vertical, curved, too short). Changes nothing."""
+    ceiling above to the underside of each run, wall brackets where a wall is close beside the run, floor stands,
+    shared pipe-group supports, conduit straps on the soffit, runs with no structure above, runs skipped (vertical,
+    curved, too short). Changes nothing."""
     return await _revit(revit.call("preview_supports", _support_args(
-        element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules, wall_brackets, wall_gap_m, stack_tiers, mount)))
+        element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules, wall_brackets, wall_gap_m, stack_tiers, mount,
+        group_pipes, group_gap_m)))
 
 
 @mcp.tool(annotations=MODIFIES)
@@ -966,11 +982,14 @@ async def revit_place_supports(
     wall_gap_m: WallGap = 0.3,
     stack_tiers: StackTiers = True,
     mount: Mount = "auto",
-    kh_families: Annotated[bool, Field(description="Use the KH support families (CT-01 trays, DT-01 / DT-05 ducts, PP-01 pipes, "
-                                                   "CN-03 conduits; by a wall CT-02, DT-06, PP-05); build them first with "
-                                                   "revit_create_support_families")] = False,
-    family_types: Annotated[dict[Literal["tray", "duct", "duct_round", "pipe", "conduit",
-                                         "tray_wall", "duct_wall", "pipe_wall", "conduit_wall"], str] | None,
+    group_pipes: GroupPipes = True,
+    group_gap_m: GroupGap = 0.3,
+    kh_families: Annotated[bool, Field(description="Use the KH support families (defaults in list_support_families: CT-01 "
+                                                   "trays, DT-01 / DT-05 ducts, PP-02 pipes, CN-03 conduits, CN-07 conduits "
+                                                   "right under the slab; by a wall CT-02, DT-06, PP-17, PP-18 for pipes up to "
+                                                   "50 mm and conduits; pipe groups PP-04 + PP-13 / PP-15; on the floor CT-05, "
+                                                   "DT-07, PP-09, PP-16); build them first with revit_create_support_families")] = False,
+    family_types: Annotated[dict[FamilyKey, str] | None,
                             Field(description="Per system: a KH code like 'PP-02' / 'CT-05', or 'Family : Type'")] = None,
     family_type: Annotated[str | None, Field(description="One 'Family : Type' for every system (origin at the top centre of the "
                                                          "support bar, X across the run); omit all = simple Generic Model supports")] = None,
@@ -983,7 +1002,7 @@ async def revit_place_supports(
     project defaults, not code values). CHANGES THE MODEL (confirmed in Revit, one undo)."""
     return await _revit(revit.call("place_supports", _support_args(
         element_ids, view, all_elements, systems, include_links, max_rod_m, project, rules, wall_brackets, wall_gap_m, stack_tiers, mount,
-        kh_families=kh_families or None, family_types=family_types, family_type=family_type,
+        group_pipes, group_gap_m, kh_families=kh_families or None, family_types=family_types, family_type=family_type,
         width_parameter=width_parameter, rod_parameter=rod_parameter, replace=replace)))
 
 
@@ -992,7 +1011,7 @@ def list_support_families(
     code: Annotated[str | None, Field(description="One family, e.g. 'PP-02'")] = None,
     system: Annotated[SupportSystem | None, Field(description="Only families for this system")] = None,
 ) -> dict[str, Any]:
-    """The 57 KH MEP support families (CT trays, PP pipes, DT ducts, CN conduits, MS multi-service, EQ equipment,
+    """The 64 KH MEP support families (CT trays, PP pipes, DT ducts, CN conduits, MS multi-service, EQ equipment,
     SB seismic bracing, FX fixings): what each is, its mount (ceiling / floor types are placed along runs by
     revit_place_supports; wall, riser, rack, surface, equipment, bracing and fixing types are placed by hand) and
     its parameters. No Revit needed."""
@@ -1001,13 +1020,13 @@ def list_support_families(
 
 @mcp.tool(annotations=MODIFIES)
 async def revit_create_support_families(
-    codes: Annotated[list[str] | None, Field(description="e.g. ['CT-01', 'PP-02']; omit = all 57")] = None,
+    codes: Annotated[list[str] | None, Field(description="e.g. ['CT-01', 'PP-02']; omit = all 64")] = None,
     folder: Annotated[str | None, Field(description="Where to save the .rfa files; omit = %LOCALAPPDATA%\\KH-Elec\\families\\Revit <version>")] = None,
     template_path: Annotated[str | None, Field(description="Metric Generic Model.rft; found automatically")] = None,
     load: bool = True,
 ) -> Any:
     """Build the KH support families in Revit as parametric Generic Model families (.rfa, with KH shared
-    parameters for schedules) and load them into the model. About a minute for all 57; returns the ones that
+    parameters for schedules) and load them into the model. About a minute for all 64; returns the ones that
     failed or did not flex. CHANGES THE MODEL (loads families; confirmed in Revit)."""
     return await _revit(revit.call("create_support_families", _args(codes=codes, folder=folder, template_path=template_path, load=load)))
 

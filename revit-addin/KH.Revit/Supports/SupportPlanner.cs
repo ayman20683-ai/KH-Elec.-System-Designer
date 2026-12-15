@@ -32,21 +32,34 @@ namespace KH.Revit.Supports
         public List<SupportPoint> Tiers = new List<SupportPoint>();   // on the lowest tier: the tiers above it
         public bool IsTier => Root != null;
         public bool WallMissing;     // mount = wall, but no wall found near enough: a hanger instead
+        public bool Floor;           // stands on the floor / roof below (a stand, a frame)
+        public bool FloorMissing;    // mount = floor, but no floor found below: a hanger instead
+        public bool Soffit;          // a conduit right under the slab: a strap fixed to the soffit, no rod
+        public double InsFt, OdFt;   // insulation thickness and bare outside diameter (pipes)
+        public SupportPoint Group;   // a pipe of a group on one shared support: the group's root (the root points to itself)
+        public List<SupportPoint> Members = new List<SupportPoint>();   // on a group root: every pipe of the group, itself included
+        public double GroupZ;        // group root: top of the shared channel (ceiling) or underside of the frame beam (floor)
+        public bool InGroup => Group != null;
+        public bool IsGroupRoot => Group == this;
+        public bool IsMember => Group != null && Group != this;
 
         /// <summary>Wall bracket arm: from the wall, under the run, 50 mm past its far side (mm).</summary>
         public double ArmMm => Mm(WallGapFt + WidthFt + UnitUtils.ConvertToInternalUnits(50, UnitTypeId.Millimeters));
 
         /// <summary>A hanger that found no structure above (wall brackets need none).</summary>
-        public bool NoStructure => !Wall && !IsTier && RodMm == null;
+        public bool NoStructure => !Wall && !IsTier && !Floor && !IsMember && RodMm == null;
 
         /// <summary>From the structure to the support bar (the longest rod), mm; 0 on an upper tier (the rods are the lowest tier's).</summary>
-        public double? RodMm => IsTier ? 0
+        public double? RodMm => IsTier || IsMember ? 0
             : StructureZ != null && StructureZ.Length > 0 && StructureZ.All(z => z.HasValue)
                 ? Mm(StructureZ.Max(z => z.Value) - (Base ?? Bottom).Z)
                 : (double?)null;
 
         /// <summary>From the floor / beam below to the underside of the run, mm.</summary>
-        public double? LegMm => FloorZ.HasValue ? Mm(Bottom.Z - FloorZ.Value) : (double?)null;
+        public double? LegMm => FloorZ.HasValue ? Mm((IsGroupRoot && Floor ? GroupZ : Bottom.Z) - FloorZ.Value) : (double?)null;
+
+        /// <summary>A conduit strap: top of the conduit to the soffit, mm.</summary>
+        public double? SoffitGapMm => Soffit && RodMm.HasValue ? RodMm.Value - Mm(HeightFt) : (double?)null;
 
         internal static double Mm(double ft) => Math.Round(UnitUtils.ConvertFromInternalUnits(ft, UnitTypeId.Millimeters));
     }
@@ -76,11 +89,14 @@ namespace KH.Revit.Supports
             rule = Rule?.Describe,
             rule_source = Rule?.Source,
             supports = Points.Count,
-            rod_mm_min = Points.Where(p => !p.IsTier).Select(p => p.RodMm).Where(r => r.HasValue).Select(r => r.Value).DefaultIfEmpty().Min(),
-            rod_mm_max = Points.Where(p => !p.IsTier).Select(p => p.RodMm).Where(r => r.HasValue).Select(r => r.Value).DefaultIfEmpty().Max(),
+            rod_mm_min = Points.Where(p => !p.IsTier && !p.IsMember).Select(p => p.RodMm).Where(r => r.HasValue).Select(r => r.Value).DefaultIfEmpty().Min(),
+            rod_mm_max = Points.Where(p => !p.IsTier && !p.IsMember).Select(p => p.RodMm).Where(r => r.HasValue).Select(r => r.Value).DefaultIfEmpty().Max(),
             upper_tiers = Points.Count(p => p.IsTier),
             no_structure = Points.Count(p => p.NoStructure),
             wall_brackets = Points.Count(p => p.Wall),
+            floor = Points.Count(p => p.Floor),
+            soffit_straps = Points.Count(p => p.Soffit),
+            on_group_supports = Points.Count(p => p.InGroup),
             status = Status,
             message = Message,
         };
@@ -267,7 +283,7 @@ namespace KH.Revit.Supports
         }
 
         /// <summary>Outside width and height (ft, insulation included) and the size the rules use (mm).</summary>
-        static (double W, double H, double? SizeMm, bool Round) Dimensions(Element e, string system)
+        static (double W, double H, double? SizeMm, bool Round, double Ins) Dimensions(Element e, string system)
         {
             double? w, h, size;
             var round = system != "tray";
@@ -296,7 +312,7 @@ namespace KH.Revit.Supports
             }
             var ins = (system == "duct" || system == "pipe") ? P(e, BuiltInParameter.RBS_REFERENCE_INSULATION_THICKNESS) ?? 0 : 0;
             return ((w ?? Ft(50)) + 2 * ins, (h ?? Ft(50)) + 2 * ins,
-                    size.HasValue ? SupportPoint.Mm(size.Value) : (double?)null, round);
+                    size.HasValue ? SupportPoint.Mm(size.Value) : (double?)null, round, ins);
         }
 
         /// <summary>A straight run to support.</summary>
@@ -305,7 +321,7 @@ namespace KH.Revit.Supports
             public HostPlan Plan;
             public Line Line;
             public XYZ Along, Across;
-            public double W, H;
+            public double W, H, Ins;
             public bool Trapeze;
         }
 
@@ -320,15 +336,17 @@ namespace KH.Revit.Supports
         /// </summary>
         public static List<HostPlan> Plan(Document doc, IEnumerable<Element> hosts, Dictionary<string, List<SupportRule>> rules,
                                           View3D view, bool links, double maxRodM, double? wallGapM = null, bool stack = true,
-                                          string mount = "auto")
+                                          string mount = "auto", bool groupPipes = true, double groupGapM = 0.3, double standOffMm = 50)
         {
             var up = new Ray(doc, StructureCategories, links);
             var down = new Ray(doc, FloorCategories, links);
             mount = (mount ?? "auto").Trim().ToLowerInvariant();
-            if (mount != "auto" && mount != "ceiling" && mount != "wall")
-                throw new CommandException("mount: auto (default), ceiling or wall.");
-            if (mount == "ceiling") wallGapM = null;                  // hangers everywhere, even beside a wall
+            if (mount != "auto" && mount != "ceiling" && mount != "wall" && mount != "floor")
+                throw new CommandException("mount: auto (default), ceiling, wall or floor.");
+            if (mount == "ceiling" || mount == "floor") wallGapM = null;   // no wall brackets
             if (mount == "wall") wallGapM = ForcedWallSearchM;        // a wall bracket wherever a wall can be reached
+            if (mount == "floor") stack = false;                      // a stand or frame per run
+            if (mount == "wall") groupPipes = false;                  // a bracket per pipe
             var side = wallGapM.HasValue ? new Ray(doc, WallCategories, links) : null;
             var maxRod = Ft(maxRodM * 1000);
             var wallGap = Ft((wallGapM ?? 0) * 1000);
@@ -346,7 +364,7 @@ namespace KH.Revit.Supports
                 var line = (e.Location as LocationCurve)?.Curve as Line;
                 if (line == null) { Skip(plan, "not a straight run"); continue; }
                 plan.LengthM = line.Length * 0.3048;
-                var (w, h, size, round) = Dimensions(e, system);
+                var (w, h, size, round, ins) = Dimensions(e, system);
                 plan.SizeMm = size;
                 plan.Round = round;
                 var dir = line.Direction;
@@ -358,10 +376,18 @@ namespace KH.Revit.Supports
                 var along = new XYZ(dir.X, dir.Y, 0).Normalize();
                 runs.Add(new Run
                 {
-                    Plan = plan, Line = line, Along = along, Across = new XYZ(-along.Y, along.X, 0), W = w, H = h,
+                    Plan = plan, Line = line, Along = along, Across = new XYZ(-along.Y, along.X, 0), W = w, H = h, Ins = ins,
                     Trapeze = system == "tray" || (system == "duct" && !round),
                 });
             }
+
+            // pipes side by side at the same level: one shared support per position, a clamp per pipe
+            if (groupPipes)
+                foreach (var group in PipeGroups(runs, Ft(Math.Max(0, groupGapM) * 1000)))
+                {
+                    GroupPoints(group);
+                    foreach (var run in group) runs.Remove(run);
+                }
 
             // lowest runs first: a stack is built from its bottom tier up
             var roots = new List<SupportPoint>();
@@ -384,12 +410,26 @@ namespace KH.Revit.Supports
                 }
             }
 
-            foreach (var p in plans.SelectMany(x => x.Points).Where(p => !p.IsTier)) Frame(p, up, maxRod);
-            foreach (var p in plans.SelectMany(x => x.Points))
+            var all = plans.SelectMany(x => x.Points).ToList();
+            foreach (var p in all.Where(p => !p.IsTier && !p.InGroup)) Frame(p, up, maxRod);
+            foreach (var p in all.Where(p => p.IsGroupRoot)) FrameGroup(p, up, maxRod, Ft(Math.Max(0, standOffMm)));
+            foreach (var p in all.Where(p => !p.IsTier && !p.IsMember))
             {
-                var below = new XYZ(p.Center.X, p.Center.Y, p.Bottom.Z - Ft(5));
+                var low = p.IsGroupRoot ? p.Members.Min(m => m.Bottom.Z) : p.Bottom.Z;
+                var at = p.IsGroupRoot ? p.Base : p.Center;
+                var below = new XYZ(at.X, at.Y, low - Ft(5));
                 var d = down.Nearest(below, -XYZ.BasisZ, maxRod);
                 if (d.HasValue) p.FloorZ = below.Z - d.Value;
+            }
+            foreach (var p in all.Where(p => !p.IsTier && !p.IsMember && !p.Wall && p.Tiers.Count == 0)) Standing(p, mount);
+            // a conduit right under the slab: a strap on the soffit, no rod
+            foreach (var p in all.Where(p => p.Plan.System == "conduit" && !p.Wall && !p.Floor && !p.IsTier && !p.InGroup && !p.Trapeze))
+                if (p.RodMm is double rod && rod - SupportPoint.Mm(p.HeightFt) <= SoffitStrapMm) p.Soffit = true;
+            foreach (var plan in plans.Where(x => x.Points.Any(p => p.FloorMissing)))
+            {
+                plan.Status = "no floor";
+                plan.Message = $"{plan.Points.Count(p => p.FloorMissing)} support(s) found no floor, roof or beam within {maxRodM:0.#} m below: " +
+                               "hangers from the ceiling there";
             }
             foreach (var plan in plans.Where(x => x.Points.Any(p => p.WallMissing)))
             {
@@ -415,6 +455,7 @@ namespace KH.Revit.Supports
             {
                 Plan = run.Plan, Center = c, Bottom = new XYZ(c.X, c.Y, c.Z - run.H / 2), Along = run.Along, Across = run.Across,
                 WidthFt = w, HeightFt = run.H, Trapeze = run.Trapeze, PositionM = m,
+                InsFt = run.Ins, OdFt = Math.Max(w - 2 * run.Ins, Ft(5)),
             };
             if (side != null)
             {
@@ -435,6 +476,164 @@ namespace KH.Revit.Supports
                 }
             }
             return pt;
+        }
+
+        /// <summary>A conduit whose top is this close to the slab gets a strap fixed to the soffit (mm).</summary>
+        public const double SoffitStrapMm = 50;
+
+        /// <summary>Hangers of a floor frame: the beam this far above the highest pipe of the group (mm).</summary>
+        public const double FrameClearMm = 100;
+
+        /// <summary>
+        /// Floor or ceiling. auto: on the floor when a floor / roof / beam is below and either nothing is above or the
+        /// floor is closer than the structure above; floor: on the floor wherever a floor is found.
+        /// </summary>
+        static void Standing(SupportPoint p, string mount)
+        {
+            if (mount == "ceiling" || mount == "wall") return;
+            if (!p.FloorZ.HasValue)
+            {
+                if (mount == "floor") p.FloorMissing = true;
+                return;
+            }
+            var low = p.IsGroupRoot ? p.Members.Min(m => m.Bottom.Z) : p.Bottom.Z;
+            var leg = SupportPoint.Mm(low - p.FloorZ.Value);
+            if (mount == "floor" || p.RodMm == null || leg < p.RodMm.Value) p.Floor = true;
+            if (p.Floor && p.IsGroupRoot)
+            {
+                // the frame beam above the group; each pipe hangs from it
+                p.GroupZ = p.Members.Max(m => m.Bottom.Z + m.HeightFt) + Ft(FrameClearMm);
+                p.Base = new XYZ(p.Base.X, p.Base.Y, p.GroupZ);
+            }
+        }
+
+        /// <summary>
+        /// Pipes that can share supports: parallel, side by side (side gap up to gapFt), bottoms within 50 mm of each
+        /// other, overlapping along the run by 300 mm or more. Groups of two or more.
+        /// </summary>
+        static List<List<Run>> PipeGroups(List<Run> runs, double gapFt)
+        {
+            var pipes = runs.Where(r => r.Plan.System == "pipe").ToList();
+            var parent = Enumerable.Range(0, pipes.Count).ToArray();
+            int Find(int i)
+            {
+                while (parent[i] != i) i = parent[i] = parent[parent[i]];
+                return i;
+            }
+            for (var i = 0; i < pipes.Count; i++)
+                for (var j = i + 1; j < pipes.Count; j++)
+                    if (Find(i) != Find(j) && Neighbours(pipes[i], pipes[j], gapFt)) parent[Find(i)] = Find(j);
+            return Enumerable.Range(0, pipes.Count).GroupBy(Find).Where(g => g.Count() > 1)
+                             .Select(g => g.Select(i => pipes[i]).ToList()).ToList();
+        }
+
+        /// <summary>Distance along 'along' from 'o' (horizontal).</summary>
+        static double Proj(XYZ p, XYZ o, XYZ along) => new XYZ(p.X - o.X, p.Y - o.Y, 0).DotProduct(along);
+
+        /// <summary>The run's extent along an axis (ft).</summary>
+        static (double Lo, double Hi) Span(Run r, XYZ o, XYZ along)
+        {
+            var a = Proj(r.Line.GetEndPoint(0), o, along);
+            var b = Proj(r.Line.GetEndPoint(1), o, along);
+            return (Math.Min(a, b), Math.Max(a, b));
+        }
+
+        /// <summary>Distance along the run's own line (ft) to where it is at s along the axis.</summary>
+        static double LineAt(Run r, XYZ o, XYZ along, double s)
+        {
+            var p0 = r.Line.GetEndPoint(0);
+            var dir = r.Line.Direction;
+            return (s - Proj(p0, o, along)) / (dir.X * along.X + dir.Y * along.Y);
+        }
+
+        static bool Neighbours(Run a, Run b, double gapFt)
+        {
+            if (Math.Abs(a.Along.DotProduct(b.Along)) < 0.995) return false;
+            var o = a.Line.GetEndPoint(0);
+            var (alo, ahi) = Span(a, o, a.Along);
+            var (blo, bhi) = Span(b, o, a.Along);
+            var lo = Math.Max(alo, blo);
+            var hi = Math.Min(ahi, bhi);
+            if (hi - lo < Ft(300)) return false;
+            var s = (lo + hi) / 2;
+            var pa = a.Line.GetEndPoint(0) + a.Line.Direction * LineAt(a, o, a.Along, s);
+            var pb = b.Line.GetEndPoint(0) + b.Line.Direction * LineAt(b, o, a.Along, s);
+            var side = Math.Abs(new XYZ(pb.X - pa.X, pb.Y - pa.Y, 0).DotProduct(a.Across)) - (a.W + b.W) / 2;
+            if (side < -Ft(5) || side > gapFt) return false;
+            return Math.Abs((pa.Z - a.H / 2) - (pb.Z - b.H / 2)) <= Ft(50);
+        }
+
+        /// <summary>
+        /// The supports of a pipe group: along the whole group at the closest spacing of its pipes; where two or more
+        /// pipes are present, one shared support (the root) and a clamp on each pipe.
+        /// </summary>
+        static void GroupPoints(List<Run> group)
+        {
+            var main = group.OrderByDescending(r => r.Line.Length).First();
+            var o = main.Line.GetEndPoint(0);
+            var along = main.Along;
+            var spans = group.ToDictionary(r => r, r => Span(r, o, along));
+            var lo = spans.Values.Min(x => x.Lo);
+            var hi = spans.Values.Max(x => x.Hi);
+            var spacing = group.Min(r => r.Plan.Rule.SpacingM);
+            var end = group.Min(r => r.Plan.Rule.EndM);
+            var edge = Ft(50);
+            foreach (var m in SupportRules.Fill((hi - lo) * 0.3048, spacing, end, Enumerable.Empty<double>()))
+            {
+                var s = lo + m / 0.3048;
+                var here = group.Where(r => s >= spans[r].Lo + edge && s <= spans[r].Hi - edge)
+                                .OrderBy(r => r == main ? 0 : 1).ToList();
+                if (here.Count == 0) continue;
+                var pts = here.Select(r =>
+                {
+                    var pt = MakePoint(r, LineAt(r, o, along, s) * 0.3048, null, 0);
+                    r.Plan.Points.Add(pt);
+                    return pt;
+                }).ToList();
+                if (pts.Count < 2) continue;   // one pipe here: its own support
+                var root = pts[0];
+                root.Trapeze = true;
+                foreach (var pt in pts)
+                {
+                    pt.Group = root;
+                    root.Members.Add(pt);
+                }
+            }
+        }
+
+        /// <summary>
+        /// A group's shared support: a channel across every pipe (top = the lowest pipe bottom less the clamp stand-off;
+        /// insulated pipes sit on it), two rods to the structure above.
+        /// </summary>
+        static void FrameGroup(SupportPoint root, Ray up, double maxRod, double standOff)
+        {
+            double lo = double.MaxValue, hi = double.MinValue;
+            foreach (var m in root.Members)
+            {
+                var off = (m.Center - root.Center).DotProduct(root.Across);
+                lo = Math.Min(lo, off - m.WidthFt / 2);
+                hi = Math.Max(hi, off + m.WidthFt / 2);
+            }
+            var span = hi - lo;
+            var b = root.Center + root.Across * ((lo + hi) / 2);
+            root.GroupZ = root.Members.Min(m => m.Bottom.Z - (m.InsFt > 0 ? 0 : standOff));
+            foreach (var m in root.Members)
+            {
+                m.Base = m.Bottom;
+                m.SpanFt = m.WidthFt;
+                m.RodX = new[] { 0.0 };
+                m.StructureZ = new double?[0];
+            }
+            root.Base = new XYZ(b.X, b.Y, root.GroupZ);
+            root.SpanFt = span;
+            root.RodX = new[] { -(span / 2 + ClearFt), span / 2 + ClearFt };
+            var top = root.Members.Max(m => m.Bottom.Z + m.HeightFt);
+            root.StructureZ = root.RodX.Select(x =>
+            {
+                var from = new XYZ(root.Base.X, root.Base.Y, top + Ft(5)) + root.Across * x;
+                var d = up.Nearest(from, XYZ.BasisZ, maxRod);
+                return d.HasValue ? from.Z + d.Value : (double?)null;
+            }).ToArray();
         }
 
         /// <summary>Across the root's run: the extent of every tier, from the root's centre line (ft).</summary>
@@ -560,15 +759,35 @@ namespace KH.Revit.Supports
 
         // ------------------------------------------------------------ placing
 
-        /// <summary>KH-SUPPORT host=.. system=.. size=.. rod= | leg= | arm= .. at=..m on=ceiling | floor | wall</summary>
-        public static string Comment(HostPlan plan, SupportPoint p, bool floor = false)
+        /// <summary>
+        /// KH-SUPPORT host=.. system=.. size=.. rod= | leg= | arm= | gap= | hanger= | standoff= .. at=..m
+        /// on=ceiling | floor | wall | soffit | channel | frame [tier=upper | tiers=N] [group=N | group_root=host]
+        /// </summary>
+        public static string Comment(HostPlan plan, SupportPoint p, bool floor = false, bool frame = false)
         {
-            var on = p.Wall ? "wall" : floor ? "floor" : "ceiling";
-            var (key, value) = p.Wall ? ("arm", (double?)p.ArmMm) : floor ? ("leg", p.LegMm) : ("rod", p.RodMm);
-            var tier = p.IsTier ? " tier=upper" : p.Tiers.Count > 0 ? $" tiers={p.Tiers.Count + 1}" : "";
+            floor = floor || p.Floor;
+            string on;
+            double? value;
+            string key;
+            if (p.InGroup && !frame)
+            {
+                // a clamp / hanger on a group's shared support
+                var g = p.Group;
+                on = g.Floor ? "frame" : "channel";
+                key = g.Floor ? "hanger" : "standoff";
+                value = SupportPoint.Mm(g.Floor ? g.GroupZ - p.Bottom.Z : p.Bottom.Z - g.GroupZ);
+            }
+            else if (frame && p.Floor) { on = "floor"; key = "leg"; value = p.LegMm; }
+            else if (p.Wall) { on = "wall"; key = "arm"; value = p.ArmMm; }
+            else if (floor) { on = "floor"; key = "leg"; value = p.LegMm; }
+            else if (p.Soffit) { on = "soffit"; key = "gap"; value = p.SoffitGapMm; }
+            else { on = "ceiling"; key = "rod"; value = p.RodMm; }
+            var extra = p.IsTier ? " tier=upper" : p.Tiers.Count > 0 ? $" tiers={p.Tiers.Count + 1}" : "";
+            if (p.InGroup)
+                extra += frame ? $" group={p.Members.Count}" : " group_root=" + p.Group.Plan.Id.ToString(CultureInfo.InvariantCulture);
             return string.Format(CultureInfo.InvariantCulture, "{0} host={1} system={2} size={3} {4}={5} at={6:0.00}m on={7}{8}",
                 Tag, plan.Id, plan.System, plan.SizeMm?.ToString(CultureInfo.InvariantCulture) ?? "?", key,
-                value?.ToString(CultureInfo.InvariantCulture) ?? "none", p.PositionM, on, tier);
+                value?.ToString(CultureInfo.InvariantCulture) ?? "none", p.PositionM, on, extra);
         }
 
         /// <summary>The KH supports already in the model (Comments starting with KH-SUPPORT), with their host id.</summary>
@@ -593,26 +812,33 @@ namespace KH.Revit.Supports
             return null;
         }
 
-        /// <summary>A simple support as a Generic Model (no family needed).</summary>
-        public static ElementId PlaceShape(Document doc, HostPlan plan, SupportPoint p)
+        /// <summary>
+        /// A simple support as a Generic Model (no family needed). frameOnly: a group root's shared support without its
+        /// own pipe's clamp (that clamp is a family); clampOnly: the clamp of a pipe of a group (the shared support is a family).
+        /// </summary>
+        public static ElementId PlaceShape(Document doc, HostPlan plan, SupportPoint p, bool frameOnly = false, bool clampOnly = false)
         {
             var solids = new List<GeometryObject>();
             var fallbackTop = p.Bottom.Z + p.HeightFt + Ft(300);   // nothing found above: a 300 mm stub, flagged
-            if (p.Wall) solids.AddRange(WallBracket(p));
+            var frame = false;
+            if (p.InGroup)
+            {
+                if (p.IsGroupRoot && !clampOnly)
+                {
+                    solids.AddRange(p.Floor ? FloorFrame(p, p.GroupZ, p.SpanFt) : Trapeze(p, p.GroupZ, fallbackTop));
+                    frame = true;
+                }
+                if (!frameOnly) solids.AddRange(GroupClamp(p));
+            }
+            else if (p.Wall) solids.AddRange(WallBracket(p));
+            else if (p.Floor && p.Trapeze) solids.AddRange(FloorFrame(p, p.Base.Z - ChannelFt, p.SpanFt));
+            else if (p.Floor) solids.AddRange(FloorStand(p));
+            else if (p.Soffit) solids.AddRange(SoffitStrap(p));
             else if (p.Trapeze)
             {
                 // a channel under each tier (one tier unless runs are stacked), rods from the lowest up to the structure
-                var len = p.SpanFt + 2 * (ClearFt + Ft(50));
-                foreach (var t in new[] { p }.Concat(p.Tiers))
-                    solids.Add(Box(new XYZ(t.Base.X, t.Base.Y, t.Base.Z - ChannelFt), p.Along, p.Across, ChannelFt, len, ChannelFt));
-                var channelZ = p.Base.Z - ChannelFt;
                 fallbackTop = p.Tiers.Select(t => t.Bottom.Z + t.HeightFt).DefaultIfEmpty(p.Bottom.Z + p.HeightFt).Max() + Ft(300);
-                for (var i = 0; i < p.RodX.Length; i++)
-                {
-                    var top = (p.StructureZ.Length > i ? p.StructureZ[i] : null) ?? fallbackTop;
-                    var b = new XYZ(p.Base.X, p.Base.Y, channelZ) + p.Across * p.RodX[i];
-                    if (top - channelZ > RodFt) solids.Add(Rod(b, RodFt, top - channelZ));
-                }
+                solids.AddRange(Trapeze(p, p.Base.Z, fallbackTop));
             }
             else
             {
@@ -626,8 +852,85 @@ namespace KH.Revit.Supports
             ds.ApplicationId = "KH-Elec";
             ds.ApplicationDataId = "MEP support";
             ds.SetShape(solids);
-            ds.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p));
+            ds.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p, frame: frame));
             return ds.Id;
+        }
+
+        /// <summary>A channel (top at topZ) under each tier, rods from the lowest channel to the structure above.</summary>
+        static IEnumerable<Solid> Trapeze(SupportPoint p, double topZ, double fallbackTop)
+        {
+            var len = p.SpanFt + 2 * (ClearFt + Ft(50));
+            var lift = topZ - p.Base.Z;
+            foreach (var t in new[] { p }.Concat(p.Tiers))
+                yield return Box(new XYZ(t.Base.X, t.Base.Y, t.Base.Z + lift - ChannelFt), p.Along, p.Across, ChannelFt, len, ChannelFt);
+            var channelZ = topZ - ChannelFt;
+            for (var i = 0; i < p.RodX.Length; i++)
+            {
+                var top = (p.StructureZ.Length > i ? p.StructureZ[i] : null) ?? fallbackTop;
+                var b = new XYZ(p.Base.X, p.Base.Y, channelZ) + p.Across * p.RodX[i];
+                if (top - channelZ > RodFt) yield return Rod(b, RodFt, top - channelZ);
+            }
+        }
+
+        /// <summary>
+        /// A floor frame: a 41x41 beam with its underside at beamZ (pipes hang under it; trays / ducts sit on it),
+        /// two channel posts on 150 x 150 base plates.
+        /// </summary>
+        static IEnumerable<Solid> FloorFrame(SupportPoint p, double beamZ, double span)
+        {
+            var floor = p.FloorZ ?? beamZ - Ft(300);
+            var len = span + 2 * (ClearFt + Ft(50));
+            yield return Box(new XYZ(p.Base.X, p.Base.Y, beamZ), p.Along, p.Across, ChannelFt, len, ChannelFt);
+            var plate = Ft(10);
+            foreach (var x in new[] { -(span / 2 + ClearFt), span / 2 + ClearFt })
+            {
+                var b = new XYZ(p.Base.X, p.Base.Y, floor) + p.Across * x;
+                yield return Box(b, p.Along, p.Across, Ft(150), Ft(150), plate);
+                if (beamZ - floor - plate > Ft(5))
+                    yield return Box(new XYZ(b.X, b.Y, floor + plate), p.Along, p.Across, ChannelFt, ChannelFt, beamZ - floor - plate);
+            }
+        }
+
+        /// <summary>One pipe / conduit on the floor: a strap under it on a round post, base plate.</summary>
+        static IEnumerable<Solid> FloorStand(SupportPoint p)
+        {
+            var floor = p.FloorZ ?? p.Bottom.Z - Ft(300);
+            var strap = Ft(6);
+            var plate = Ft(10);
+            yield return Box(new XYZ(p.Bottom.X, p.Bottom.Y, p.Bottom.Z - strap), p.Along, p.Across, Ft(25), p.WidthFt + Ft(20), strap);
+            yield return Box(new XYZ(p.Bottom.X, p.Bottom.Y, floor), p.Along, p.Across, Ft(150), Ft(150), plate);
+            var post = p.Bottom.Z - strap - floor - plate;
+            if (post > Ft(5)) yield return Rod(new XYZ(p.Bottom.X, p.Bottom.Y, floor + plate), Ft(42), post);
+        }
+
+        /// <summary>A two-hole strap round a conduit, fixed to the soffit just above it.</summary>
+        static IEnumerable<Solid> SoffitStrap(SupportPoint p)
+        {
+            var t = Ft(2);
+            var soffit = p.StructureZ.Length > 0 && p.StructureZ[0].HasValue ? p.StructureZ[0].Value : p.Bottom.Z + p.HeightFt;
+            yield return Box(new XYZ(p.Bottom.X, p.Bottom.Y, p.Bottom.Z - t), p.Along, p.Across, Ft(20), p.WidthFt + 2 * t, t);
+            foreach (var side in new[] { -1, 1 })
+            {
+                var c = p.Bottom + p.Across * side * (p.WidthFt / 2 + t / 2);
+                yield return Box(new XYZ(c.X, c.Y, p.Bottom.Z - t), p.Along, p.Across, Ft(20), t, soffit - p.Bottom.Z + t);
+                var f = p.Bottom + p.Across * side * (p.WidthFt / 2 + t + Ft(15));
+                yield return Box(new XYZ(f.X, f.Y, soffit - t), p.Along, p.Across, Ft(20), Ft(30), t);
+            }
+        }
+
+        /// <summary>The clamp of a pipe of a group: on the shared channel (stud), or hung from the floor frame's beam (rod).</summary>
+        static IEnumerable<Solid> GroupClamp(SupportPoint p)
+        {
+            var g = p.Group;
+            var strap = Ft(6);
+            yield return Box(new XYZ(p.Bottom.X, p.Bottom.Y, p.Bottom.Z - strap), p.Along, p.Across, Ft(25), p.WidthFt + Ft(20), strap);
+            if (g.Floor)
+            {
+                var top = p.Bottom.Z + p.HeightFt;
+                if (g.GroupZ - top > Ft(5)) yield return Rod(new XYZ(p.Bottom.X, p.Bottom.Y, top), RodFt, g.GroupZ - top);
+            }
+            else if (p.Bottom.Z - strap - g.GroupZ > Ft(5))
+                yield return Rod(new XYZ(p.Bottom.X, p.Bottom.Y, g.GroupZ), RodFt, p.Bottom.Z - strap - g.GroupZ);
         }
 
         /// <summary>A 41x41 channel arm from the wall under the run, a wall plate and a diagonal strut.</summary>
@@ -672,19 +975,10 @@ namespace KH.Revit.Supports
             return GeometryCreationUtilities.CreateExtrusionGeometry(new List<CurveLoop> { loop }, XYZ.BasisZ, height);
         }
 
-        /// <summary>
-        /// The user's support family. Convention: origin at the centre of the top of the support bar (the underside
-        /// of the run), family X axis across the run. Width and rod length go to the named parameters when present.
-        /// </summary>
-        public static ElementId PlaceFamily(Document doc, HostPlan plan, SupportPoint p, FamilySymbol symbol,
-                                            string widthParam, string rodParam, ICollection<string> missing)
+        static FamilyInstance NewInstance(Document doc, HostPlan plan, FamilySymbol symbol, XYZ at, XYZ xDir)
         {
             if (!symbol.IsActive) { symbol.Activate(); doc.Regenerate(); }
             var level = (plan.Element as MEPCurve)?.ReferenceLevel;
-            // hangers / stands: origin under the run, family X across it; wall brackets: origin on the wall face,
-            // family X out of the wall towards the run
-            var at = p.Wall ? p.WallPoint : p.Base ?? p.Bottom;
-            var xDir = p.Wall ? p.WallOut : p.Across;
             var fi = level != null
                 ? doc.Create.NewFamilyInstance(at, symbol, level, StructuralType.NonStructural)
                 : doc.Create.NewFamilyInstance(at, symbol, StructuralType.NonStructural);
@@ -695,20 +989,57 @@ namespace KH.Revit.Supports
             var angle = Math.Atan2(x.X * xDir.Y - x.Y * xDir.X, x.X * xDir.X + x.Y * xDir.Y);
             if (Math.Abs(angle) > 1e-6)
                 ElementTransformUtils.RotateElement(doc, fi.Id, Line.CreateBound(at, at + XYZ.BasisZ), angle);
+            return fi;
+        }
+
+        /// <summary>
+        /// The user's support family. Convention: origin at the centre of the top of the support bar (the underside
+        /// of the run), family X axis across the run. Width and rod length go to the named parameters when present.
+        /// KH families set their own parameters by name. A group root: its shared support (trapeze / floor frame).
+        /// </summary>
+        public static ElementId PlaceFamily(Document doc, HostPlan plan, SupportPoint p, FamilySymbol symbol,
+                                            string widthParam, string rodParam, ICollection<string> missing)
+        {
             var mount = KhMount(symbol);
-            if (mount == "wall")
+            var frame = p.IsGroupRoot;
+            // hangers / stands: origin under the run, family X across it; wall brackets: origin on the wall face,
+            // family X out of the wall towards the run; a group: the centre of its shared support
+            var at = frame ? p.Base : p.Wall ? p.WallPoint : p.Base ?? p.Bottom;
+            var xDir = p.Wall && !frame ? p.WallOut : p.Across;
+            var fi = NewInstance(doc, plan, symbol, at, xDir);
+            if (mount == "wall" && !frame)
             {
-                SetIf(fi, "KH Arm Length", Ft(p.ArmMm));
-                SetIf(fi, "KH Width", p.WidthFt);
+                if (fi.LookupParameter("KH Wall Distance") != null)
+                {
+                    // a clamp on a wall: origin at the pipe (its bottom, or its axis), KH Wall Distance = wall face to the axis
+                    var axis = symbol.LookupParameter("KH Origin")?.AsString() == "pipe axis";
+                    var to = axis ? p.Center : new XYZ(p.Center.X, p.Center.Y, p.Bottom.Z);
+                    ElementTransformUtils.MoveElement(doc, fi.Id, to - at);
+                    SetIf(fi, "KH Wall Distance", p.WallGapFt + p.WidthFt / 2);
+                    SetIf(fi, "KH Service OD", p.WidthFt);
+                }
+                else
+                {
+                    SetIf(fi, "KH Arm Length", Ft(p.ArmMm));
+                    SetIf(fi, "KH Width", p.WidthFt);
+                }
             }
             else if (mount != null)
             {
                 // a KH family: its own parameters, by name; the ones the family does not have are skipped.
-                // Width = the span (all tiers of a stack); upper tiers: rod length 0 (the rods are the lowest tier's)
+                // Width = the span (all tiers of a stack, or every pipe of a group); upper tiers: rod length 0
                 SetIf(fi, "KH Width", p.SpanFt > 0 ? p.SpanFt : p.WidthFt);
                 SetIf(fi, "KH Height", p.HeightFt);
-                SetIf(fi, "KH Service OD", p.WidthFt);
-                if (mount == "floor") SetIf(fi, "KH Leg Height", Ft(p.LegMm ?? 300));
+                if (!frame) SetIf(fi, "KH Service OD", p.WidthFt);
+                if (mount == "floor" || mount == "floor_frame") SetIf(fi, "KH Leg Height", Ft(p.LegMm ?? 300));
+                else if (mount == "soffit")
+                {
+                    // the strap reaches the soffit: from the top of the clamp (its size) to the slab
+                    doc.Regenerate();
+                    var clamp = fi.LookupParameter("KH Clamp Size")?.AsDouble() ?? p.HeightFt;
+                    var soffit = p.StructureZ.Length > 0 && p.StructureZ[0].HasValue ? p.StructureZ[0].Value : p.Bottom.Z + p.HeightFt;
+                    SetIf(fi, "KH Soffit Gap", Math.Max(0, soffit - p.Bottom.Z - clamp));
+                }
                 else SetIf(fi, "KH Rod Length", Ft(p.RodMm ?? 300));
             }
             else
@@ -716,8 +1047,43 @@ namespace KH.Revit.Supports
                 Set(fi, widthParam, p.SpanFt > 0 ? p.SpanFt : p.WidthFt, missing);
                 if (p.RodMm.HasValue) Set(fi, rodParam, Ft(p.RodMm.Value), missing);
             }
-            fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p, mount == "floor"));
+            Product(doc, fi, symbol);
+            fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p, mount == "floor", frame));
             return fi.Id;
+        }
+
+        /// <summary>
+        /// The clamp of a pipe of a group, at the bottom of the pipe: on the shared channel (KH Stand Off = channel top
+        /// to the bottom of the pipe; an insulated clamp gets the bare OD and KH Insulation), or, under a floor frame, a
+        /// hanger from its beam (KH Rod Length = bottom of the pipe to the underside of the beam).
+        /// </summary>
+        public static ElementId PlaceClamp(Document doc, HostPlan plan, SupportPoint p, FamilySymbol symbol)
+        {
+            var g = p.Group;
+            var fi = NewInstance(doc, plan, symbol, p.Bottom, p.Across);
+            if (fi.LookupParameter("KH Insulation") != null)
+            {
+                SetIf(fi, "KH Service OD", p.OdFt);
+                SetIf(fi, "KH Insulation", p.InsFt);
+            }
+            else SetIf(fi, "KH Service OD", p.WidthFt);
+            if (g.Floor) SetIf(fi, "KH Rod Length", g.GroupZ - p.Bottom.Z);
+            else SetIf(fi, "KH Stand Off", Math.Max(0, p.Bottom.Z - g.GroupZ));
+            Product(doc, fi, symbol);
+            fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p));
+            return fi.Id;
+        }
+
+        /// <summary>KH Product: the catalogue item that fits (KH Service OD + 2 x KH Insulation).</summary>
+        static void Product(Document doc, FamilyInstance fi, FamilySymbol symbol)
+        {
+            var prm = fi.LookupParameter(FamilyBuilder.ProductParam);
+            var code = symbol.LookupParameter("KH Code")?.AsString();
+            if (prm == null || prm.IsReadOnly || code == null) return;
+            var od = fi.LookupParameter("KH Service OD")?.AsDouble() ?? 0;
+            od += 2 * (fi.LookupParameter("KH Insulation")?.AsDouble() ?? 0);
+            var name = FamilyBuilder.ProductFor(code, UnitUtils.ConvertFromInternalUnits(od, UnitTypeId.Millimeters));
+            if (name != null) prm.Set(name);
         }
 
         /// <summary>The KH Mount of a KH support family type (ceiling, floor, wall, ...), null for other families.</summary>

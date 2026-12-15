@@ -54,18 +54,1482 @@
    900,
    1000,
    1250
+  ],
+  "pipe_clamp": [
+   14.0,
+   19.0,
+   25.0,
+   30.0,
+   36.0,
+   43.0,
+   51.0,
+   58.0,
+   64.0,
+   67.0,
+   72.0,
+   80.0,
+   86.0,
+   92.0,
+   105.0,
+   112.0,
+   118.0,
+   130.0,
+   137.0,
+   142.0,
+   153.0,
+   166.0,
+   172.0,
+   183.0,
+   203.0,
+   212.0,
+   220.0,
+   228.0,
+   253.0,
+   296.0,
+   305.0,
+   318.0,
+   328.0,
+   355.0,
+   356.0,
+   372.0,
+   409.0,
+   462.0,
+   508.0
+  ],
+  "fch": [
+   23.0,
+   29.0,
+   36.0,
+   45.0,
+   52.0,
+   65.0,
+   75.0,
+   92.0,
+   116.0,
+   145.0,
+   171.0,
+   221.0,
+   275.0,
+   326.0
+  ],
+  "usp": [
+   21.0,
+   27.0,
+   33.0,
+   42.0,
+   48.0,
+   59.0,
+   65.0,
+   72.0,
+   76.0,
+   80.0,
+   84.0,
+   86.0,
+   89.0,
+   92.0,
+   98.0,
+   102.0,
+   106.0,
+   110.0,
+   114.0,
+   118.0,
+   122.0,
+   126.0,
+   134.0,
+   138.0,
+   141.0,
+   148.0,
+   152.0,
+   156.0,
+   160.0,
+   164.0,
+   168.0,
+   172.0,
+   177.0,
+   179.0,
+   183.0,
+   188.0,
+   191.0,
+   198.0,
+   202.0,
+   205.0,
+   210.0,
+   214.0,
+   218.0,
+   223.0,
+   232.0,
+   238.0,
+   241.0,
+   244.0,
+   251.0,
+   257.0,
+   264.0,
+   268.0,
+   272.0,
+   283.0,
+   291.0,
+   295.0,
+   298.0,
+   311.0,
+   318.0,
+   323.0,
+   337.0,
+   349.0,
+   355.0,
+   361.0,
+   369.0,
+   373.0,
+   387.0,
+   393.0,
+   399.0,
+   403.0,
+   405.0,
+   419.0,
+   423.0,
+   431.0,
+   444.0,
+   453.0,
+   456.0,
+   470.0,
+   473.0,
+   483.0,
+   495.0,
+   506.0,
+   521.0,
+   533.0,
+   536.0,
+   546.0,
+   566.0,
+   572.0,
+   584.0,
+   587.0,
+   608.0,
+   638.0,
+   647.0,
+   658.0,
+   673.0,
+   685.0,
+   709.0,
+   739.0
+  ],
+  "ub50": [
+   22.0,
+   27.0,
+   34.0,
+   43.0,
+   49.0,
+   61.0,
+   65.0,
+   74.0,
+   81.0,
+   89.0,
+   93.0,
+   102.0,
+   107.0,
+   115.0,
+   122.0,
+   125.0,
+   134.0,
+   142.0,
+   149.0,
+   157.0,
+   161.0,
+   169.0,
+   177.0,
+   184.0,
+   191.0,
+   199.0,
+   207.0,
+   211.0,
+   220.0,
+   224.0,
+   232.0,
+   239.0,
+   245.0,
+   252.0,
+   258.0,
+   265.0,
+   274.0,
+   284.0,
+   292.0,
+   299.0,
+   312.0,
+   324.0,
+   338.0,
+   350.0,
+   356.0,
+   362.0,
+   370.0,
+   374.0,
+   388.0,
+   394.0,
+   400.0,
+   407.0,
+   420.0,
+   424.0,
+   432.0,
+   445.0,
+   458.0,
+   471.0,
+   486.0,
+   496.0,
+   508.0,
+   522.0,
+   534.0,
+   546.0,
+   557.0,
+   572.0,
+   584.0,
+   610.0,
+   638.0,
+   648.0,
+   660.0,
+   674.0,
+   686.0,
+   710.0,
+   740.0
   ]
  },
  "defaults": {
   "tray": "CT-01",
   "duct": "DT-01",
   "duct_round": "DT-05",
-  "pipe": "PP-01",
+  "pipe": "PP-02",
   "conduit": "CN-03",
   "tray_wall": "CT-02",
   "duct_wall": "DT-06",
-  "pipe_wall": "PP-05",
-  "conduit_wall": "PP-05"
+  "pipe_wall": "PP-17",
+  "pipe_wall_small": "PP-18",
+  "conduit_wall": "PP-18",
+  "conduit_soffit": "CN-07",
+  "pipe_group": "PP-04",
+  "pipe_clamp": "PP-13",
+  "pipe_clamp_insulated": "PP-15",
+  "tray_floor": "CT-05",
+  "duct_floor": "DT-07",
+  "pipe_floor": "PP-09",
+  "conduit_floor": "PP-09",
+  "pipe_floor_group": "PP-16"
+ },
+ "key_mounts": {
+  "tray": [
+   "ceiling",
+   "floor"
+  ],
+  "duct": [
+   "ceiling",
+   "floor"
+  ],
+  "duct_round": [
+   "ceiling",
+   "floor"
+  ],
+  "pipe": [
+   "ceiling",
+   "floor"
+  ],
+  "conduit": [
+   "ceiling",
+   "floor"
+  ],
+  "tray_wall": [
+   "wall"
+  ],
+  "duct_wall": [
+   "wall"
+  ],
+  "pipe_wall": [
+   "wall"
+  ],
+  "pipe_wall_small": [
+   "wall"
+  ],
+  "conduit_wall": [
+   "wall"
+  ],
+  "conduit_soffit": [
+   "soffit"
+  ],
+  "pipe_group": [
+   "ceiling"
+  ],
+  "pipe_clamp": [
+   "channel"
+  ],
+  "pipe_clamp_insulated": [
+   "channel"
+  ],
+  "tray_floor": [
+   "floor"
+  ],
+  "duct_floor": [
+   "floor"
+  ],
+  "pipe_floor": [
+   "floor"
+  ],
+  "conduit_floor": [
+   "floor"
+  ],
+  "pipe_floor_group": [
+   "floor_frame"
+  ]
+ },
+ "products": {
+  "FRSR": {
+   "source": "fischer System Catalogue 2023 p. 140-141 / 150-151",
+   "fit": "range",
+   "items": [
+    [
+     "fischer FRSR 11-14 M8",
+     11.0,
+     14.0
+    ],
+    [
+     "fischer FRSR 15-19M8",
+     15.0,
+     19.0
+    ],
+    [
+     "fischer FRSR 20-25 M8",
+     20.0,
+     25.0
+    ],
+    [
+     "fischer FRSR 26-30 M8",
+     26.0,
+     30.0
+    ],
+    [
+     "fischer FRSR 32-36 M8",
+     32.0,
+     36.0
+    ],
+    [
+     "fischer FRSR 38-43 M8",
+     38.0,
+     43.0
+    ],
+    [
+     "fischer FRSR 47-51 M8",
+     47.0,
+     51.0
+    ],
+    [
+     "fischer FRSR 53-58 M8",
+     53.0,
+     58.0
+    ],
+    [
+     "fischer FRSR 60-64 M8",
+     60.0,
+     64.0
+    ],
+    [
+     "fischer FRSR 63-67 M8",
+     63.0,
+     67.0
+    ],
+    [
+     "fischer FRSR 68-72 M8",
+     68.0,
+     72.0
+    ],
+    [
+     "fischer FRSR 75-80 M8 / M10",
+     75.0,
+     80.0
+    ],
+    [
+     "fischer FRSR 81-86 M8 / M10",
+     81.0,
+     86.0
+    ],
+    [
+     "fischer FRSR 87-92 M8 / M10",
+     87.0,
+     92.0
+    ],
+    [
+     "fischer FRSR 99-105 M8 / M10",
+     99.0,
+     105.0
+    ],
+    [
+     "fischer FRSR 107-112 M8 / M10",
+     107.0,
+     112.0
+    ],
+    [
+     "fischer FRSR 113-118 M8 / M10",
+     113.0,
+     118.0
+    ],
+    [
+     "fischer FRSR 125-130 M8 / M10",
+     125.0,
+     130.0
+    ],
+    [
+     "fischer FRSR 131-137 M8 / M10",
+     131.0,
+     137.0
+    ],
+    [
+     "fischer FRSR 138-142 M8 / M10",
+     138.0,
+     142.0
+    ],
+    [
+     "fischer FRSR 148-153 M8 / M10",
+     148.0,
+     153.0
+    ],
+    [
+     "fischer FRSR 159-166 M8 / M10",
+     159.0,
+     166.0
+    ],
+    [
+     "fischer FRSR 168-172 M8/M10",
+     168.0,
+     172.0
+    ],
+    [
+     "fischer FRSR 175-183 M8 / M10",
+     175.0,
+     183.0
+    ],
+    [
+     "fischer FRSR 193-203 M8 / M10",
+     193.0,
+     203.0
+    ],
+    [
+     "fischer FRSR 200-212 M8 / M10",
+     200.0,
+     212.0
+    ],
+    [
+     "fischer FRSR 215-220 M8 / M10",
+     215.0,
+     220.0
+    ],
+    [
+     "fischer FRSR 223-228 M8 / M10",
+     223.0,
+     228.0
+    ],
+    [
+     "fischer FRSR 249-253 M8 / M10",
+     249.0,
+     253.0
+    ],
+    [
+     "fischer FRSR 292-296 M8 / M10",
+     292.0,
+     296.0
+    ],
+    [
+     "fischer FRSR 300-305 M8 / M10",
+     300.0,
+     305.0
+    ],
+    [
+     "fischer FRSR 313-318 M8 / M10",
+     313.0,
+     318.0
+    ],
+    [
+     "fischer FRSR 320-328 M8 / M10",
+     320.0,
+     328.0
+    ],
+    [
+     "fischer FRSR 350-355 M8 / M10",
+     350.0,
+     355.0
+    ],
+    [
+     "fischer FRSM 348 - 356 M16",
+     348.0,
+     356.0
+    ],
+    [
+     "fischer FRSM 364 - 372 M16",
+     364.0,
+     372.0
+    ],
+    [
+     "fischer FRSM 400 - 409 M16",
+     400.0,
+     409.0
+    ],
+    [
+     "fischer FRSM 454 - 462 M16",
+     454.0,
+     462.0
+    ],
+    [
+     "fischer FRSM 500 - 508 M16",
+     500.0,
+     508.0
+    ]
+   ]
+  },
+  "FCH": {
+   "source": "fischer System Catalogue 2023 p. 154-155",
+   "fit": "range",
+   "items": [
+    [
+     "fischer FCH 1/2”",
+     19.0,
+     23.0
+    ],
+    [
+     "fischer FCH 3/4”",
+     25.0,
+     29.0
+    ],
+    [
+     "fischer FCH 1",
+     33.0,
+     36.0
+    ],
+    [
+     "fischer FCH 1-1/4”",
+     40.0,
+     45.0
+    ],
+    [
+     "fischer FCH 1-1/2”",
+     47.0,
+     52.0
+    ],
+    [
+     "fischer FCH 2”",
+     60.0,
+     65.0
+    ],
+    [
+     "fischer FCH 2-1/2”",
+     71.0,
+     75.0
+    ],
+    [
+     "fischer FCH 3”",
+     87.0,
+     92.0
+    ],
+    [
+     "fischer FCH 4”",
+     110.0,
+     116.0
+    ],
+    [
+     "fischer FCH 5”",
+     138.0,
+     145.0
+    ],
+    [
+     "fischer FCH 6”",
+     165.0,
+     171.0
+    ],
+    [
+     "fischer FCH 8”",
+     217.0,
+     221.0
+    ],
+    [
+     "fischer FCH 10”",
+     271.0,
+     275.0
+    ],
+    [
+     "fischer FCH 12”",
+     321.0,
+     326.0
+    ]
+   ]
+  },
+  "USP": {
+   "source": "fischer System Catalogue 2023 p. 162-163",
+   "fit": "next",
+   "items": [
+    [
+     "fischer U-STRAP 21",
+     21.0,
+     21.0
+    ],
+    [
+     "fischer U-STRAP 27",
+     27.0,
+     27.0
+    ],
+    [
+     "fischer U-STRAP 33",
+     33.0,
+     33.0
+    ],
+    [
+     "fischer U-STRAP 42",
+     42.0,
+     42.0
+    ],
+    [
+     "fischer U-STRAP 48",
+     48.0,
+     48.0
+    ],
+    [
+     "fischer U-STRAP 59",
+     59.0,
+     59.0
+    ],
+    [
+     "fischer U-STRAP 65",
+     65.0,
+     65.0
+    ],
+    [
+     "fischer U-STRAP 72",
+     72.0,
+     72.0
+    ],
+    [
+     "fischer U-STRAP 76",
+     76.0,
+     76.0
+    ],
+    [
+     "fischer U-STRAP 80",
+     80.0,
+     80.0
+    ],
+    [
+     "fischer U-STRAP 84",
+     84.0,
+     84.0
+    ],
+    [
+     "fischer U-STRAP 86",
+     86.0,
+     86.0
+    ],
+    [
+     "fischer U-STRAP 89",
+     89.0,
+     89.0
+    ],
+    [
+     "fischer U-STRAP 92",
+     92.0,
+     92.0
+    ],
+    [
+     "fischer U-STRAP 98",
+     98.0,
+     98.0
+    ],
+    [
+     "fischer U-STRAP 102",
+     102.0,
+     102.0
+    ],
+    [
+     "fischer U-STRAP 106",
+     106.0,
+     106.0
+    ],
+    [
+     "fischer U-STRAP 110",
+     110.0,
+     110.0
+    ],
+    [
+     "fischer U-STRAP 114",
+     114.0,
+     114.0
+    ],
+    [
+     "fischer U-STRAP 118",
+     118.0,
+     118.0
+    ],
+    [
+     "fischer U-STRAP 122",
+     122.0,
+     122.0
+    ],
+    [
+     "fischer U-STRAP 126",
+     126.0,
+     126.0
+    ],
+    [
+     "fischer U-STRAP 134",
+     134.0,
+     134.0
+    ],
+    [
+     "fischer U-STRAP 138",
+     138.0,
+     138.0
+    ],
+    [
+     "fischer U-STRAP 141",
+     141.0,
+     141.0
+    ],
+    [
+     "fischer U-STRAP 148",
+     148.0,
+     148.0
+    ],
+    [
+     "fischer U-STRAP 152",
+     152.0,
+     152.0
+    ],
+    [
+     "fischer U-STRAP 156",
+     156.0,
+     156.0
+    ],
+    [
+     "fischer U-STRAP 160",
+     160.0,
+     160.0
+    ],
+    [
+     "fischer U-STRAP 164",
+     164.0,
+     164.0
+    ],
+    [
+     "fischer U-STRAP 168",
+     168.0,
+     168.0
+    ],
+    [
+     "fischer U-STRAP 172",
+     172.0,
+     172.0
+    ],
+    [
+     "fischer U-STRAP 177",
+     177.0,
+     177.0
+    ],
+    [
+     "fischer U-STRAP 179",
+     179.0,
+     179.0
+    ],
+    [
+     "fischer U-STRAP 183",
+     183.0,
+     183.0
+    ],
+    [
+     "fischer U-STRAP 188",
+     188.0,
+     188.0
+    ],
+    [
+     "fischer U-STRAP 191",
+     191.0,
+     191.0
+    ],
+    [
+     "fischer U-STRAP 198",
+     198.0,
+     198.0
+    ],
+    [
+     "fischer U-STRAP 202",
+     202.0,
+     202.0
+    ],
+    [
+     "fischer U-STRAP 205",
+     205.0,
+     205.0
+    ],
+    [
+     "fischer U-STRAP 210",
+     210.0,
+     210.0
+    ],
+    [
+     "fischer U-STRAP 214",
+     214.0,
+     214.0
+    ],
+    [
+     "fischer U-STRAP 218",
+     218.0,
+     218.0
+    ],
+    [
+     "fischer U-STRAP 223",
+     223.0,
+     223.0
+    ],
+    [
+     "fischer U-STRAP 232",
+     232.0,
+     232.0
+    ],
+    [
+     "fischer U-STRAP 238",
+     238.0,
+     238.0
+    ],
+    [
+     "fischer U-STRAP 241",
+     241.0,
+     241.0
+    ],
+    [
+     "fischer U-STRAP 244",
+     244.0,
+     244.0
+    ],
+    [
+     "fischer U-STRAP 251",
+     251.0,
+     251.0
+    ],
+    [
+     "fischer U-STRAP 257",
+     257.0,
+     257.0
+    ],
+    [
+     "fischer U-STRAP 264",
+     264.0,
+     264.0
+    ],
+    [
+     "fischer U-STRAP 268",
+     268.0,
+     268.0
+    ],
+    [
+     "fischer U-STRAP 272",
+     272.0,
+     272.0
+    ],
+    [
+     "fischer U-STRAP 283",
+     283.0,
+     283.0
+    ],
+    [
+     "fischer U-STRAP 291",
+     291.0,
+     291.0
+    ],
+    [
+     "fischer U-STRAP 295",
+     295.0,
+     295.0
+    ],
+    [
+     "fischer U-STRAP 298",
+     298.0,
+     298.0
+    ],
+    [
+     "fischer U-STRAP 311",
+     311.0,
+     311.0
+    ],
+    [
+     "fischer U-STRAP 318",
+     318.0,
+     318.0
+    ],
+    [
+     "fischer U-STRAP 323",
+     323.0,
+     323.0
+    ],
+    [
+     "fischer U-STRAP 337",
+     337.0,
+     337.0
+    ],
+    [
+     "fischer U-STRAP 349",
+     349.0,
+     349.0
+    ],
+    [
+     "fischer U-STRAP 355",
+     355.0,
+     355.0
+    ],
+    [
+     "fischer U-STRAP 361",
+     361.0,
+     361.0
+    ],
+    [
+     "fischer U-STRAP369",
+     369.0,
+     369.0
+    ],
+    [
+     "fischer U-STRAP 373",
+     373.0,
+     373.0
+    ],
+    [
+     "fischer U-STRAP 387",
+     387.0,
+     387.0
+    ],
+    [
+     "fischer U-STRAP 393",
+     393.0,
+     393.0
+    ],
+    [
+     "fischer U-STRAP 399",
+     399.0,
+     399.0
+    ],
+    [
+     "fischer U-STRAP 403",
+     403.0,
+     403.0
+    ],
+    [
+     "fischer U-STRAP 405",
+     405.0,
+     405.0
+    ],
+    [
+     "fischer U-STRAP 419",
+     419.0,
+     419.0
+    ],
+    [
+     "fischer U-STRAP 423",
+     423.0,
+     423.0
+    ],
+    [
+     "fischer U-STRAP 431",
+     431.0,
+     431.0
+    ],
+    [
+     "fischer U-STRAP 444",
+     444.0,
+     444.0
+    ],
+    [
+     "fischer U-STRAP 453",
+     453.0,
+     453.0
+    ],
+    [
+     "fischer U-STRAP 456",
+     456.0,
+     456.0
+    ],
+    [
+     "fischer U-STRAP 470",
+     470.0,
+     470.0
+    ],
+    [
+     "fischer U-STRAP 473",
+     473.0,
+     473.0
+    ],
+    [
+     "fischer U-STRAP 483",
+     483.0,
+     483.0
+    ],
+    [
+     "fischer U-STRAP 495",
+     495.0,
+     495.0
+    ],
+    [
+     "fischer U-STRAP 506",
+     506.0,
+     506.0
+    ],
+    [
+     "fischer U-STRAP 521",
+     521.0,
+     521.0
+    ],
+    [
+     "fischer U-STRAP 533",
+     533.0,
+     533.0
+    ],
+    [
+     "fischer U-STRAP 536",
+     536.0,
+     536.0
+    ],
+    [
+     "fischer U-STRAP 546",
+     546.0,
+     546.0
+    ],
+    [
+     "fischer U-STRAP 566",
+     566.0,
+     566.0
+    ],
+    [
+     "fischer U-STRAP 572",
+     572.0,
+     572.0
+    ],
+    [
+     "fischer U-STRAP 584",
+     584.0,
+     584.0
+    ],
+    [
+     "fischer U-STRAP 587",
+     587.0,
+     587.0
+    ],
+    [
+     "fischer U-STRAP 608",
+     608.0,
+     608.0
+    ],
+    [
+     "fischer U-STRAP 638",
+     638.0,
+     638.0
+    ],
+    [
+     "fischer U-STRAP 647",
+     647.0,
+     647.0
+    ],
+    [
+     "fischer U-STRAP 658",
+     658.0,
+     658.0
+    ],
+    [
+     "fischer U-STRAP 673",
+     673.0,
+     673.0
+    ],
+    [
+     "fischer U-STRAP 685",
+     685.0,
+     685.0
+    ],
+    [
+     "fischer U-STRAP 709",
+     709.0,
+     709.0
+    ],
+    [
+     "fischer U-STRAP 739",
+     739.0,
+     739.0
+    ]
+   ]
+  },
+  "UB50": {
+   "source": "fischer System Catalogue 2023 p. 157-158",
+   "fit": "next",
+   "items": [
+    [
+     "fischer U-bolt UB5022",
+     22.0,
+     22.0
+    ],
+    [
+     "fischer U-bolt UB5027",
+     27.0,
+     27.0
+    ],
+    [
+     "fischer U-bolt UB5034",
+     34.0,
+     34.0
+    ],
+    [
+     "fischer U-bolt UB5043",
+     43.0,
+     43.0
+    ],
+    [
+     "fischer U-bolt UB5049",
+     49.0,
+     49.0
+    ],
+    [
+     "fischer U-bolt UB5061",
+     61.0,
+     61.0
+    ],
+    [
+     "fischer U-bolt UB5065",
+     65.0,
+     65.0
+    ],
+    [
+     "fischer U-bolt UB5074",
+     74.0,
+     74.0
+    ],
+    [
+     "fischer U-bolt UB5081",
+     81.0,
+     81.0
+    ],
+    [
+     "fischer U-bolt UB5089",
+     89.0,
+     89.0
+    ],
+    [
+     "fischer U-bolt UB5093",
+     93.0,
+     93.0
+    ],
+    [
+     "fischer U-bolt UB50102",
+     102.0,
+     102.0
+    ],
+    [
+     "fischer U-bolt UB50107",
+     107.0,
+     107.0
+    ],
+    [
+     "fischer U-bolt UB50115",
+     115.0,
+     115.0
+    ],
+    [
+     "fischer U-bolt UB50122",
+     122.0,
+     122.0
+    ],
+    [
+     "fischer U-bolt UB50125",
+     125.0,
+     125.0
+    ],
+    [
+     "fischer U-bolt UB50134",
+     134.0,
+     134.0
+    ],
+    [
+     "fischer U-bolt UB50142",
+     142.0,
+     142.0
+    ],
+    [
+     "fischer U-bolt UB50149",
+     149.0,
+     149.0
+    ],
+    [
+     "fischer U-bolt UB50157",
+     157.0,
+     157.0
+    ],
+    [
+     "fischer U-bolt UB50161",
+     161.0,
+     161.0
+    ],
+    [
+     "fischer U-bolt UB50169",
+     169.0,
+     169.0
+    ],
+    [
+     "fischer U-bolt UB50177",
+     177.0,
+     177.0
+    ],
+    [
+     "fischer U-bolt UB50184",
+     184.0,
+     184.0
+    ],
+    [
+     "fischer U-bolt UB50191",
+     191.0,
+     191.0
+    ],
+    [
+     "fischer U-bolt UB50199",
+     199.0,
+     199.0
+    ],
+    [
+     "fischer U-bolt UB50207",
+     207.0,
+     207.0
+    ],
+    [
+     "fischer U-bolt UB50211",
+     211.0,
+     211.0
+    ],
+    [
+     "fischer U-bolt UB50220",
+     220.0,
+     220.0
+    ],
+    [
+     "fischer U-bolt UB50224",
+     224.0,
+     224.0
+    ],
+    [
+     "fischer U-bolt UB50232",
+     232.0,
+     232.0
+    ],
+    [
+     "fischer U-bolt UB50239",
+     239.0,
+     239.0
+    ],
+    [
+     "fischer U-bolt UB50245",
+     245.0,
+     245.0
+    ],
+    [
+     "fischer U-bolt UB50252",
+     252.0,
+     252.0
+    ],
+    [
+     "fischer U-bolt UB50258",
+     258.0,
+     258.0
+    ],
+    [
+     "fischer U-bolt UB50265",
+     265.0,
+     265.0
+    ],
+    [
+     "fischer U-bolt UB50274",
+     274.0,
+     274.0
+    ],
+    [
+     "fischer U-bolt UB50284",
+     284.0,
+     284.0
+    ],
+    [
+     "fischer U-bolt UB50292",
+     292.0,
+     292.0
+    ],
+    [
+     "fischer U-bolt UB50299",
+     299.0,
+     299.0
+    ],
+    [
+     "fischer U-bolt UB50312",
+     312.0,
+     312.0
+    ],
+    [
+     "fischer U-bolt UB50324",
+     324.0,
+     324.0
+    ],
+    [
+     "fischer U-bolt UB50338",
+     338.0,
+     338.0
+    ],
+    [
+     "fischer U-bolt UB50350",
+     350.0,
+     350.0
+    ],
+    [
+     "fischer U-bolt UB50356",
+     356.0,
+     356.0
+    ],
+    [
+     "fischer U-bolt UB50362",
+     362.0,
+     362.0
+    ],
+    [
+     "fischer U-bolt UB50370",
+     370.0,
+     370.0
+    ],
+    [
+     "fischer U-bolt UB50374",
+     374.0,
+     374.0
+    ],
+    [
+     "fischer U-bolt UB50388",
+     388.0,
+     388.0
+    ],
+    [
+     "fischer U-bolt UB50394",
+     394.0,
+     394.0
+    ],
+    [
+     "fischer U-bolt UB50400",
+     400.0,
+     400.0
+    ],
+    [
+     "fischer U-bolt UB50407",
+     407.0,
+     407.0
+    ],
+    [
+     "fischer U-bolt UB50420",
+     420.0,
+     420.0
+    ],
+    [
+     "fischer U-bolt UB50424",
+     424.0,
+     424.0
+    ],
+    [
+     "fischer U-bolt UB50432",
+     432.0,
+     432.0
+    ],
+    [
+     "fischer U-bolt UB50445",
+     445.0,
+     445.0
+    ],
+    [
+     "fischer U-bolt UB50458",
+     458.0,
+     458.0
+    ],
+    [
+     "fischer U-bolt UB50471",
+     471.0,
+     471.0
+    ],
+    [
+     "fischer U-bolt UB50486",
+     486.0,
+     486.0
+    ],
+    [
+     "fischer U-bolt UB50496",
+     496.0,
+     496.0
+    ],
+    [
+     "fischer U-bolt UB50508",
+     508.0,
+     508.0
+    ],
+    [
+     "fischer U-bolt UB50522",
+     522.0,
+     522.0
+    ],
+    [
+     "fischer U-bolt UB50534",
+     534.0,
+     534.0
+    ],
+    [
+     "fischer U-bolt UB50546",
+     546.0,
+     546.0
+    ],
+    [
+     "fischer U-bolt UB50557",
+     557.0,
+     557.0
+    ],
+    [
+     "fischer U-bolt UB50572",
+     572.0,
+     572.0
+    ],
+    [
+     "fischer U-bolt UB50584",
+     584.0,
+     584.0
+    ],
+    [
+     "fischer U-bolt UB50610",
+     610.0,
+     610.0
+    ],
+    [
+     "fischer U-bolt UB50638",
+     638.0,
+     638.0
+    ],
+    [
+     "fischer U-bolt UB50648",
+     648.0,
+     648.0
+    ],
+    [
+     "fischer U-bolt UB50660",
+     660.0,
+     660.0
+    ],
+    [
+     "fischer U-bolt UB50674",
+     674.0,
+     674.0
+    ],
+    [
+     "fischer U-bolt UB50686",
+     686.0,
+     686.0
+    ],
+    [
+     "fischer U-bolt UB50710",
+     710.0,
+     710.0
+    ],
+    [
+     "fischer U-bolt UB50740",
+     740.0,
+     740.0
+    ]
+   ]
+  }
  },
  "families": [
   {
@@ -1005,7 +2469,7 @@
     "pipe"
    ],
    "mount": "ceiling",
-   "description": "Clevis around the pipe on one M10 rod.",
+   "description": "Clevis around the pipe on one rod (fischer FCH sizes, p. 154).",
    "params": {
     "KH Service OD": 88.9,
     "KH Rod Length": 500
@@ -1102,8 +2566,9 @@
    ],
    "clamp": {
     "source": "KH Service OD",
-    "list": "pipe"
+    "list": "fch"
    },
+   "product": "FCH",
    "texts": {
     "KH Rod Size": "M10",
     "KH Channel": "41x41"
@@ -1118,7 +2583,7 @@
     "pipe"
    ],
    "mount": "ceiling",
-   "description": "Split ring clamp on one M10 rod.",
+   "description": "Two-screw clamp with EPDM lining (fischer FRSR / FRSM sizes, p. 140 / 150) on one rod, welded nut on top.",
    "params": {
     "KH Service OD": 88.9,
     "KH Rod Length": 500
@@ -1128,20 +2593,33 @@
      "shape": "ring",
      "axis": "y",
      "part": "full",
-     "t": 5,
+     "t": 3,
      "gap": 0,
      "z0": 0,
      "y": [
-      "-15",
-      "15"
+      "-10",
+      "10"
+     ],
+     "mat": "rubber"
+    },
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "full",
+     "t": 2,
+     "gap": 3,
+     "z0": 0,
+     "y": [
+      "-10",
+      "10"
      ],
      "mat": "steel"
     },
     {
      "shape": "box",
      "x": [
-      "KH Clamp Size / 2 + 5 mm",
-      "KH Clamp Size / 2 + 17 mm"
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 22 mm"
      ],
      "y": [
       "-10",
@@ -1149,7 +2627,71 @@
      ],
      "z": [
       "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 - 1 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 22 mm)",
+      "-(KH Clamp Size / 2 + 4 mm)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 - 1 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 22 mm"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 + 1 mm",
       "KH Clamp Size / 2 + 4 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 22 mm)",
+      "-(KH Clamp Size / 2 + 4 mm)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 + 1 mm",
+      "KH Clamp Size / 2 + 4 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 9 mm",
+      "KH Clamp Size / 2 + 17 mm"
+     ],
+     "y": [
+      "-4",
+      "4"
+     ],
+     "z": [
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 9 mm"
      ],
      "mat": "fixing"
     },
@@ -1157,15 +2699,15 @@
      "shape": "box",
      "x": [
       "-(KH Clamp Size / 2 + 17 mm)",
-      "-(KH Clamp Size / 2 + 5 mm)"
+      "-(KH Clamp Size / 2 + 9 mm)"
      ],
      "y": [
-      "-10",
-      "10"
+      "-4",
+      "4"
      ],
      "z": [
-      "KH Clamp Size / 2 - 4 mm",
-      "KH Clamp Size / 2 + 4 mm"
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 9 mm"
      ],
      "mat": "fixing"
     },
@@ -1181,7 +2723,7 @@
      ],
      "z": [
       "KH Clamp Size + 5 mm",
-      "KH Clamp Size + 15 mm"
+      "KH Clamp Size + 20 mm"
      ],
      "mat": "fixing"
     },
@@ -1190,8 +2732,8 @@
      "x": "0",
      "y": "0",
      "z": [
-      "KH Clamp Size + 15 mm",
-      "if(KH Rod Length > KH Clamp Size + 15 mm + 20 mm, KH Rod Length, KH Clamp Size + 15 mm + 20 mm)"
+      "KH Clamp Size + 20 mm",
+      "if(KH Rod Length > KH Clamp Size + 20 mm + 20 mm, KH Rod Length, KH Clamp Size + 20 mm + 20 mm)"
      ],
      "d": 10,
      "mat": "steel"
@@ -1199,8 +2741,9 @@
    ],
    "clamp": {
     "source": "KH Service OD",
-    "list": "pipe"
+    "list": "pipe_clamp"
    },
+   "product": "FRSR",
    "texts": {
     "KH Rod Size": "M10",
     "KH Channel": "41x41"
@@ -1729,96 +3272,278 @@
    "title": "Adjustable Floor Stand",
    "group": "Pipe",
    "systems": [
-    "pipe"
+    "pipe",
+    "conduit"
    ],
    "mount": "floor",
-   "description": "Floor stand frame under the pipe.",
+   "description": "One pipe on the floor or roof: lined clamp on an M12 adjusting stud, tube post, 150 x 150 base plate with 4 anchors. KH Leg Height = floor to the bottom of the pipe (BOP). Clamp: fischer FRSR sizes; post and plate schematic (not in the catalogue).",
    "params": {
     "KH Service OD": 88.9,
     "KH Leg Height": 400
    },
    "parts": [
     {
-     "shape": "box",
-     "x": [
-      "-(KH Service OD / 2 + 150 mm)",
-      "KH Service OD / 2 + 150 mm"
-     ],
+     "shape": "ring",
+     "axis": "y",
+     "part": "full",
+     "t": 3,
+     "gap": 0,
+     "z0": 0,
      "y": [
-      "-20.5",
-      "20.5"
+      "-10",
+      "10"
      ],
-     "z": [
-      "-41",
-      "0"
+     "mat": "rubber"
+    },
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "full",
+     "t": 2,
+     "gap": 3,
+     "z0": 0,
+     "y": [
+      "-10",
+      "10"
      ],
      "mat": "steel"
     },
     {
      "shape": "box",
      "x": [
-      "KH Service OD / 2 + 109.5 mm",
-      "KH Service OD / 2 + 150.5 mm"
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 22 mm"
      ],
      "y": [
-      "-20.5",
-      "20.5"
+      "-10",
+      "10"
      ],
      "z": [
-      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
-      "-41"
+      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 - 1 mm"
      ],
      "mat": "steel"
     },
     {
      "shape": "box",
      "x": [
-      "-(KH Service OD / 2 + 150.5 mm)",
-      "-(KH Service OD / 2 + 109.5 mm)"
+      "-(KH Clamp Size / 2 + 22 mm)",
+      "-(KH Clamp Size / 2 + 4 mm)"
      ],
      "y": [
-      "-20.5",
-      "20.5"
+      "-10",
+      "10"
      ],
      "z": [
-      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
-      "-41"
+      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 - 1 mm"
      ],
      "mat": "steel"
     },
     {
      "shape": "box",
      "x": [
-      "KH Service OD / 2 + 80 mm",
-      "KH Service OD / 2 + 180 mm"
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 22 mm"
      ],
      "y": [
-      "-50",
-      "50"
+      "-10",
+      "10"
      ],
      "z": [
-      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
-      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+      "KH Clamp Size / 2 + 1 mm",
+      "KH Clamp Size / 2 + 4 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 22 mm)",
+      "-(KH Clamp Size / 2 + 4 mm)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 + 1 mm",
+      "KH Clamp Size / 2 + 4 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 9 mm",
+      "KH Clamp Size / 2 + 17 mm"
+     ],
+     "y": [
+      "-4",
+      "4"
+     ],
+     "z": [
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 9 mm"
      ],
      "mat": "fixing"
     },
     {
      "shape": "box",
      "x": [
-      "-(KH Service OD / 2 + 180 mm)",
-      "-(KH Service OD / 2 + 80 mm)"
+      "-(KH Clamp Size / 2 + 17 mm)",
+      "-(KH Clamp Size / 2 + 9 mm)"
      ],
      "y": [
-      "-50",
-      "50"
+      "-4",
+      "4"
+     ],
+     "z": [
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 9 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-8",
+      "8"
+     ],
+     "y": [
+      "-8",
+      "8"
+     ],
+     "z": [
+      "-20",
+      "-5"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
+     "z": [
+      "-60",
+      "-20"
+     ],
+     "d": 12,
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-11",
+      "11"
+     ],
+     "y": [
+      "-11",
+      "11"
+     ],
+     "z": [
+      "-68",
+      "-60"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)",
+      "-60"
+     ],
+     "d": 42,
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-75",
+      "75"
+     ],
+     "y": [
+      "-75",
+      "75"
      ],
      "z": [
       "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
       "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "50",
+      "62"
+     ],
+     "y": [
+      "50",
+      "62"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(KH Leg Height - 15 mm)"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-62",
+      "-50"
+     ],
+     "y": [
+      "50",
+      "62"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(KH Leg Height - 15 mm)"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "50",
+      "62"
+     ],
+     "y": [
+      "-62",
+      "-50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(KH Leg Height - 15 mm)"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-62",
+      "-50"
+     ],
+     "y": [
+      "-62",
+      "-50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(KH Leg Height - 15 mm)"
      ],
      "mat": "fixing"
     }
    ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "pipe_clamp"
+   },
+   "product": "FRSR",
    "texts": {
     "KH Rod Size": "M10",
     "KH Channel": "41x41"
@@ -2106,6 +3831,1008 @@
    "texts": {
     "KH Rod Size": "M10",
     "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-13",
+   "name": "KH_PP_13_Channel_Pipe_Clamp",
+   "title": "Channel Pipe Clamp",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "channel",
+   "description": "Lined clamp (fischer FRSR) on a stud into the channel of a shared trapeze (origin at the bottom of the pipe; KH Stand Off = channel top to the bottom of the pipe).",
+   "params": {
+    "KH Service OD": 88.9,
+    "KH Stand Off": 50
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "full",
+     "t": 3,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-10",
+      "10"
+     ],
+     "mat": "rubber"
+    },
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "full",
+     "t": 2,
+     "gap": 3,
+     "z0": 0,
+     "y": [
+      "-10",
+      "10"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 22 mm"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 - 1 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 22 mm)",
+      "-(KH Clamp Size / 2 + 4 mm)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 - 1 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 22 mm"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 + 1 mm",
+      "KH Clamp Size / 2 + 4 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 22 mm)",
+      "-(KH Clamp Size / 2 + 4 mm)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 + 1 mm",
+      "KH Clamp Size / 2 + 4 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 9 mm",
+      "KH Clamp Size / 2 + 17 mm"
+     ],
+     "y": [
+      "-4",
+      "4"
+     ],
+     "z": [
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 9 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 17 mm)",
+      "-(KH Clamp Size / 2 + 9 mm)"
+     ],
+     "y": [
+      "-4",
+      "4"
+     ],
+     "z": [
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 9 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-8",
+      "8"
+     ],
+     "y": [
+      "-8",
+      "8"
+     ],
+     "z": [
+      "-20",
+      "-5"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
+     "z": [
+      "-(if(KH Stand Off > 30 mm, KH Stand Off, 30 mm))",
+      "-20"
+     ],
+     "d": 10,
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-12",
+      "12"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Stand Off > 30 mm, KH Stand Off, 30 mm))",
+      "-(if(KH Stand Off > 30 mm, KH Stand Off, 30 mm) - 8 mm)"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "pipe_clamp"
+   },
+   "product": "FRSR",
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-14",
+   "name": "KH_PP_14_Channel_U_Bolt",
+   "title": "Channel U-Bolt",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "channel",
+   "description": "U-bolt over the pipe through the channel of a shared trapeze (fischer UB50 sizes, p. 157; origin at the bottom of the pipe on the channel top).",
+   "params": {
+    "KH Service OD": 88.9
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "top",
+     "t": 10,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-5",
+      "5"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "rod",
+     "x": "KH Clamp Size / 2 + 5 mm",
+     "y": "0",
+     "z": [
+      "-55",
+      "KH Clamp Size / 2"
+     ],
+     "d": 10,
+     "mat": "steel"
+    },
+    {
+     "shape": "rod",
+     "x": "-(KH Clamp Size / 2 + 5 mm)",
+     "y": "0",
+     "z": [
+      "-55",
+      "KH Clamp Size / 2"
+     ],
+     "d": 10,
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 - 3 mm",
+      "KH Clamp Size / 2 + 13 mm"
+     ],
+     "y": [
+      "-8",
+      "8"
+     ],
+     "z": [
+      "-55",
+      "-47"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 13 mm)",
+      "-(KH Clamp Size / 2 - 3 mm)"
+     ],
+     "y": [
+      "-8",
+      "8"
+     ],
+     "z": [
+      "-55",
+      "-47"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 - 3 mm",
+      "KH Clamp Size / 2 + 13 mm"
+     ],
+     "y": [
+      "-8",
+      "8"
+     ],
+     "z": [
+      "0",
+      "8"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 13 mm)",
+      "-(KH Clamp Size / 2 - 3 mm)"
+     ],
+     "y": [
+      "-8",
+      "8"
+     ],
+     "z": [
+      "0",
+      "8"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "ub50"
+   },
+   "product": "UB50",
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-15",
+   "name": "KH_PP_15_Insulated_Pipe_Clamp",
+   "title": "Insulated Pipe Clamp",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "channel",
+   "description": "Insulated pipe on the channel of a shared trapeze: load-bearing insulation block (half its height) and a steel strap over the insulation, bolted to the channel. KH Insulation = insulation thickness; the clamp fits the outside of the insulation (fischer U-strap USP sizes). Block schematic.",
+   "params": {
+    "KH Service OD": 88.9,
+    "KH Insulation": 25
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2)",
+      "KH Clamp Size / 2"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "0",
+      "KH Clamp Size / 2"
+     ],
+     "mat": "rubber"
+    },
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "top",
+     "t": 2,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2",
+      "KH Clamp Size / 2 + 2 mm"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "0",
+      "KH Clamp Size / 2"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 2 mm)",
+      "-(KH Clamp Size / 2)"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "0",
+      "KH Clamp Size / 2"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 2 mm",
+      "KH Clamp Size / 2 + 30 mm"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "0",
+      "2"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 30 mm)",
+      "-(KH Clamp Size / 2 + 2 mm)"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "0",
+      "2"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 12 mm",
+      "KH Clamp Size / 2 + 22 mm"
+     ],
+     "y": [
+      "-6",
+      "6"
+     ],
+     "z": [
+      "2",
+      "8"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 22 mm)",
+      "-(KH Clamp Size / 2 + 12 mm)"
+     ],
+     "y": [
+      "-6",
+      "6"
+     ],
+     "z": [
+      "2",
+      "8"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "clamp": {
+    "source": "(KH Service OD + 2 * KH Insulation)",
+    "list": "usp"
+   },
+   "product": "USP",
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-16",
+   "name": "KH_PP_16_Two_Post_Floor_Frame",
+   "title": "Two Post Floor Frame",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "floor_frame",
+   "description": "Pipes on the floor or roof hung under a 41x41 channel beam on two channel posts with base plates (origin at the underside of the beam; KH Leg Height = floor to the underside of the beam; KH Width = width of the pipe group). Each pipe hangs from the beam on its own hanger (PP-02).",
+   "params": {
+    "KH Width": 900,
+    "KH Leg Height": 1200
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "0",
+      "41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 59 mm",
+      "KH Width / 2 + 100 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)",
+      "41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100 mm)",
+      "-(KH Width / 2 + 59 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)",
+      "41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 30 mm",
+      "KH Width / 2 + 130 mm"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 130 mm)",
+      "-(KH Width / 2 + 30 mm)"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 39 mm",
+      "KH Width / 2 + 59 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-60",
+      "0"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 59 mm)",
+      "-(KH Width / 2 + 39 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-60",
+      "0"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-17",
+   "name": "KH_PP_17_Wall_Bracket_Clamp",
+   "title": "Wall Bracket Clamp",
+   "group": "Pipe",
+   "systems": [
+    "pipe"
+   ],
+   "mount": "wall",
+   "description": "Lined clamp (fischer FRSR) on a 41x41 cantilever arm (fischer FCA 41: 300 - 1000 mm, p. 183) from the wall (origin at the bottom of the pipe; KH Wall Distance = wall face to the pipe axis).",
+   "params": {
+    "KH Service OD": 88.9,
+    "KH Wall Distance": 200
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "full",
+     "t": 3,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-10",
+      "10"
+     ],
+     "mat": "rubber"
+    },
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "full",
+     "t": 2,
+     "gap": 3,
+     "z0": 0,
+     "y": [
+      "-10",
+      "10"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 22 mm"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 - 1 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 22 mm)",
+      "-(KH Clamp Size / 2 + 4 mm)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 - 1 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 22 mm"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 + 1 mm",
+      "KH Clamp Size / 2 + 4 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 22 mm)",
+      "-(KH Clamp Size / 2 + 4 mm)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "KH Clamp Size / 2 + 1 mm",
+      "KH Clamp Size / 2 + 4 mm"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 9 mm",
+      "KH Clamp Size / 2 + 17 mm"
+     ],
+     "y": [
+      "-4",
+      "4"
+     ],
+     "z": [
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 9 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 17 mm)",
+      "-(KH Clamp Size / 2 + 9 mm)"
+     ],
+     "y": [
+      "-4",
+      "4"
+     ],
+     "z": [
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 9 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-8",
+      "8"
+     ],
+     "y": [
+      "-8",
+      "8"
+     ],
+     "z": [
+      "-20",
+      "-5"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "rod",
+     "x": "0",
+     "y": "0",
+     "z": [
+      "-50",
+      "-20"
+     ],
+     "d": 10,
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Clamp Size / 2 + 40 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-91",
+      "-50"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance + 10 mm)",
+      "-(KH Wall Distance)"
+     ],
+     "y": [
+      "-40",
+      "40"
+     ],
+     "z": [
+      "-180",
+      "-30"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "pipe_clamp"
+   },
+   "product": "FRSR",
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-18",
+   "name": "KH_PP_18_Wall_Stand_Off_Clamp",
+   "title": "Wall Stand Off Clamp",
+   "group": "Pipe",
+   "systems": [
+    "pipe",
+    "conduit"
+   ],
+   "mount": "wall",
+   "description": "Small pipe or conduit close to a wall: lined clamp (fischer FRSR) on a threaded stud from a base plate (fischer GPL 80 x 30 x 3, p. 251) (origin on the pipe axis; KH Wall Distance = wall face to the axis).",
+   "params": {
+    "KH Service OD": 25,
+    "KH Wall Distance": 60
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "full",
+     "t": 3,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-10",
+      "10"
+     ],
+     "mat": "rubber",
+     "center": "origin"
+    },
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "full",
+     "t": 2,
+     "gap": 3,
+     "z0": 0,
+     "y": [
+      "-10",
+      "10"
+     ],
+     "mat": "steel",
+     "center": "origin"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 22 mm"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "-4",
+      "-1"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 22 mm)",
+      "-(KH Clamp Size / 2 + 4 mm)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "-4",
+      "-1"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 22 mm"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "1",
+      "4"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 22 mm)",
+      "-(KH Clamp Size / 2 + 4 mm)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "1",
+      "4"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 9 mm",
+      "KH Clamp Size / 2 + 17 mm"
+     ],
+     "y": [
+      "-4",
+      "4"
+     ],
+     "z": [
+      "4",
+      "9"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 17 mm)",
+      "-(KH Clamp Size / 2 + 9 mm)"
+     ],
+     "y": [
+      "-4",
+      "4"
+     ],
+     "z": [
+      "4",
+      "9"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 20 mm)",
+      "-(KH Clamp Size / 2 + 5 mm)"
+     ],
+     "y": [
+      "-8",
+      "8"
+     ],
+     "z": [
+      "-8",
+      "8"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "cyl",
+     "axis": "x",
+     "y": 0,
+     "z": 0,
+     "r": 5,
+     "x": [
+      "-(if(KH Wall Distance > KH Clamp Size / 2 + 21 mm, KH Wall Distance, KH Clamp Size / 2 + 21 mm))",
+      "-(KH Clamp Size / 2 + 20 mm)"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(if(KH Wall Distance > KH Clamp Size / 2 + 21 mm, KH Wall Distance, KH Clamp Size / 2 + 21 mm) + 3 mm)",
+      "-(if(KH Wall Distance > KH Clamp Size / 2 + 21 mm, KH Wall Distance, KH Clamp Size / 2 + 21 mm))"
+     ],
+     "y": [
+      "-15",
+      "15"
+     ],
+     "z": [
+      "-40",
+      "40"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "pipe_clamp"
+   },
+   "product": "FRSR",
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41",
+    "KH Origin": "pipe axis"
    }
   },
   {
@@ -3803,6 +6530,173 @@
     "source": "KH Service OD",
     "list": "conduit"
    },
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CN-07",
+   "name": "KH_CN_07_Ceiling_Strap",
+   "title": "Ceiling Strap",
+   "group": "Electrical Conduit",
+   "systems": [
+    "conduit"
+   ],
+   "mount": "soffit",
+   "description": "Conduit right under the slab: two-hole U-strap fixed to the soffit, no rod (fischer U-strap USP sizes, p. 162; origin at the bottom of the conduit; KH Soffit Gap = top of the conduit to the soffit).",
+   "params": {
+    "KH Service OD": 25,
+    "KH Soffit Gap": 0
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "bottom",
+     "t": 2,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2",
+      "KH Clamp Size / 2 + 2 mm"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "KH Clamp Size / 2",
+      "KH Clamp Size + KH Soffit Gap"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 2 mm)",
+      "-(KH Clamp Size / 2)"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "KH Clamp Size / 2",
+      "KH Clamp Size + KH Soffit Gap"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 2 mm",
+      "KH Clamp Size / 2 + if(KH Clamp Size > 72 mm, 48 mm, 30 mm)"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "KH Clamp Size + KH Soffit Gap - 2 mm",
+      "KH Clamp Size + KH Soffit Gap"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + if(KH Clamp Size > 72 mm, 48 mm, 30 mm))",
+      "-(KH Clamp Size / 2 + 2 mm)"
+     ],
+     "y": [
+      "-12.5",
+      "12.5"
+     ],
+     "z": [
+      "KH Clamp Size + KH Soffit Gap - 2 mm",
+      "KH Clamp Size + KH Soffit Gap"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 12 mm",
+      "KH Clamp Size / 2 + 24 mm"
+     ],
+     "y": [
+      "-6",
+      "6"
+     ],
+     "z": [
+      "KH Clamp Size + KH Soffit Gap - 8 mm",
+      "KH Clamp Size + KH Soffit Gap - 2 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 24 mm)",
+      "-(KH Clamp Size / 2 + 12 mm)"
+     ],
+     "y": [
+      "-6",
+      "6"
+     ],
+     "z": [
+      "KH Clamp Size + KH Soffit Gap - 8 mm",
+      "KH Clamp Size + KH Soffit Gap - 2 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 16 mm",
+      "KH Clamp Size / 2 + 20 mm"
+     ],
+     "y": [
+      "-2",
+      "2"
+     ],
+     "z": [
+      "KH Clamp Size + KH Soffit Gap",
+      "KH Clamp Size + KH Soffit Gap + 40 mm"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 20 mm)",
+      "-(KH Clamp Size / 2 + 16 mm)"
+     ],
+     "y": [
+      "-2",
+      "2"
+     ],
+     "z": [
+      "KH Clamp Size + KH Soffit Gap",
+      "KH Clamp Size + KH Soffit Gap + 40 mm"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "usp"
+   },
+   "product": "USP",
    "texts": {
     "KH Rod Size": "M10",
     "KH Channel": "41x41"

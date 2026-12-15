@@ -21,7 +21,7 @@
     * **Trunking:** Specialized 40% Fill Factor logic for LC and Signal systems.
     * **Conduits:** Standard trade size (Ø) selection.
 * **📊 One-Click Export:** Generate professional Excel reports ready for technical submittals.
-* **🔩 MEP Supports:** Hangers and trapezes along ducts, pipes, cable trays and conduits at spacing rules per system and size (conduits per NEC 2017; tray, duct and pipe spacing are editable project defaults), rod lengths to the slab or beam above (links included), replace / delete, Excel schedule. Builds the 57 KH support families (trays, pipes, ducts, conduits, multi-service, equipment, seismic bracing, fixings) as parametric Revit families with schedulable shared parameters.
+* **🔩 MEP Supports:** Hangers and trapezes along ducts, pipes, cable trays and conduits at spacing rules per system and size (conduits per NEC 2017; tray, duct and pipe spacing are editable project defaults), rod lengths to the slab or beam above (links included), replace / delete, Excel schedule. Wall brackets, floor stands and frames, multi-tier supports, shared trapezes for pipe groups (insulated / lined clamps), soffit straps for conduits. Builds the 64 KH support families (trays, pipes, ducts, conduits, multi-service, equipment, seismic bracing, fixings) as parametric Revit families with schedulable shared parameters; clamp sizes and product names from the fischer System Catalogue 2023.
 
 ---
 

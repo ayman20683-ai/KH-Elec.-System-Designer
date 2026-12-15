@@ -27,6 +27,10 @@ W, H, D, L = "KH Width", "KH Height", "KH Service OD", "KH Rod Length"
 G, A, WD, S = "KH Leg Height", "KH Arm Length", "KH Wall Distance", "KH Tier Spacing"
 BS, LG, BL, C = "KH Bracket Spacing", "KH Length", "KH Brace Length", "KH Clamp Size"
 SL, FT, PS, PH = "KH Stiffener Length", "KH Flange Thickness", "KH Plate Size", "KH Post Height"
+SO, IN, GP = "KH Stand Off", "KH Insulation", "KH Soffit Gap"
+
+sys.path.insert(0, str(Path(__file__).parent))
+import catalogue_fischer as fx  # noqa: E402
 
 CLAMP_LISTS = {
     # steel pipe OD (EN 10255 / ISO 4200 DN15 ... DN600)
@@ -36,6 +40,27 @@ CLAMP_LISTS = {
     "conduit": [16, 20, 25, 32, 40, 50, 63, 75, 90, 110],
     # round duct diameters
     "duct": [100, 125, 150, 160, 200, 250, 300, 315, 355, 400, 450, 500, 560, 630, 710, 800, 900, 1000, 1250],
+    # fischer FRSR two-screw clamps (top of each clamping range), then FRSM heavy duty above 355 mm
+    "pipe_clamp": [r[2] for r in fx.FRSR] + [r[2] for r in fx.FRSM if r[2] > fx.FRSR[-1][2]],
+    # fischer clevis hanger FCH (top of each clamping range)
+    "fch": [r[2] for r in fx.FCH],
+    # fischer U-strap USP (D)
+    "usp": [r[1] for r in fx.USP],
+    # fischer U-bolt UB50 (D)
+    "ub50": [r[1] for r in fx.UB50],
+}
+
+# product per clamp size, for the KH Product parameter ("fischer FRSR 87-92 M8 / M10")
+PRODUCTS = {
+    "FRSR": {"source": f"fischer System Catalogue 2023 p. {fx.FRSR_PAGE} / {fx.FRSM_PAGE}", "fit": "range",
+             "items": [[f"fischer {r[0]}", r[1], r[2]] for r in fx.FRSR]
+                      + [[f"fischer {r[0]}", r[1], r[2]] for r in fx.FRSM if r[2] > fx.FRSR[-1][2]]},
+    "FCH": {"source": f"fischer System Catalogue 2023 p. {fx.FCH_PAGE}", "fit": "range",
+            "items": [[f"fischer {r[0]}", r[1], r[2]] for r in fx.FCH]},
+    "USP": {"source": f"fischer System Catalogue 2023 p. {fx.USP_PAGE}", "fit": "next",
+            "items": [[f"fischer {r[0]}", r[1], r[1]] for r in fx.USP]},
+    "UB50": {"source": f"fischer System Catalogue 2023 p. {fx.UB50_PAGE}", "fit": "next",
+             "items": [[f"fischer U-bolt {r[0]}", r[1], r[1]] for r in fx.UB50]},
 }
 
 
@@ -100,9 +125,14 @@ def sym(v: float):
     return [mm(-v), mm(v)]
 
 
-def ring(part="full", t=5, y=(-15, 15), mat="steel", gap=0, z0=0):
-    return {"shape": "ring", "axis": "y", "part": part, "t": t, "gap": gap, "z0": z0,
-            "y": [mm(y[0]), mm(y[1])], "mat": mat}
+def ring(part="full", t=5, y=(-15, 15), mat="steel", gap=0, z0=0, axis_at_origin=False):
+    """A clamp ring around the service (axis along Y): centre half a clamp size above the origin + z0, or at the
+    origin (axis_at_origin: families whose origin is the pipe axis)."""
+    r = {"shape": "ring", "axis": "y", "part": part, "t": t, "gap": gap, "z0": z0,
+         "y": [mm(y[0]), mm(y[1])], "mat": mat}
+    if axis_at_origin:
+        r["center"] = "origin"
+    return r
 
 
 def ring_z(z, t=6, b_mat="steel"):
@@ -111,6 +141,11 @@ def ring_z(z, t=6, b_mat="steel"):
 
 def strut(p0, p1, a, y, mat="steel"):
     return {"shape": "strut", "pts": [list(p0), list(p1)], "a": a, "y": list(y), "mat": mat}
+
+
+def hcyl(x, r, y=0, z=0, mat="steel"):
+    """A round bar along X (a stud into a wall) from x[0] to x[1], its axis at (y, z)."""
+    return {"shape": "cyl", "axis": "x", "y": y, "z": z, "r": r, "x": list(x), "mat": mat}
 
 
 def brace(direction, a, s, mat="steel", origin=(0, 0, 0)):
@@ -164,6 +199,19 @@ def ring_hanger(t=5, band=15, ears=True, swivel=False, rod_gap=5):
     nut_h = 24 if swivel else 10
     parts.append(box(sym(12 if swivel else 8), sym(12 if swivel else 8), [top, plus(C, t + nut_h)], "fixing"))
     parts.append(rod(z=[plus(C, t + nut_h), L]))
+    return parts
+
+
+def frsr_ring(at_axis=False, y=10):
+    """fischer FRSR-type two-screw clamp: 3 mm EPDM lining, 2 x 20 mm band (FRSR p. 140-141: band 1.0-2.0 x 20),
+    two ears with the locking screws at the axis height."""
+    up = (lambda off: mm(off)) if at_axis else (lambda off: half(C, off) if off else half(C))
+    parts = [ring("full", 3, (-y, y), "rubber", axis_at_origin=at_axis),
+             ring("full", 2, (-y, y), "steel", gap=3, axis_at_origin=at_axis)]
+    for x0, x1 in ((4, 22),):
+        parts += both_x(box([half(C, x0), half(C, x1)], sym(y), [up(-4), up(-1)]))
+        parts += both_x(box([half(C, x0), half(C, x1)], sym(y), [up(1), up(4)]))
+        parts += both_x(box([half(C, 9), half(C, 17)], sym(4), [up(4), up(9)], "fixing"))
     return parts
 
 
@@ -243,7 +291,8 @@ def is_num(s: str) -> bool:
         return False
 
 
-def fam(code, title, group, systems, mount, params, parts, description, clamp=None, texts=None):
+def fam(code, title, group, systems, mount, params, parts, description, clamp=None, texts=None, product=None,
+        clamp_source=D):
     parts = guard(parts)
     f = {
         "code": code, "name": f"KH_{code.replace('-', '_')}_{title.replace(' / ', '___').replace(' ', '_').replace('-', '_')}",
@@ -251,9 +300,15 @@ def fam(code, title, group, systems, mount, params, parts, description, clamp=No
         "params": params, "parts": parts,
     }
     if clamp:
-        f["clamp"] = {"source": D, "list": clamp}
+        f["clamp"] = {"source": clamp_source, "list": clamp}
+    if product:
+        f["product"] = product
     f["texts"] = {"KH Rod Size": "M10", "KH Channel": "41x41", **(texts or {})}
     return f
+
+
+# PP-18: the wall plate never closer to the pipe axis than the clamp half + a 21 mm stud
+WDS = at_least(WD, f"{C} / 2 + 21 mm")
 
 
 def families():
@@ -290,9 +345,11 @@ def families():
             + [box([neg(half(C, 6)), half(C, 6)], sym(20), [plus(C, 30), plus(C, 36)]),
                box(sym(10), sym(10), [plus(C, 36), plus(C, 44)], "fixing"),
                rod(z=[plus(C, 44), L])],
-            "Clevis around the pipe on one M10 rod.", clamp="pipe"),
-        fam("PP-02", "Split Ring Hanger", pp, ["pipe"], "ceiling", {D: 88.9, **rl}, ring_hanger(),
-            "Split ring clamp on one M10 rod.", clamp="pipe"),
+            "Clevis around the pipe on one rod (fischer FCH sizes, p. 154).", clamp="fch", product="FCH"),
+        fam("PP-02", "Split Ring Hanger", pp, ["pipe"], "ceiling", {D: 88.9, **rl},
+            frsr_ring() + [box(sym(8), sym(8), [plus(C, 5), plus(C, 20)], "fixing"), rod(z=[plus(C, 20), L])],
+            "Two-screw clamp with EPDM lining (fischer FRSR / FRSM sizes, p. 140 / 150) on one rod, welded nut on top.",
+            clamp="pipe_clamp", product="FRSR"),
         fam("PP-03", "Swivel Ring Hanger", pp, ["pipe"], "ceiling", {D: 88.9, **rl}, ring_hanger(ears=False, swivel=True),
             "Ring hanger with swivel nut on one M10 rod.", clamp="pipe"),
         fam("PP-04", "Trapeze Pipe Support", pp, ["pipe"], "ceiling", {W: 400, **rl}, trapeze(),
@@ -309,8 +366,14 @@ def families():
             + [{"shape": "cyl", "axis": "y", "x": 28, "z": -20, "r": 18, "y": ["-50", "50"], "mat": "fixing"},
                {"shape": "cyl", "axis": "y", "x": -28, "z": -20, "r": 18, "y": ["-50", "50"], "mat": "fixing"}],
             "Pipe on two rollers on a base plate, for thermal movement."),
-        fam("PP-09", "Adjustable Floor Stand", pp, ["pipe"], "floor", {D: 88.9, G: 400}, floor_frame(w=D, leg=130, ext=150),
-            "Floor stand frame under the pipe."),
+        fam("PP-09", "Adjustable Floor Stand", pp, ["pipe", "conduit"], "floor", {D: 88.9, G: 400},
+            frsr_ring() + [box(sym(8), sym(8), ["-20", "-5"], "fixing"), rod(z=["-60", "-20"], d=12),
+                           box(sym(11), sym(11), ["-68", "-60"], "fixing"), rod(z=[neg(plus(G, -10)), "-60"], d=42),
+                           box(sym(75), sym(75), [neg(G), neg(plus(G, -10))])]
+            + four(box(["50", "62"], ["50", "62"], [neg(G), neg(plus(G, -15))], "fixing")),
+            "One pipe on the floor or roof: lined clamp on an M12 adjusting stud, tube post, 150 x 150 base plate with "
+            "4 anchors. KH Leg Height = floor to the bottom of the pipe (BOP). Clamp: fischer FRSR sizes; post and plate "
+            "schematic (not in the catalogue).", clamp="pipe_clamp", product="FRSR"),
         fam("PP-10", "Insulated Pipe Support", pp, ["pipe"], "ceiling", {D: 140, **rl},
             [ring("full", 5, (-15, 15)), ring("bottom", 4, (-75, 75), "fixing", gap=5)]
             + [box(sym(8), sym(8), [plus(C, 5), plus(C, 15)], "fixing"), rod(z=[plus(C, 15), L])],
@@ -323,6 +386,51 @@ def families():
             shoe() + both_x(box(["85", "110"], sym(60), ["-110", "-50"], "fixing"))
             + [strut([40, -20], [95, -60], 10, ["-60", "60"], "fixing"), strut([-40, -20], [-95, -60], 10, ["-60", "60"], "fixing")],
             "Pipe shoe welded to stops: no movement."),
+        fam("PP-13", "Channel Pipe Clamp", pp, ["pipe"], "channel", {D: 88.9, SO: 50},
+            frsr_ring() + [box(sym(8), sym(8), ["-20", "-5"], "fixing"), rod(z=[neg(at_least(SO, "30 mm")), "-20"]),
+                           box(sym(12), sym(20.5), [neg(at_least(SO, "30 mm")), neg(plus(at_least(SO, "30 mm"), -8))], "fixing")],
+            "Lined clamp (fischer FRSR) on a stud into the channel of a shared trapeze (origin at the bottom of the pipe; "
+            "KH Stand Off = channel top to the bottom of the pipe).", clamp="pipe_clamp", product="FRSR"),
+        fam("PP-14", "Channel U-Bolt", pp, ["pipe"], "channel", {D: 88.9},
+            [ring("top", 10, (-5, 5))]
+            + both_x(rod(half(C, 5), "0", ["-55", half(C)]))
+            + both_x(box([half(C, -3), half(C, 13)], sym(8), ["-55", "-47"], "fixing"))
+            + both_x(box([half(C, -3), half(C, 13)], sym(8), ["0", "8"], "fixing")),
+            "U-bolt over the pipe through the channel of a shared trapeze (fischer UB50 sizes, p. 157; origin at the "
+            "bottom of the pipe on the channel top).", clamp="ub50", product="UB50"),
+        fam("PP-15", "Insulated Pipe Clamp", pp, ["pipe"], "channel", {D: 88.9, IN: 25},
+            [box([neg(half(C)), half(C)], sym(50), ["0", half(C)], "rubber"),
+             ring("top", 2, (-12.5, 12.5))]
+            + both_x(box([half(C), half(C, 2)], sym(12.5), ["0", half(C)]))
+            + both_x(box([half(C, 2), half(C, 30)], sym(12.5), ["0", "2"]))
+            + both_x(box([half(C, 12), half(C, 22)], sym(6), ["2", "8"], "fixing")),
+            "Insulated pipe on the channel of a shared trapeze: load-bearing insulation block (half its height) and a "
+            "steel strap over the insulation, bolted to the channel. KH Insulation = insulation thickness; the clamp "
+            "fits the outside of the insulation (fischer U-strap USP sizes). Block schematic.",
+            clamp="usp", product="USP", clamp_source=f"({D} + 2 * {IN})"),
+        fam("PP-16", "Two Post Floor Frame", pp, ["pipe"], "floor_frame", {W: 900, G: 1200},
+            [box([neg(half(W, 100)), half(W, 100)], sym(20.5), ["0", "41"])]
+            + both_x(box([half(W, 59), half(W, 100)], sym(20.5), [neg(plus(G, -10)), "41"]))
+            + both_x(box([half(W, 30), half(W, 130)], sym(50), [neg(G), neg(plus(G, -10))]))
+            + both_x(box([half(W, 39), half(W, 59)], sym(20.5), ["-60", "0"], "fixing")),
+            "Pipes on the floor or roof hung under a 41x41 channel beam on two channel posts with base plates "
+            "(origin at the underside of the beam; KH Leg Height = floor to the underside of the beam; KH Width = width "
+            "of the pipe group). Each pipe hangs from the beam on its own hanger (PP-02)."),
+        fam("PP-17", "Wall Bracket Clamp", pp, ["pipe"], "wall", {D: 88.9, WD: 200},
+            frsr_ring() + [box(sym(8), sym(8), ["-20", "-5"], "fixing"), rod(z=["-50", "-20"]),
+                           box([neg(WD), half(C, 40)], sym(20.5), ["-91", "-50"]),
+                           box([neg(plus(WD, 10)), neg(WD)], sym(40), ["-180", "-30"], "fixing")],
+            "Lined clamp (fischer FRSR) on a 41x41 cantilever arm (fischer FCA 41: 300 - 1000 mm, p. 183) from the "
+            "wall (origin at the bottom of the pipe; KH Wall Distance = wall face to the pipe axis).",
+            clamp="pipe_clamp", product="FRSR"),
+        fam("PP-18", "Wall Stand Off Clamp", pp, ["pipe", "conduit"], "wall", {D: 25, WD: 60},
+            frsr_ring(at_axis=True)
+            + [box([neg(half(C, 20)), neg(half(C, 5))], sym(8), sym(8), "fixing"),
+               hcyl([neg(WDS), neg(half(C, 20))], 5),
+               box([neg(plus(WDS, 3)), neg(WDS)], sym(15), sym(40))],
+            "Small pipe or conduit close to a wall: lined clamp (fischer FRSR) on a threaded stud from a base plate "
+            "(fischer GPL 80 x 30 x 3, p. 251) (origin on the pipe axis; KH Wall Distance = wall face to the axis).",
+            clamp="pipe_clamp", product="FRSR", texts={"KH Origin": "pipe axis"}),
 
         fam("DT-01", "Trapeze Hanger", dt, ["duct"], "ceiling", {**DUCT, L: 800}, trapeze(),
             "41x41 channel under the duct on two M10 rods."),
@@ -374,6 +482,16 @@ def families():
             "Channel on two rods with a strut clamp over the conduit.", clamp="conduit"),
         fam("CN-06", "Vertical Conduit Support", cn, ["conduit"], "riser", {D: 25, WD: 150, BS: 1500}, round_riser(t=3),
             "Clamps on wall brackets for a vertical conduit.", clamp="conduit"),
+        fam("CN-07", "Ceiling Strap", cn, ["conduit"], "soffit", {D: 25, GP: 0},
+            [ring("bottom", 2, (-12.5, 12.5))]
+            + both_x(box([half(C), half(C, 2)], sym(12.5), [half(C), plus(f"{C} + {GP}", 0)]))
+            + both_x(box([half(C, 2), f"{C} / 2 + if({C} > 72 mm, 48 mm, 30 mm)"], sym(12.5),
+                         [plus(f"{C} + {GP}", -2), f"{C} + {GP}"]))
+            + both_x(box([half(C, 12), half(C, 24)], sym(6), [plus(f"{C} + {GP}", -8), plus(f"{C} + {GP}", -2)], "fixing"))
+            + both_x(box([half(C, 16), half(C, 20)], sym(2), [f"{C} + {GP}", plus(f"{C} + {GP}", 40)], "fixing")),
+            "Conduit right under the slab: two-hole U-strap fixed to the soffit, no rod (fischer U-strap USP sizes, "
+            "p. 162; origin at the bottom of the conduit; KH Soffit Gap = top of the conduit to the soffit).",
+            clamp="usp", product="USP"),
 
         fam("MS-01", "Combined Trapeze", ms, ["duct", "pipe", "tray", "conduit"], "ceiling", {W: 900, **rl}, trapeze(),
             "One trapeze for several services; KH Width = width of the group."),
@@ -474,6 +592,26 @@ def families():
     return out
 
 
+# the family the Revit add-in uses for each kind of support point (keys of family_types)
+DEFAULTS = {
+    "tray": "CT-01", "duct": "DT-01", "duct_round": "DT-05", "pipe": "PP-02", "conduit": "CN-03",
+    "tray_wall": "CT-02", "duct_wall": "DT-06", "pipe_wall": "PP-17", "pipe_wall_small": "PP-18", "conduit_wall": "PP-18",
+    "conduit_soffit": "CN-07",
+    "pipe_group": "PP-04", "pipe_clamp": "PP-13", "pipe_clamp_insulated": "PP-15",
+    "tray_floor": "CT-05", "duct_floor": "DT-07", "pipe_floor": "PP-09", "conduit_floor": "PP-09", "pipe_floor_group": "PP-16",
+}
+
+# the mounts each key accepts
+KEY_MOUNTS = {
+    "tray": ["ceiling", "floor"], "duct": ["ceiling", "floor"], "duct_round": ["ceiling", "floor"],
+    "pipe": ["ceiling", "floor"], "conduit": ["ceiling", "floor"],
+    "tray_wall": ["wall"], "duct_wall": ["wall"], "pipe_wall": ["wall"], "pipe_wall_small": ["wall"], "conduit_wall": ["wall"],
+    "conduit_soffit": ["soffit"], "pipe_group": ["ceiling"], "pipe_clamp": ["channel"], "pipe_clamp_insulated": ["channel"],
+    "tray_floor": ["floor"], "duct_floor": ["floor"], "pipe_floor": ["floor"], "conduit_floor": ["floor"],
+    "pipe_floor_group": ["floor_frame"],
+}
+
+
 def main(path: str) -> None:
     data = {
         "_note": "KH MEP support families. The Revit add-in builds them as parametric Generic Model families "
@@ -481,8 +619,9 @@ def main(path: str) -> None:
                  "(41x41 channel, M10 rod); check the real hardware against the project specification and "
                  "the manufacturer's data. Units mm; X across the run, Y along it, Z up.",
         "clamp_lists": CLAMP_LISTS,
-        "defaults": {"tray": "CT-01", "duct": "DT-01", "duct_round": "DT-05", "pipe": "PP-01", "conduit": "CN-03",
-                     "tray_wall": "CT-02", "duct_wall": "DT-06", "pipe_wall": "PP-05", "conduit_wall": "PP-05"},
+        "defaults": DEFAULTS,
+        "key_mounts": KEY_MOUNTS,
+        "products": PRODUCTS,
         "families": families(),
     }
     Path(path).write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

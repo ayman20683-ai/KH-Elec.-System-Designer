@@ -235,8 +235,8 @@ def check_family(fam: dict[str, Any], lib: dict[str, Any] | None = None) -> list
             continue
         if part.get("mat", "steel") not in MATERIALS:
             errors.append(f"{where}: unknown material {part.get('mat')}")
-        axes = {"box": "xyz", "ring": "z" if part.get("axis") == "z" else "y", "cyl": "y", "strut": "y", "brace": "",
-                "rod": "z"}[shape]
+        axes = {"box": "xyz", "ring": "z" if part.get("axis") == "z" else "y",
+                "cyl": "x" if part.get("axis") == "x" else "y", "strut": "y", "brace": "", "rod": "z"}[shape]
         for axis in axes:
             pair = part.get(axis)
             if not pair or len(pair) != 2:
@@ -269,11 +269,33 @@ def check_family(fam: dict[str, Any], lib: dict[str, Any] | None = None) -> list
                     num(part[axis], axis, where)
             if not isinstance(part.get("d"), (int, float)) or part["d"] <= 0:
                 errors.append(f"{where}: needs d (rod diameter, mm)")
+        if shape == "cyl":
+            fixed = ("y", "z") if part.get("axis") == "x" else ("x", "z")
+            if not all(isinstance(part.get(k), (int, float)) for k in fixed + ("r",)):
+                errors.append(f"{where}: needs numbers {', '.join(fixed)} and r")
+        if shape == "ring" and part.get("center", "clamp") not in ("clamp", "origin"):
+            errors.append(f"{where}: center clamp (half a clamp size above the origin) or origin")
         if shape == "strut" and len(part.get("pts", [])) != 2:
             errors.append(f"{where}: needs pts [[x, z], [x, z]]")
     if fam.get("clamp") and fam["clamp"].get("list") not in lib.get("clamp_lists", {}):
         errors.append(f"{fam['code']}: unknown clamp list")
     return errors
+
+
+def product_for(lib: dict[str, Any], table: str, od_mm: float) -> str | None:
+    """The catalogue item for a service OD: the clamping range that holds it, or the next size up."""
+    t = lib.get("products", {}).get(table)
+    if not t:
+        return None
+    for name, lo, hi in t["items"]:
+        if (t["fit"] == "range" and lo <= od_mm <= hi) or (t["fit"] == "next" and od_mm <= hi):
+            return name
+    if t["fit"] == "range":
+        # between two ranges: the next range up
+        for name, lo, hi in t["items"]:
+            if od_mm < lo:
+                return name
+    return None
 
 
 def summary(code: str | None = None, system: str | None = None) -> dict[str, Any]:

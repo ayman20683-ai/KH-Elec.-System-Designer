@@ -25,17 +25,24 @@ namespace KH.Revit.Ribbon
         static readonly (string Key, string Label)[] FamilyRows =
         {
             ("tray", "Cable trays"), ("duct", "Rectangular ducts"), ("duct_round", "Round ducts"), ("pipe", "Pipes"), ("conduit", "Conduits"),
-            ("tray_wall", "Trays by a wall"), ("duct_wall", "Ducts by a wall"), ("pipe_wall", "Pipes by a wall"), ("conduit_wall", "Conduits by a wall"),
+            ("tray_wall", "Trays by a wall"), ("duct_wall", "Ducts by a wall"), ("pipe_wall", "Pipes by a wall"),
+            ("pipe_wall_small", "Pipes ≤ 50 mm by a wall"), ("conduit_wall", "Conduits by a wall"),
+            ("conduit_soffit", "Conduits under the slab"),
+            ("pipe_group", "Pipe group: trapeze"), ("pipe_clamp", "Pipe group: clamp"), ("pipe_clamp_insulated", "Pipe group: insulated"),
+            ("tray_floor", "Trays on the floor"), ("duct_floor", "Ducts on the floor"), ("pipe_floor", "Pipes on the floor"),
+            ("conduit_floor", "Conduits on the floor"), ("pipe_floor_group", "Pipe group on the floor"),
         };
         readonly CheckBox _wall = new CheckBox { Content = "Wall bracket (not a hanger) when a wall is within", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
         readonly TextBox _wallGap = new TextBox { Text = "0.3", Width = 50 };
         readonly ComboBox _mount = new ComboBox { Width = 430 };
         static readonly (string Value, string Label)[] Mounts =
         {
-            ("auto", "Auto: wall bracket beside a wall, hanger from the ceiling elsewhere (default)"),
+            ("auto", "Auto: wall bracket beside a wall, floor stand where the floor is closer, else hanger (default)"),
             ("ceiling", "Always hang from the ceiling / slab (no wall brackets)"),
             ("wall", "Always wall brackets (nearest wall within 3 m; hanger where there is none)"),
+            ("floor", "Always on the floor / roof below (stands and frames; hanger where there is no floor)"),
         };
+        readonly CheckBox _group = new CheckBox { Content = "Pipes side by side at the same level (gap ≤ 300 mm): one shared trapeze, a clamp per pipe", IsChecked = true };
         readonly CheckBox _stack = new CheckBox { Content = "Trays / ducts stacked above each other: one multi-tier support (common rods, a channel per tier)", IsChecked = true };
         readonly TextBox _widthParam = new TextBox { Text = "Width", Width = 120 };
         readonly TextBox _rodParam = new TextBox { Text = "Rod Length", Width = 120 };
@@ -122,7 +129,7 @@ namespace KH.Revit.Ribbon
             create.Click += (s, e) => CreateFamilies();
             root.Children.Add(Row(create, new TextBlock
             {
-                Text = "   Builds the 57 KH families (trapezes, clevis, rings, straps, frames, brackets, bracing, fixings) and loads them.",
+                Text = "   Builds the 64 KH families (trapezes, fischer clamps, straps, stands, frames, brackets, bracing, fixings) and loads them.",
                 Foreground = Brushes.Gray, FontSize = 11, VerticalAlignment = VerticalAlignment.Center,
             }));
             root.Children.Add(Row(new TextBlock { Text = "Other families - width parameter:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _widthParam,
@@ -141,6 +148,7 @@ namespace KH.Revit.Ribbon
             root.Children.Add(Row(_wall, new TextBlock { Text = " ", VerticalAlignment = VerticalAlignment.Center }, _wallGap,
                                   new TextBlock { Text = " m of the side of the run (rods are not hung there)", VerticalAlignment = VerticalAlignment.Center }));
             root.Children.Add(Row(_stack));
+            root.Children.Add(Row(_group));
             root.Children.Add(Row(new TextBlock { Text = "Longest rod (m):", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _maxRod,
                                   new TextBlock { Text = "   " }, _replace));
 
@@ -239,6 +247,7 @@ namespace KH.Revit.Ribbon
                 ["wall_brackets"] = _wall.IsChecked == true,
                 ["wall_gap_m"] = wallGap,
                 ["stack_tiers"] = _stack.IsChecked == true,
+                ["group_pipes"] = _group.IsChecked == true,
                 ["mount"] = (string)((ComboBoxItem)_mount.SelectedItem).Tag,
                 ["replace"] = _replace.IsChecked == true,
                 ["project"] = _project,
@@ -273,6 +282,10 @@ namespace KH.Revit.Ribbon
                               ((int)v["wall_brackets"] > 0 ? $", {v["wall_brackets"]} wall bracket(s)" : "") +
                               ((int)v["no_wall"] > 0 ? $", {v["no_wall"]} with no wall within 3 m (hangers there)" : "") +
                               ((int)v["upper_tiers"] > 0 ? $", {v["upper_tiers"]} on a multi-tier support with the run below" : "") +
+                              ((int)v["group_supports"] > 0 ? $", {v["group_supports"]} shared pipe-group support(s) ({v["on_group_supports"]} clamps)" : "") +
+                              ((int)v["floor"] > 0 ? $", {v["floor"]} on the floor" : "") +
+                              ((int)v["no_floor"] > 0 ? $", {v["no_floor"]} with no floor below (hangers there)" : "") +
+                              ((int)v["soffit_straps"] > 0 ? $", {v["soffit_straps"]} strap(s) on the soffit" : "") +
                               ((int)v["no_structure"] > 0 ? $", {v["no_structure"]} with no slab / beam above" : "") +
                               ((int)v["skipped_runs"] > 0 ? $", {v["skipped_runs"]} run(s) skipped (vertical, curved or too short)" : ""));
                 }
@@ -284,16 +297,20 @@ namespace KH.Revit.Ribbon
         void FillFamilies()
         {
             var options = _options();
-            var defaults = (JObject)FamilyBuilder.Library()["defaults"];
+            var lib = FamilyBuilder.Library();
+            var defaults = (JObject)lib["defaults"];
+            var keyMounts = (JObject)lib["key_mounts"];
             foreach (var (key, _) in FamilyRows)
             {
                 var combo = _families[key];
-                var wallRow = key.EndsWith("_wall", StringComparison.Ordinal);
+                var wallRow = key.EndsWith("_wall", StringComparison.Ordinal) || key == "pipe_wall_small";
+                var baseRow = !key.Contains("_") || key == "duct_round";
+                var allowed = (keyMounts?[key] as JArray)?.Select(t => (string)t).ToList() ?? new List<string>();
                 var keep = (combo.SelectedItem as ComboBoxItem)?.Tag as string;
                 combo.Items.Clear();
                 combo.Items.Add(new ComboBoxItem { Content = wallRow ? SimpleWall : Simple, Tag = null });
-                // wall rows: KH wall brackets only; the others: KH hangers / stands and your own families
-                foreach (var (label, value, mount) in options.Where(o => wallRow ? o.Mount == "wall" : o.Mount != "wall"))
+                // each row: the KH families of its mounts; your own families on the system rows
+                foreach (var (label, value, mount) in options.Where(o => o.Mount == null ? baseRow : allowed.Contains(o.Mount)))
                     combo.Items.Add(new ComboBoxItem { Content = label, Tag = value });
                 var want = keep ?? (string)defaults[key];
                 var match = combo.Items.Cast<ComboBoxItem>().FirstOrDefault(i => i.Tag is string t && string.Equals(t, want, StringComparison.OrdinalIgnoreCase));

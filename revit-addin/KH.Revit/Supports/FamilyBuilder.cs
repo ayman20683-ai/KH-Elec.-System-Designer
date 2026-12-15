@@ -37,12 +37,42 @@ namespace KH.Revit.Supports
         static readonly Dictionary<string, Color> Colors = new Dictionary<string, Color>
         {
             { "steel", new Color(64, 86, 106) }, { "fixing", new Color(192, 104, 32) },
-            { "concrete", new Color(200, 200, 200) }, { "resin", new Color(225, 180, 120) }, { "rubber", new Color(150, 75, 30) },
+            { "concrete", new Color(200, 200, 200) }, { "resin", new Color(225, 180, 120) }, { "rubber", new Color(38, 38, 38) },
         };
 
-        static readonly string[] TextParams = { "KH Code", "KH Description", "KH Mount", "KH Rod Size", "KH Channel" };
+        static readonly string[] TextParams = { "KH Code", "KH Description", "KH Mount", "KH Rod Size", "KH Channel", "KH Origin", ProductParam };
+
+        /// <summary>Instance text: the catalogue product that fits the service, written when the support is placed.</summary>
+        public const string ProductParam = "KH Product";
 
         public static JObject Library() => Catalog.Read("support_families.json");
+
+        static JObject _products;
+        static DateTime _productsRead;
+
+        /// <summary>
+        /// The catalogue item of a KH family's product table (fischer FRSR, USP, ...) for a service OD: the clamping range
+        /// that holds it, or the next size up. Null when the family names no product or the OD is beyond the table.
+        /// </summary>
+        public static string ProductFor(string code, double odMm)
+        {
+            // read once a minute at most: this runs for every clamp placed
+            if (_products == null || (DateTime.UtcNow - _productsRead).TotalSeconds > 60)
+            {
+                _products = Library();
+                _productsRead = DateTime.UtcNow;
+            }
+            var lib = _products;
+            var fam = lib["families"]?.Children<JObject>().FirstOrDefault(f => string.Equals((string)f["code"], code, StringComparison.OrdinalIgnoreCase));
+            var table = fam?["product"] == null ? null : lib["products"]?[(string)fam["product"]] as JObject;
+            if (table == null) return null;
+            var range = (string)table["fit"] == "range";
+            var items = ((JArray)table["items"]).Select(t => (Name: (string)t[0], Lo: (double)t[1], Hi: (double)t[2])).ToList();
+            foreach (var it in items)
+                if ((range && it.Lo <= odMm && odMm <= it.Hi) || (!range && odMm <= it.Hi)) return it.Name;
+            // between two ranges: the next range up
+            return range ? items.FirstOrDefault(it => odMm < it.Lo).Name : null;
+        }
 
         public static string DefaultFolder(Application app) =>
             Path.Combine(Paths.Root, "families", "Revit " + app.VersionNumber);
@@ -354,6 +384,12 @@ namespace KH.Revit.Supports
                     var fp = Shared(kv.Key, false, GroupTypeId.IdentityData);
                     _fm.Set(fp, kv.Value);
                 }
+                if (_r["product"] != null)
+                {
+                    // filled per support by the placement (the product range that fits the pipe)
+                    var fp = Shared(ProductParam, true, GroupTypeId.IdentityData);
+                    _fm.Set(fp, "");
+                }
                 if (_r["clamp"] is JObject clamp)
                 {
                     var source = (string)clamp["source"];
@@ -632,7 +668,12 @@ namespace KH.Revit.Supports
                     XYZ center, ax, ay;
                     SketchPlane sk;
                     if (vertical) { center = XYZ.Zero; ax = XYZ.BasisX; ay = XYZ.BasisY; sk = _skZ; }
-                    else { center = new XYZ(0, 0, d / 2 + z0); ax = XYZ.BasisX; ay = XYZ.BasisZ; sk = _skY; }
+                    else
+                    {
+                        // a clamp sits on its origin (bottom of the service), or is centred on it ("center": "origin")
+                        var cz = (string)part["center"] == "origin" ? z0 : d / 2 + z0;
+                        center = new XYZ(0, 0, cz); ax = XYZ.BasisX; ay = XYZ.BasisZ; sk = _skY;
+                    }
                     var caa = new CurveArrArray();
                     if (half == "full")
                     {
@@ -753,6 +794,20 @@ namespace KH.Revit.Supports
 
             void Cylinder(JObject part)
             {
+                if ((string)part["axis"] == "x")
+                {
+                    // along X: a circle in the YZ plane, extruded from x[0] to x[1] (they may follow parameters)
+                    var cx = new XYZ(0, Ft((double)part["y"]), Ft((double)part["z"]));
+                    var rx = Ft((double)part["r"]);
+                    var xs = ((JArray)part["x"]).Select(t => Coord((string)t, 'z')).ToArray();
+                    var skX = SketchPlane.Create(_doc, Plane.CreateByNormalAndOrigin(XYZ.BasisX, XYZ.Zero));
+                    var cax = new CurveArrArray();
+                    cax.Append(Loop(Circle(cx, rx, XYZ.BasisY, XYZ.BasisZ)));
+                    var ex = _doc.FamilyCreate.NewExtrusion(true, cax, skX, Math.Max(xs[1].Ft - xs[0].Ft, Ft(1)));
+                    Extent(ex, xs[0], xs[1]);
+                    Finish(ex, part);
+                    return;
+                }
                 var c = new XYZ(Ft((double)part["x"]), 0, Ft((double)part["z"]));
                 var r = Ft((double)part["r"]);
                 var y = ((JArray)part["y"]).Select(t => Coord((string)t, 'z')).ToArray();
