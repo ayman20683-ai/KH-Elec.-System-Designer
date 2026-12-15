@@ -21,7 +21,8 @@ namespace KH.Revit.Commands
                                 "rectangular ducts stacked right above each other share one multi-tier support); group_pipes? (default true: parallel pipes " +
                                 "at the same level, side gap up to group_gap_m (default 0.3), share one trapeze with a clamp per pipe - insulated clamp on " +
                                 "insulated pipes; on the floor a two-post frame with the pipes hung under it); stand_off_mm? (bare pipe clamp height on " +
-                                "the shared channel, default 50); project?; " +
+                                "the shared channel, default 50); risers? (default true: vertical runs get a support resting on every slab they pass " +
+                                "through and wall brackets between floors at the rule's spacing, on the nearest wall within 1 m); project?; " +
                                 "rules? {system: [{max_size_mm?, match?, spacing_m, end_m?}]} to override the saved spacing for this call";
 
         public static void Register()
@@ -46,7 +47,7 @@ namespace KH.Revit.Commands
                 Describe = ctx =>
                 {
                     var plans = PlanFor(ctx);
-                    return $"Place {plans.Sum(p => p.Points.Count)} MEP support(s) on {plans.Count(p => p.Points.Count > 0)} run(s)" +
+                    return $"Place {plans.Sum(p => p.Points.Count(x => !x.RiserNoWall))} MEP support(s) on {plans.Count(p => p.Points.Count > 0)} run(s)" +
                            (ctx.Bool("replace", true) ? ", replacing the KH supports already on them" : "");
                 },
                 Run = Place,
@@ -67,7 +68,7 @@ namespace KH.Revit.Commands
             CommandRegistry.Add(new BridgeCommand
             {
                 Name = "create_support_families",
-                Description = "Build the KH MEP support families (64 types: CT, PP, DT, CN, MS, EQ, SB, FX) as parametric Generic Model " +
+                Description = "Build the KH MEP support families (70 types: CT, PP, DT, CN, MS, EQ, SB, FX) as parametric Generic Model " +
                               ".rfa files from the Revit Generic Model template, and load them into the model. Takes about a minute for all. " +
                               "args: codes? (e.g. ['CT-01','PP-02']; omit = all); folder? (default %LOCALAPPDATA%\\KH-Elec\\families\\Revit <version>); " +
                               "template_path? (Metric Generic Model.rft, found automatically); load? (default true)",
@@ -109,7 +110,7 @@ namespace KH.Revit.Commands
                                 ctx.Bool("wall_brackets", true) ? Math.Max(0, ctx.Double("wall_gap_m") ?? 0.3) : (double?)null,
                                 ctx.Bool("stack_tiers", true), ctx.Str("mount", "auto"),
                                 ctx.Bool("group_pipes", true), ctx.Double("group_gap_m") ?? 0.3,
-                                ctx.Double("stand_off_mm") ?? standOffMm ?? 50);
+                                ctx.Double("stand_off_mm") ?? standOffMm ?? 50, ctx.Bool("risers", true));
 
         /// <summary>The saved rules, with any system replaced by args.rules {system: [{max_size_mm?, match?, spacing_m, end_m?}]}.</summary>
         static Dictionary<string, List<SupportRule>> RulesFor(CommandContext ctx)
@@ -133,7 +134,7 @@ namespace KH.Revit.Commands
             var bySystem = plans.GroupBy(p => p.System).ToDictionary(g => g.Key, g => new
             {
                 runs = g.Count(),
-                supports = g.Sum(p => p.Points.Count),
+                supports = g.Sum(p => p.Points.Count(x => !x.RiserNoWall)),
                 length_m = Math.Round(g.Sum(p => p.LengthM), 1),
                 no_structure = g.Sum(p => p.Points.Count(x => x.NoStructure)),
                 wall_brackets = g.Sum(p => p.Points.Count(x => x.Wall)),
@@ -142,6 +143,9 @@ namespace KH.Revit.Commands
                 no_floor = g.Sum(p => p.Points.Count(x => x.FloorMissing)),
                 soffit_straps = g.Sum(p => p.Points.Count(x => x.Soffit)),
                 group_supports = g.Sum(p => p.Points.Count(x => x.IsGroupRoot)),
+                riser_on_slabs = g.Sum(p => p.Points.Count(x => x.Riser == "slab")),
+                riser_wall_brackets = g.Sum(p => p.Points.Count(x => x.Riser == "wall" && !x.RiserNoWall)),
+                riser_no_wall = g.Sum(p => p.Points.Count(x => x.RiserNoWall)),
                 on_group_supports = g.Sum(p => p.Points.Count(x => x.InGroup)),
                 no_wall = g.Sum(p => p.Points.Count(x => x.WallMissing)),
                 skipped_runs = g.Count(p => p.Status == "skipped"),
@@ -149,7 +153,7 @@ namespace KH.Revit.Commands
             });
             return new
             {
-                supports = plans.Sum(p => p.Points.Count),
+                supports = plans.Sum(p => p.Points.Count(x => !x.RiserNoWall)),
                 runs = plans.Count,
                 by_system = bySystem,
                 placed,
@@ -164,7 +168,8 @@ namespace KH.Revit.Commands
                        "(arm = gap + run width + 50 mm). Trays / rectangular ducts stacked right above each other share one multi-tier support " +
                        "(common rods to the lowest tier, a channel per tier; stack_tiers = false to turn off). Pipes side by side at the same " +
                        "level share one trapeze (spacing of the smallest pipe) with a clamp per pipe. Floor = stand / frame on the floor or roof " +
-                       "below. Conduits within 50 mm of the slab get a strap on the soffit. Conduit spacing is NEC 2017; tray, duct and pipe " +
+                       "below. Conduits within 50 mm of the slab get a strap on the soffit. Risers: a support resting on each slab they pass " +
+                       "through, wall brackets between floors at the same spacing rule (nearest wall within 1 m; none placed where there is no wall). Conduit spacing is NEC 2017; tray, duct and pipe " +
                        "spacing are project defaults unless you saved your own rules. Clamp products are fischer catalogue sizes; frames, " +
                        "posts and plates are schematic: check the real hardware.",
             };
@@ -197,6 +202,7 @@ namespace KH.Revit.Commands
                 foreach (var plan in plans)
                     foreach (var p in plan.Points)
                     {
+                        if (p.RiserNoWall) continue;   // between floors with no wall: reported, not placed
                         try
                         {
                             if (p.InGroup)
@@ -242,12 +248,15 @@ namespace KH.Revit.Commands
             "tray_wall", "duct_wall", "pipe_wall", "pipe_wall_small", "conduit_wall",
             "conduit_soffit", "pipe_group", "pipe_clamp", "pipe_clamp_insulated",
             "tray_floor", "duct_floor", "pipe_floor", "conduit_floor", "pipe_floor_group",
+            "tray_riser_slab", "tray_riser_wall", "duct_riser_slab", "duct_riser_wall", "duct_round_riser_slab", "duct_round_riser_wall",
+            "pipe_riser_slab", "pipe_riser_wall", "conduit_riser_slab", "conduit_riser_wall",
         };
 
         static readonly string[] BaseKeys = { "tray", "duct", "duct_round", "pipe", "conduit" };
 
         const string KeyList = "tray|duct|duct_round|pipe|conduit|tray_wall|duct_wall|pipe_wall|pipe_wall_small|conduit_wall|" +
-                               "conduit_soffit|pipe_group|pipe_clamp|pipe_clamp_insulated|tray_floor|duct_floor|pipe_floor|conduit_floor|pipe_floor_group";
+                               "conduit_soffit|pipe_group|pipe_clamp|pipe_clamp_insulated|tray_floor|duct_floor|pipe_floor|conduit_floor|pipe_floor_group|" +
+                               "<tray|duct|duct_round|pipe|conduit>_riser_slab|<...>_riser_wall";
 
         /// <summary>Pipes up to this outside diameter by a wall get a stand-off clamp (pipe_wall_small), mm.</summary>
         const double SmallPipeMm = 50;
@@ -259,6 +268,7 @@ namespace KH.Revit.Commands
         static FamilySymbol SymbolFor(Dictionary<string, FamilySymbol> symbols, HostPlan plan, SupportPoint p)
         {
             var baseKey = plan.System == "duct" && plan.Round ? "duct_round" : plan.System;
+            if (p.Riser != null) return Get(symbols, baseKey + "_riser_" + p.Riser);   // none: a simple riser support
             if (p.Wall)
             {
                 // none: a simple wall bracket
@@ -349,7 +359,8 @@ namespace KH.Revit.Commands
                 throw new CommandException($"{kv.Key}: {kv.Value.FamilyName} is a {mount} support; {kv.Key} takes " +
                                            string.Join(" / ", allowed) + $" supports (KH default {khDefaults?[kv.Key]}). " +
                                            (mount == "wall" ? "Wall brackets go in the *_wall keys." :
-                                            mount == "riser" || mount == "rack" || mount == "surface" ? "This one is placed by hand, not along runs." : ""));
+                                            mount == "riser" ? "Two-bracket riser assemblies are placed by hand; along risers use the riser_slab / riser_wall types. " :
+                                            mount == "rack" || mount == "surface" ? "This one is placed by hand, not along runs." : ""));
             }
             return result;
         }
@@ -406,7 +417,7 @@ namespace KH.Revit.Commands
         /// Choices for the window: the KH families loaded (value = code; mount ceiling / floor / wall), then other family
         /// types (value = 'Family : Type', mount null).
         /// </summary>
-        static readonly HashSet<string> AlongRuns = new HashSet<string> { "ceiling", "floor", "wall", "soffit", "channel", "floor_frame" };
+        static readonly HashSet<string> AlongRuns = new HashSet<string> { "ceiling", "floor", "wall", "soffit", "channel", "floor_frame", "riser_slab", "riser_wall" };
 
         internal static List<(string Label, string Value, string Mount)> FamilyOptions(Document doc)
         {
@@ -457,6 +468,8 @@ namespace KH.Revit.Commands
                 object rodCell = SupportPlanner.Field(comment, "tier") != null ? "upper tier (on the rods of the tier below)"
                     : on == "channel" ? "clamp on a shared trapeze, stand-off " + SupportPlanner.Field(comment, "standoff") + " mm"
                     : on == "frame" ? "hanger under a floor frame, " + SupportPlanner.Field(comment, "hanger") + " mm"
+                    : on == "slab" ? "riser support on the slab"
+                    : on == "riser_wall" ? "riser wall bracket, wall to axis " + SupportPlanner.Field(comment, "wd") + " mm"
                     : on == "soffit" ? "strap on the soffit, gap " + SupportPlanner.Field(comment, "gap") + " mm"
                     : rod > 0 ? (object)rod
                     : arm != null ? "wall bracket, arm " + arm + " mm"

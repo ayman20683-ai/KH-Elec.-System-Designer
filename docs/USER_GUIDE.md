@@ -172,13 +172,21 @@
 
 **ماسورة لوحدها على الأرض أو الـ roof:** **PP-09** stand قابل للضبط: كلامب FRSR على stud M12، و post، و base plate 150×150 بـ 4 anchors، و `KH Leg Height` = من الأرض لحد أسفل الماسورة (BOP). الـ trays بتاخد CT-05 والدكت DT-07.
 
+**الرايزرات (runs رأسية):** الدكت والـ trays والمواسير والـ conduits الرأسية بقى ليها سبورتات:
+- **عند كل بلاطة الـ riser بيعدي منها:** سبورت قاعد على البلاطة. للمواسير والـ conduits والدكت الدائري **PP-19** (riser clamp ودانه قاعدة على البلاطة على pads)، وللدكت المستطيل **DT-09**، وللـ trays **CT-09** (frame حوالين الـ run على 2 channel 41×41 على البلاطة).
+- **بين الأدوار:** wall bracket على أقرب حيطة في حدود 1 m من جنب الـ riser، بنفس مسافة الـ rule بتاعة السيستم والمقاس. للمواسير والـ conduits والدكت الدائري **PP-20**، وللدكت **DT-10**، وللـ trays **CT-10**.
+- لو مفيش حيطة في حدود 1 m السبورت ده مش بيتحط، والـ Preview بيقولك عددهم عشان تشوف هتعمل إيه.
+- البلاطة بتتلاقي بخطوط رأسية جنب الـ riser (مش في نصه، عشان الفتحة اللي في البلاطة)، في الموديل وفي الـ links. التعليق `on=slab` أو `on=riser_wall wd=…`.
+- المسافة بين السبورتات هي نفس جدول المسافات الأفقي (project defaults)، فلو مواصفات مشروعك ليها مسافة مختلفة للرأسي، عدّلها.
+- ولو مش عايز سبورتات للرايزرات، شيل علامة الاختيار من الشباك.
+
 **Conduit لازق في السقف:** لو المسافة بين أعلى الـ conduit والبلاطة 50 mm أو أقل، بياخد **CN-07** U-strap بخرمين متثبت في البلاطة من غير rod، والتعليق `on=soffit gap=…`.
 
 **المسافات:**
 - الـ **Conduits** من الـ NEC 2017: EMT و IMC و RMC كل 3 متر وفي حدود 900 mm من كل علبة (358.30(A)، 342.30، 344.30)، والـ PVC من Table 352.30 حسب المقاس.
 - الـ **Trays والدكت والمواسير** أرقام البداية دي **مش من كود**، دي project defaults: الـ NEC 392.30(A) بيقول الـ tray حسب تعليمات المصنّع، والدكت والمواسير حسب مواصفات المشروع (SMACNA، MSS SP-58 ...). عدّلها في الجدول من مواصفات مشروعك واضغط **Save for this project** أو **Save as my default**. و **Back to standard** بيرجّع الأصلي.
 
-**فاميليز KH (64 نوع):** زرار **Create KH support families…** في نفس الشباك بيبني كل الأنواع اللي في مكتبة KH MEP Supports كـ families حقيقية (Generic Model) من الـ template بتاع Revit، ويحفظها .rfa في `%LOCALAPPDATA%\KH-Elec\families\Revit <الإصدار>` ويحمّلها في الموديل. بياخد حوالي دقيقة.
+**فاميليز KH (70 نوع):** زرار **Create KH support families…** في نفس الشباك بيبني كل الأنواع اللي في مكتبة KH MEP Supports كـ families حقيقية (Generic Model) من الـ template بتاع Revit، ويحفظها .rfa في `%LOCALAPPDATA%\KH-Elec\families\Revit <الإصدار>` ويحمّلها في الموديل. بياخد حوالي دقيقة.
 
 - الأنواع: CT (trays) و PP (مواسير) و DT (دكت) و CN (conduits) و MS (multi-service) و EQ (معدات) و SB (seismic bracing) و FX (fixings)، بنفس الأسامي اللي في المكتبة (مثلاً `KH_PP_01_Clevis_Hanger`).
 - الفاميلي parametric: `KH Width` و `KH Height` و `KH Service OD` و `KH Rod Length` و `KH Leg Height` و `KH Arm Length` ... كلها shared parameters تقدر تعملها schedule. الكلامب بيختار مقاسه لوحده من `KH Service OD` (`KH Clamp Size`).

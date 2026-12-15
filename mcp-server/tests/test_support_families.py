@@ -17,14 +17,15 @@ def anyio_backend():
 def test_every_recipe_builds_at_its_defaults():
     lib = sf.library()
     fams = lib["families"]
-    assert len(fams) == 64   # the 57 of the reference library + CN-07 and PP-13 .. PP-18
-    assert len({f["code"] for f in fams}) == 64 and len({f["name"] for f in fams}) == 64
+    # the 57 of the reference library + CN-07, PP-13 .. PP-18 and the risers PP-19, PP-20, DT-09, DT-10, CT-09, CT-10
+    assert len(fams) == 70
+    assert len({f["code"] for f in fams}) == 70 and len({f["name"] for f in fams}) == 70
     problems = [p for f in fams for p in sf.check_family(f, lib)]
     assert problems == []
     for f in fams:
         assert f["name"].startswith("KH_" + f["code"].replace("-", "_") + "_")
         assert f["mount"] in ("ceiling", "floor", "wall", "riser", "rack", "surface", "equipment", "bracing", "fixing",
-                              "soffit", "channel", "floor_frame")
+                              "soffit", "channel", "floor_frame", "riser_slab", "riser_wall")
     assert set(lib["defaults"]) == set(lib["key_mounts"])
 
 
@@ -32,7 +33,7 @@ def test_groups_match_the_reference_library():
     counts = {}
     for f in sf.library()["families"]:
         counts[f["code"][:2]] = counts.get(f["code"][:2], 0) + 1
-    assert counts == {"CT": 8, "PP": 18, "DT": 8, "CN": 7, "MS": 4, "EQ": 6, "SB": 4, "FX": 9}
+    assert counts == {"CT": 10, "PP": 20, "DT": 10, "CN": 7, "MS": 4, "EQ": 6, "SB": 4, "FX": 9}
 
 
 def test_formulas():
@@ -76,7 +77,11 @@ def test_wall_defaults_are_wall_brackets():
     mounts = {f["code"]: f["mount"] for f in lib["families"]}
     for key, code in lib["defaults"].items():
         assert mounts[code] in lib["key_mounts"][key], (key, code)
-        if key.endswith("_wall") or key == "pipe_wall_small":
+        if key.endswith("_riser_wall"):
+            assert mounts[code] == "riser_wall"
+        elif key.endswith("_riser_slab"):
+            assert mounts[code] == "riser_slab"
+        elif key.endswith("_wall") or key == "pipe_wall_small":
             assert mounts[code] == "wall"
 
 

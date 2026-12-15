@@ -39,6 +39,9 @@ namespace KH.Revit.Supports
         public SupportPoint Group;   // a pipe of a group on one shared support: the group's root (the root points to itself)
         public List<SupportPoint> Members = new List<SupportPoint>();   // on a group root: every pipe of the group, itself included
         public double GroupZ;        // group root: top of the shared channel (ceiling) or underside of the frame beam (floor)
+        public string Riser;         // a vertical run: "slab" (resting on a slab it passes through) or "wall" (bracket between floors)
+        public bool RiserNoWall;     // a riser support between floors with no wall near enough: not placed
+        public double AlongWallFt, OutFt;   // riser wall bracket: size of the run along the wall and out from it
         public bool InGroup => Group != null;
         public bool IsGroupRoot => Group == this;
         public bool IsMember => Group != null && Group != this;
@@ -47,10 +50,11 @@ namespace KH.Revit.Supports
         public double ArmMm => Mm(WallGapFt + WidthFt + UnitUtils.ConvertToInternalUnits(50, UnitTypeId.Millimeters));
 
         /// <summary>A hanger that found no structure above (wall brackets need none).</summary>
-        public bool NoStructure => !Wall && !IsTier && !Floor && !IsMember && RodMm == null;
+        public bool NoStructure => !Wall && !IsTier && !Floor && !IsMember && Riser == null && RodMm == null;
 
         /// <summary>From the structure to the support bar (the longest rod), mm; 0 on an upper tier (the rods are the lowest tier's).</summary>
         public double? RodMm => IsTier || IsMember ? 0
+            : Riser != null ? (double?)null
             : StructureZ != null && StructureZ.Length > 0 && StructureZ.All(z => z.HasValue)
                 ? Mm(StructureZ.Max(z => z.Value) - (Base ?? Bottom).Z)
                 : (double?)null;
@@ -97,6 +101,9 @@ namespace KH.Revit.Supports
             floor = Points.Count(p => p.Floor),
             soffit_straps = Points.Count(p => p.Soffit),
             on_group_supports = Points.Count(p => p.InGroup),
+            riser_on_slabs = Points.Count(p => p.Riser == "slab"),
+            riser_wall_brackets = Points.Count(p => p.Riser == "wall" && !p.RiserNoWall),
+            riser_no_wall = Points.Count(p => p.RiserNoWall),
             status = Status,
             message = Message,
         };
@@ -133,6 +140,9 @@ namespace KH.Revit.Supports
         };
 
         static readonly BuiltInCategory[] WallCategories = { BuiltInCategory.OST_Walls };
+
+        // what a riser rests on where it passes through
+        static readonly BuiltInCategory[] SlabCategories = { BuiltInCategory.OST_Floors, BuiltInCategory.OST_Roofs };
 
         /// <summary>
         /// Rays against the solids of some categories, in this model and (links = true) in every loaded Revit link,
@@ -208,6 +218,35 @@ namespace KH.Revit.Supports
                     list = list.Select(s => { try { return SolidUtils.CreateTransformed(s, item.Transform); } catch (Exception) { return null; } })
                                .Where(s => s != null).ToList();
                 return item.Solids = list;
+            }
+
+            /// <summary>The stretches of the segment from - to inside solids, as distances from 'from'.</summary>
+            public List<(double A, double B)> Inside(XYZ from, XYZ to)
+            {
+                var result = new List<(double A, double B)>();
+                var lo = new XYZ(Math.Min(from.X, to.X), Math.Min(from.Y, to.Y), Math.Min(from.Z, to.Z));
+                var hi = new XYZ(Math.Max(from.X, to.X), Math.Max(from.Y, to.Y), Math.Max(from.Z, to.Z));
+                Line line;
+                try { line = Line.CreateBound(from, to); }
+                catch (Exception) { return result; }
+                var options = new SolidCurveIntersectionOptions { ResultType = SolidCurveIntersectionMode.CurveSegmentsInside };
+                foreach (var item in _items)
+                {
+                    if (item.Max.X < lo.X || item.Min.X > hi.X || item.Max.Y < lo.Y || item.Min.Y > hi.Y || item.Max.Z < lo.Z || item.Min.Z > hi.Z) continue;
+                    foreach (var solid in Solids(item))
+                    {
+                        SolidCurveIntersection hits;
+                        try { hits = solid.IntersectWithCurve(line, options); }
+                        catch (Exception) { continue; }
+                        for (var i = 0; i < hits.SegmentCount; i++)
+                        {
+                            var seg = hits.GetCurveSegment(i);
+                            double a = seg.GetEndPoint(0).DistanceTo(from), b = seg.GetEndPoint(1).DistanceTo(from);
+                            result.Add((Math.Min(a, b), Math.Max(a, b)));
+                        }
+                    }
+                }
+                return result;
             }
 
             /// <summary>Distance from 'from' along 'dir' to the first solid within max, or null.</summary>
@@ -336,7 +375,8 @@ namespace KH.Revit.Supports
         /// </summary>
         public static List<HostPlan> Plan(Document doc, IEnumerable<Element> hosts, Dictionary<string, List<SupportRule>> rules,
                                           View3D view, bool links, double maxRodM, double? wallGapM = null, bool stack = true,
-                                          string mount = "auto", bool groupPipes = true, double groupGapM = 0.3, double standOffMm = 50)
+                                          string mount = "auto", bool groupPipes = true, double groupGapM = 0.3, double standOffMm = 50,
+                                          bool risers = true)
         {
             var up = new Ray(doc, StructureCategories, links);
             var down = new Ray(doc, FloorCategories, links);
@@ -352,6 +392,7 @@ namespace KH.Revit.Supports
             var wallGap = Ft((wallGapM ?? 0) * 1000);
             var plans = new List<HostPlan>();
             var runs = new List<Run>();
+            var riserRuns = new List<Run>();
             foreach (var e in hosts)
             {
                 var system = SystemOf(e);
@@ -369,10 +410,21 @@ namespace KH.Revit.Supports
                 plan.Round = round;
                 var dir = line.Direction;
                 var horizontal = Math.Sqrt(dir.X * dir.X + dir.Y * dir.Y);
-                if (horizontal < 0.3) { Skip(plan, "vertical run (riser supports are not placed)"); continue; }
+                var vertical = horizontal < 0.3;
+                if (vertical && !risers) { Skip(plan, "vertical run (riser supports turned off)"); continue; }
                 plan.Rule = SupportRules.RuleFor(rules, system, size, plan.Type + " " + RevitUtil.FamilyName(doc, e));
                 if (plan.Rule == null) { Skip(plan, "no support rule for this size"); continue; }
                 if (plan.LengthM < 0.15) { Skip(plan, "shorter than 150 mm"); continue; }
+                if (vertical)
+                {
+                    // a riser: width direction from its connector, the other horizontal axis across it
+                    var hx = WidthDir(e);
+                    riserRuns.Add(new Run
+                    {
+                        Plan = plan, Line = line, Across = hx, Along = XYZ.BasisZ.CrossProduct(hx).Normalize(), W = w, H = h, Ins = ins,
+                    });
+                    continue;
+                }
                 var along = new XYZ(dir.X, dir.Y, 0).Normalize();
                 runs.Add(new Run
                 {
@@ -425,6 +477,19 @@ namespace KH.Revit.Supports
             // a conduit right under the slab: a strap on the soffit, no rod
             foreach (var p in all.Where(p => p.Plan.System == "conduit" && !p.Wall && !p.Floor && !p.IsTier && !p.InGroup && !p.Trapeze))
                 if (p.RodMm is double rod && rod - SupportPoint.Mm(p.HeightFt) <= SoffitStrapMm) p.Soffit = true;
+            if (riserRuns.Count > 0)
+            {
+                var slabs = new Ray(doc, SlabCategories, links);
+                var walls = side ?? new Ray(doc, WallCategories, links);
+                foreach (var run in riserRuns) RiserPoints(run, slabs, walls);
+            }
+            foreach (var plan in plans.Where(x => x.Points.Any(p => p.RiserNoWall)))
+            {
+                plan.Status = "riser: no wall";
+                plan.Message = $"{plan.Points.Count(p => p.RiserNoWall)} riser support(s) between floors found no wall within " +
+                               $"{RiserWallSearchMm / 1000:0.#} m: not placed" +
+                               (plan.Points.Any(p => p.Riser == "slab") ? "" : "; and no slab found around the riser");
+            }
             foreach (var plan in plans.Where(x => x.Points.Any(p => p.FloorMissing)))
             {
                 plan.Status = "no floor";
@@ -476,6 +541,96 @@ namespace KH.Revit.Supports
                 }
             }
             return pt;
+        }
+
+        /// <summary>Riser wall brackets: the wall face at most this far from the side of the riser (mm).</summary>
+        public const double RiserWallSearchMm = 1000;
+
+        /// <summary>The horizontal width direction of a vertical run (its end connector's X axis), else X.</summary>
+        static XYZ WidthDir(Element e)
+        {
+            try
+            {
+                var cm = (e as MEPCurve)?.ConnectorManager;
+                if (cm != null)
+                    foreach (Connector c in cm.Connectors)
+                    {
+                        if (c.ConnectorType != ConnectorType.End) continue;
+                        var bx = c.CoordinateSystem.BasisX;
+                        var h = new XYZ(bx.X, bx.Y, 0);
+                        if (h.GetLength() > 0.5) return h.Normalize();
+                    }
+            }
+            catch (Exception) { /* no connector geometry */ }
+            return XYZ.BasisX;
+        }
+
+        /// <summary>
+        /// The supports of a riser: one resting on every slab it passes through (found by vertical rays beside it, the
+        /// slab having an opening for it), and between them, at the rule's spacing, a bracket on the nearest wall.
+        /// </summary>
+        static void RiserPoints(Run run, Ray slabs, Ray walls)
+        {
+            var plan = run.Plan;
+            var a = run.Line.GetEndPoint(0);
+            var b = run.Line.GetEndPoint(1);
+            if (a.Z > b.Z) { var t = a; a = b; b = t; }
+            double zlo = a.Z, zhi = b.Z;
+            XYZ At(double z) => zhi - zlo < 1e-9 ? a : a + (b - a) * ((z - zlo) / (zhi - zlo));
+            var hx = run.Across;
+            var hy = run.Along;
+            var half = Math.Max(run.W, run.H) / 2;
+
+            var ranges = new List<(double Lo, double Hi)>();
+            foreach (var off in new[] { Ft(75), Ft(300), Ft(600) })
+                foreach (var d in new[] { hx, -hx, hy, -hy })
+                {
+                    var p0 = a + d * (half + off);
+                    var from = new XYZ(p0.X, p0.Y, zlo);
+                    var to = new XYZ(p0.X, p0.Y, zhi);
+                    foreach (var (s0, s1) in slabs.Inside(from, to)) ranges.Add((zlo + s0, zlo + s1));
+                }
+            var tops = new List<double>();
+            foreach (var g in ranges.OrderBy(x => x.Lo))
+            {
+                // overlapping stretches are one slab
+                if (tops.Count > 0 && g.Lo <= tops[tops.Count - 1] + Ft(50)) tops[tops.Count - 1] = Math.Max(tops[tops.Count - 1], g.Hi);
+                else tops.Add(g.Hi);
+            }
+            var lengthM = (zhi - zlo) * 0.3048;
+            var fixedM = tops.Where(z => z > zlo + Ft(50) && z < zhi - Ft(50)).Select(z => (z - zlo) * 0.3048).ToList();
+            foreach (var m in SupportRules.Fill(lengthM, plan.Rule.SpacingM, plan.Rule.EndM, fixedM))
+            {
+                var c = At(zlo + m / 0.3048);
+                var pt = new SupportPoint
+                {
+                    Plan = plan, Center = c, Bottom = c, Base = c, Along = hy, Across = hx, WidthFt = run.W, HeightFt = run.H,
+                    PositionM = m, InsFt = run.Ins, OdFt = Math.Max(run.W - 2 * run.Ins, Ft(5)),
+                    StructureZ = new double?[0], RodX = new double[0],
+                };
+                if (fixedM.Any(f => Math.Abs(f - m) < 1e-6)) pt.Riser = "slab";
+                else
+                {
+                    pt.Riser = "wall";
+                    double? best = null;
+                    foreach (var d in new[] { hx, -hx, hy, -hy })
+                    {
+                        var across = Math.Abs(d.DotProduct(hx)) > 0.5;
+                        var ext = (across ? run.W : run.H) / 2;
+                        var hit = walls.Nearest(c, d, ext + Ft(RiserWallSearchMm) + Ft(5));
+                        if (!hit.HasValue || hit.Value < ext - Ft(5)) continue;
+                        if (best != null && hit.Value - ext >= best.Value) continue;
+                        best = hit.Value - ext;
+                        pt.WallOut = -d;
+                        pt.WallGapFt = Math.Max(0, hit.Value - ext);
+                        pt.WallPoint = c + d * hit.Value;
+                        pt.OutFt = across ? run.W : run.H;
+                        pt.AlongWallFt = across ? run.H : run.W;
+                    }
+                    pt.RiserNoWall = best == null;
+                }
+                plan.Points.Add(pt);
+            }
         }
 
         /// <summary>A conduit whose top is this close to the slab gets a strap fixed to the soffit (mm).</summary>
@@ -769,7 +924,9 @@ namespace KH.Revit.Supports
             string on;
             double? value;
             string key;
-            if (p.InGroup && !frame)
+            if (p.Riser == "slab") { on = "slab"; key = "riser"; value = SupportPoint.Mm(p.WidthFt); }
+            else if (p.Riser == "wall") { on = "riser_wall"; key = "wd"; value = SupportPoint.Mm(p.WallGapFt + p.OutFt / 2); }
+            else if (p.InGroup && !frame)
             {
                 // a clamp / hanger on a group's shared support
                 var g = p.Group;
@@ -821,7 +978,9 @@ namespace KH.Revit.Supports
             var solids = new List<GeometryObject>();
             var fallbackTop = p.Bottom.Z + p.HeightFt + Ft(300);   // nothing found above: a 300 mm stub, flagged
             var frame = false;
-            if (p.InGroup)
+            if (p.Riser == "slab") solids.AddRange(RiserSlab(p));
+            else if (p.Riser == "wall") solids.AddRange(RiserWall(p));
+            else if (p.InGroup)
             {
                 if (p.IsGroupRoot && !clampOnly)
                 {
@@ -854,6 +1013,44 @@ namespace KH.Revit.Supports
             ds.SetShape(solids);
             ds.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p, frame: frame));
             return ds.Id;
+        }
+
+        /// <summary>A 6 mm collar round a vertical run, 50 mm high from z0.</summary>
+        static IEnumerable<Solid> Collar(SupportPoint p, double z0)
+        {
+            var t = Ft(6);
+            var c = new XYZ(p.Center.X, p.Center.Y, z0);
+            foreach (var s in new[] { -1, 1 })
+            {
+                yield return Box(c + p.Across * s * (p.WidthFt / 2 + t / 2), p.Across, p.Along, t, p.HeightFt + 2 * t, Ft(50));
+                yield return Box(c + p.Along * s * (p.HeightFt / 2 + t / 2), p.Across, p.Along, p.WidthFt, t, Ft(50));
+            }
+        }
+
+        /// <summary>A riser at a floor: two 41x41 channels resting on the slab either side of it, a collar on them.</summary>
+        static IEnumerable<Solid> RiserSlab(SupportPoint p)
+        {
+            foreach (var s in new[] { -1, 1 })
+            {
+                var c = p.Center + p.Along * s * (p.HeightFt / 2 + Ft(6) + ChannelFt / 2);
+                yield return Box(new XYZ(c.X, c.Y, p.Center.Z), p.Across, p.Along, p.WidthFt + Ft(300), ChannelFt, ChannelFt);
+            }
+            foreach (var s in Collar(p, p.Center.Z + ChannelFt)) yield return s;
+        }
+
+        /// <summary>A riser between floors: a collar on two 41x41 arms from the wall, a wall plate.</summary>
+        static IEnumerable<Solid> RiserWall(SupportPoint p)
+        {
+            var o = p.WallPoint;
+            var reach = p.WallGapFt + p.OutFt + Ft(80);
+            var side = p.WallOut.CrossProduct(XYZ.BasisZ).Normalize();
+            foreach (var s in new[] { -1, 1 })
+            {
+                var c = o + p.WallOut * (reach / 2) + side * s * (p.AlongWallFt / 2 + Ft(6) + ChannelFt / 2);
+                yield return Box(new XYZ(c.X, c.Y, p.Center.Z - ChannelFt), p.WallOut, side, reach, ChannelFt, ChannelFt);
+            }
+            yield return Box(new XYZ(o.X, o.Y, p.Center.Z - Ft(120)) + p.WallOut * Ft(5), p.WallOut, side, Ft(10), p.AlongWallFt + Ft(140), Ft(160));
+            foreach (var s in Collar(p, p.Center.Z)) yield return s;
         }
 
         /// <summary>A channel (top at topZ) under each tier, rods from the lowest channel to the structure above.</summary>
@@ -1007,7 +1204,22 @@ namespace KH.Revit.Supports
             var at = frame ? p.Base : p.Wall ? p.WallPoint : p.Base ?? p.Bottom;
             var xDir = p.Wall && !frame ? p.WallOut : p.Across;
             var fi = NewInstance(doc, plan, symbol, at, xDir);
-            if (mount == "wall" && !frame)
+            if (p.Riser != null && mount != null)
+            {
+                // origin on the riser's axis (on the slab, or at the bracket); X out of the wall, or across the width on a slab
+                if (!p.Center.IsAlmostEqualTo(at)) ElementTransformUtils.MoveElement(doc, fi.Id, p.Center - at);
+                var x0 = fi.GetTransform().BasisX;
+                var want = p.Riser == "wall" ? p.WallOut : p.Along;
+                var turn = Math.Atan2(x0.X * want.Y - x0.Y * want.X, x0.X * want.X + x0.Y * want.Y);
+                if (Math.Abs(turn) > 1e-6)
+                    ElementTransformUtils.RotateElement(doc, fi.Id, Line.CreateBound(p.Center, p.Center + XYZ.BasisZ), turn);
+                var wall = p.Riser == "wall";
+                SetIf(fi, "KH Width", wall ? p.AlongWallFt : p.WidthFt);
+                SetIf(fi, "KH Height", wall ? p.OutFt : p.HeightFt);
+                SetIf(fi, "KH Service OD", p.WidthFt);
+                if (wall) SetIf(fi, "KH Wall Distance", p.WallGapFt + p.OutFt / 2);
+            }
+            else if (mount == "wall" && !frame)
             {
                 if (fi.LookupParameter("KH Wall Distance") != null)
                 {

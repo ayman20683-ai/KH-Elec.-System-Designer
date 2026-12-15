@@ -288,6 +288,54 @@
    686.0,
    710.0,
    740.0
+  ],
+  "riser": [
+   14.0,
+   19.0,
+   25.0,
+   30.0,
+   36.0,
+   43.0,
+   51.0,
+   58.0,
+   64.0,
+   67.0,
+   72.0,
+   80.0,
+   86.0,
+   92.0,
+   105.0,
+   112.0,
+   118.0,
+   130.0,
+   137.0,
+   142.0,
+   153.0,
+   166.0,
+   172.0,
+   183.0,
+   203.0,
+   212.0,
+   220.0,
+   228.0,
+   253.0,
+   296.0,
+   305.0,
+   318.0,
+   328.0,
+   355.0,
+   356.0,
+   372.0,
+   409.0,
+   462.0,
+   508.0,
+   560,
+   630,
+   710,
+   800,
+   900,
+   1000,
+   1250
   ]
  },
  "defaults": {
@@ -309,7 +357,17 @@
   "duct_floor": "DT-07",
   "pipe_floor": "PP-09",
   "conduit_floor": "PP-09",
-  "pipe_floor_group": "PP-16"
+  "pipe_floor_group": "PP-16",
+  "tray_riser_slab": "CT-09",
+  "tray_riser_wall": "CT-10",
+  "duct_riser_slab": "DT-09",
+  "duct_riser_wall": "DT-10",
+  "duct_round_riser_slab": "PP-19",
+  "duct_round_riser_wall": "PP-20",
+  "pipe_riser_slab": "PP-19",
+  "pipe_riser_wall": "PP-20",
+  "conduit_riser_slab": "PP-19",
+  "conduit_riser_wall": "PP-20"
  },
  "key_mounts": {
   "tray": [
@@ -373,6 +431,36 @@
   ],
   "pipe_floor_group": [
    "floor_frame"
+  ],
+  "tray_riser_slab": [
+   "riser_slab"
+  ],
+  "tray_riser_wall": [
+   "riser_wall"
+  ],
+  "duct_riser_slab": [
+   "riser_slab"
+  ],
+  "duct_riser_wall": [
+   "riser_wall"
+  ],
+  "duct_round_riser_slab": [
+   "riser_slab"
+  ],
+  "duct_round_riser_wall": [
+   "riser_wall"
+  ],
+  "pipe_riser_slab": [
+   "riser_slab"
+  ],
+  "pipe_riser_wall": [
+   "riser_wall"
+  ],
+  "conduit_riser_slab": [
+   "riser_slab"
+  ],
+  "conduit_riser_wall": [
+   "riser_wall"
   ]
  },
  "products": {
@@ -2103,6 +2191,54 @@
     {
      "shape": "box",
      "x": [
+      "-(KH Wall Distance)",
+      "KH Height / 2 + 80 mm"
+     ],
+     "y": [
+      "KH Width / 2 + 5 mm",
+      "KH Width / 2 + 46 mm"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Height / 2 + 80 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 46 mm)",
+      "-(KH Width / 2 + 5 mm)"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "-(KH Wall Distance - 10 mm)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 70 mm)",
+      "KH Width / 2 + 70 mm"
+     ],
+     "z": [
+      "-120",
+      "40"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
       "KH Height / 2",
       "KH Height / 2 + 5 mm"
      ],
@@ -2175,38 +2311,6 @@
       "KH Width / 2 + 46 mm"
      ],
      "z": [
-      "-41",
-      "0"
-     ],
-     "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Wall Distance)",
-      "KH Height / 2 + 80 mm"
-     ],
-     "y": [
-      "-(KH Width / 2 + 46 mm)",
-      "-(KH Width / 2 + 5 mm)"
-     ],
-     "z": [
-      "-41",
-      "0"
-     ],
-     "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Wall Distance)",
-      "KH Height / 2 + 80 mm"
-     ],
-     "y": [
-      "KH Width / 2 + 5 mm",
-      "KH Width / 2 + 46 mm"
-     ],
-     "z": [
       "KH Bracket Spacing - 41 mm",
       "KH Bracket Spacing"
      ],
@@ -2227,22 +2331,6 @@
       "KH Bracket Spacing"
      ],
      "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Wall Distance)",
-      "-(KH Wall Distance - 10 mm)"
-     ],
-     "y": [
-      "-(KH Width / 2 + 70 mm)",
-      "KH Width / 2 + 70 mm"
-     ],
-     "z": [
-      "-120",
-      "40"
-     ],
-     "mat": "fixing"
     },
     {
      "shape": "box",
@@ -3005,6 +3093,54 @@
      "mat": "fixing"
     },
     {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Clamp Size / 2 + 80 mm"
+     ],
+     "y": [
+      "KH Clamp Size / 2 + 6 mm",
+      "KH Clamp Size / 2 + 47 mm"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Clamp Size / 2 + 80 mm"
+     ],
+     "y": [
+      "-(KH Clamp Size / 2 + 47 mm)",
+      "-(KH Clamp Size / 2 + 6 mm)"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "-(KH Wall Distance - 10 mm)"
+     ],
+     "y": [
+      "-(KH Clamp Size / 2 + 70 mm)",
+      "KH Clamp Size / 2 + 70 mm"
+     ],
+     "z": [
+      "-120",
+      "40"
+     ],
+     "mat": "fixing"
+    },
+    {
      "shape": "ring",
      "axis": "z",
      "part": "full",
@@ -3027,38 +3163,6 @@
       "KH Clamp Size / 2 + 47 mm"
      ],
      "z": [
-      "-41",
-      "0"
-     ],
-     "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Wall Distance)",
-      "KH Clamp Size / 2 + 80 mm"
-     ],
-     "y": [
-      "-(KH Clamp Size / 2 + 47 mm)",
-      "-(KH Clamp Size / 2 + 6 mm)"
-     ],
-     "z": [
-      "-41",
-      "0"
-     ],
-     "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Wall Distance)",
-      "KH Clamp Size / 2 + 80 mm"
-     ],
-     "y": [
-      "KH Clamp Size / 2 + 6 mm",
-      "KH Clamp Size / 2 + 47 mm"
-     ],
-     "z": [
       "KH Bracket Spacing - 41 mm",
       "KH Bracket Spacing"
      ],
@@ -3079,22 +3183,6 @@
       "KH Bracket Spacing"
      ],
      "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Wall Distance)",
-      "-(KH Wall Distance - 10 mm)"
-     ],
-     "y": [
-      "-(KH Clamp Size / 2 + 70 mm)",
-      "KH Clamp Size / 2 + 70 mm"
-     ],
-     "z": [
-      "-120",
-      "40"
-     ],
-     "mat": "fixing"
     },
     {
      "shape": "box",
@@ -5695,6 +5783,54 @@
     {
      "shape": "box",
      "x": [
+      "-(KH Wall Distance)",
+      "KH Height / 2 + 80 mm"
+     ],
+     "y": [
+      "KH Width / 2 + 5 mm",
+      "KH Width / 2 + 46 mm"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Height / 2 + 80 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 46 mm)",
+      "-(KH Width / 2 + 5 mm)"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "-(KH Wall Distance - 10 mm)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 70 mm)",
+      "KH Width / 2 + 70 mm"
+     ],
+     "z": [
+      "-120",
+      "40"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
       "KH Height / 2",
       "KH Height / 2 + 5 mm"
      ],
@@ -5767,38 +5903,6 @@
       "KH Width / 2 + 46 mm"
      ],
      "z": [
-      "-41",
-      "0"
-     ],
-     "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Wall Distance)",
-      "KH Height / 2 + 80 mm"
-     ],
-     "y": [
-      "-(KH Width / 2 + 46 mm)",
-      "-(KH Width / 2 + 5 mm)"
-     ],
-     "z": [
-      "-41",
-      "0"
-     ],
-     "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Wall Distance)",
-      "KH Height / 2 + 80 mm"
-     ],
-     "y": [
-      "KH Width / 2 + 5 mm",
-      "KH Width / 2 + 46 mm"
-     ],
-     "z": [
       "KH Bracket Spacing - 41 mm",
       "KH Bracket Spacing"
      ],
@@ -5819,22 +5923,6 @@
       "KH Bracket Spacing"
      ],
      "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Wall Distance)",
-      "-(KH Wall Distance - 10 mm)"
-     ],
-     "y": [
-      "-(KH Width / 2 + 70 mm)",
-      "KH Width / 2 + 70 mm"
-     ],
-     "z": [
-      "-120",
-      "40"
-     ],
-     "mat": "fixing"
     },
     {
      "shape": "box",
@@ -5853,6 +5941,227 @@
      "mat": "fixing"
     }
    ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-19",
+   "name": "KH_PP_19_Riser_Clamp_On_Slab",
+   "title": "Riser Clamp On Slab",
+   "group": "Pipe",
+   "systems": [
+    "pipe",
+    "conduit",
+    "duct"
+   ],
+   "mount": "riser_slab",
+   "description": "Vertical pipe, conduit or round duct at a floor: two-piece riser clamp whose ears rest on the slab on elastomer pads (origin on the axis at the top of the slab). Schematic: check the real clamp and the load it takes.",
+   "params": {
+    "KH Service OD": 88.9
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "z",
+     "part": "full",
+     "t": 8,
+     "gap": 0,
+     "z": [
+      "6",
+      "56"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 60 mm",
+      "KH Clamp Size / 2 + 140 mm"
+     ],
+     "y": [
+      "-30",
+      "30"
+     ],
+     "z": [
+      "0",
+      "6"
+     ],
+     "mat": "rubber"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 140 mm)",
+      "-(KH Clamp Size / 2 + 60 mm)"
+     ],
+     "y": [
+      "-30",
+      "30"
+     ],
+     "z": [
+      "0",
+      "6"
+     ],
+     "mat": "rubber"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 8 mm",
+      "KH Clamp Size / 2 + 150 mm"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "6",
+      "56"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 150 mm)",
+      "-(KH Clamp Size / 2 + 8 mm)"
+     ],
+     "y": [
+      "-10",
+      "10"
+     ],
+     "z": [
+      "6",
+      "56"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 24 mm",
+      "KH Clamp Size / 2 + 40 mm"
+     ],
+     "y": [
+      "-20",
+      "20"
+     ],
+     "z": [
+      "22",
+      "40"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 40 mm)",
+      "-(KH Clamp Size / 2 + 24 mm)"
+     ],
+     "y": [
+      "-20",
+      "20"
+     ],
+     "z": [
+      "22",
+      "40"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "riser"
+   },
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "PP-20",
+   "name": "KH_PP_20_Riser_Wall_Clamp",
+   "title": "Riser Wall Clamp",
+   "group": "Pipe",
+   "systems": [
+    "pipe",
+    "conduit",
+    "duct"
+   ],
+   "mount": "riser_wall",
+   "description": "Vertical pipe, conduit or round duct between floors: clamp on two 41x41 arms from the wall (origin on the axis; KH Wall Distance = wall face to the axis).",
+   "params": {
+    "KH Service OD": 88.9,
+    "KH Wall Distance": 250
+   },
+   "parts": [
+    {
+     "shape": "ring",
+     "axis": "z",
+     "part": "full",
+     "t": 6,
+     "gap": 0,
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Clamp Size / 2 + 80 mm"
+     ],
+     "y": [
+      "KH Clamp Size / 2 + 6 mm",
+      "KH Clamp Size / 2 + 47 mm"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Clamp Size / 2 + 80 mm"
+     ],
+     "y": [
+      "-(KH Clamp Size / 2 + 47 mm)",
+      "-(KH Clamp Size / 2 + 6 mm)"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "-(KH Wall Distance - 10 mm)"
+     ],
+     "y": [
+      "-(KH Clamp Size / 2 + 70 mm)",
+      "KH Clamp Size / 2 + 70 mm"
+     ],
+     "z": [
+      "-120",
+      "40"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "riser"
+   },
    "texts": {
     "KH Rod Size": "M10",
     "KH Channel": "41x41"
@@ -6418,6 +6727,54 @@
      "mat": "fixing"
     },
     {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Clamp Size / 2 + 80 mm"
+     ],
+     "y": [
+      "KH Clamp Size / 2 + 3 mm",
+      "KH Clamp Size / 2 + 44 mm"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Clamp Size / 2 + 80 mm"
+     ],
+     "y": [
+      "-(KH Clamp Size / 2 + 44 mm)",
+      "-(KH Clamp Size / 2 + 3 mm)"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "-(KH Wall Distance - 10 mm)"
+     ],
+     "y": [
+      "-(KH Clamp Size / 2 + 70 mm)",
+      "KH Clamp Size / 2 + 70 mm"
+     ],
+     "z": [
+      "-120",
+      "40"
+     ],
+     "mat": "fixing"
+    },
+    {
      "shape": "ring",
      "axis": "z",
      "part": "full",
@@ -6440,38 +6797,6 @@
       "KH Clamp Size / 2 + 44 mm"
      ],
      "z": [
-      "-41",
-      "0"
-     ],
-     "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Wall Distance)",
-      "KH Clamp Size / 2 + 80 mm"
-     ],
-     "y": [
-      "-(KH Clamp Size / 2 + 44 mm)",
-      "-(KH Clamp Size / 2 + 3 mm)"
-     ],
-     "z": [
-      "-41",
-      "0"
-     ],
-     "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Wall Distance)",
-      "KH Clamp Size / 2 + 80 mm"
-     ],
-     "y": [
-      "KH Clamp Size / 2 + 3 mm",
-      "KH Clamp Size / 2 + 44 mm"
-     ],
-     "z": [
       "KH Bracket Spacing - 41 mm",
       "KH Bracket Spacing"
      ],
@@ -6492,22 +6817,6 @@
       "KH Bracket Spacing"
      ],
      "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Wall Distance)",
-      "-(KH Wall Distance - 10 mm)"
-     ],
-     "y": [
-      "-(KH Clamp Size / 2 + 70 mm)",
-      "KH Clamp Size / 2 + 70 mm"
-     ],
-     "z": [
-      "-120",
-      "40"
-     ],
-     "mat": "fixing"
     },
     {
      "shape": "box",
@@ -6697,6 +7006,636 @@
     "list": "usp"
    },
    "product": "USP",
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "DT-09",
+   "name": "KH_DT_09_Riser_Frame_On_Slab",
+   "title": "Riser Frame On Slab",
+   "group": "HVAC Duct",
+   "systems": [
+    "duct"
+   ],
+   "mount": "riser_slab",
+   "description": "Vertical rectangular duct at a floor: frame round the duct on two 41x41 channels resting on the slab (origin at the centre, top of the slab; KH Width along the channels, KH Height across).",
+   "params": {
+    "KH Width": 600,
+    "KH Height": 400
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "KH Height / 2",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "41",
+      "101"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "-(KH Height / 2)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "41",
+      "101"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "KH Width / 2",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "41",
+      "101"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "-(KH Width / 2)"
+     ],
+     "z": [
+      "41",
+      "101"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Height / 2 + 5 mm",
+      "KH Height / 2 + 46 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 150 mm)",
+      "KH Width / 2 + 150 mm"
+     ],
+     "z": [
+      "0",
+      "41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 46 mm)",
+      "-(KH Height / 2 + 5 mm)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 150 mm)",
+      "KH Width / 2 + 150 mm"
+     ],
+     "z": [
+      "0",
+      "41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Height / 2 + 20 mm",
+      "KH Height / 2 + 31 mm"
+     ],
+     "y": [
+      "KH Width / 2 + 100 mm",
+      "KH Width / 2 + 120 mm"
+     ],
+     "z": [
+      "41",
+      "49"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 31 mm)",
+      "-(KH Height / 2 + 20 mm)"
+     ],
+     "y": [
+      "KH Width / 2 + 100 mm",
+      "KH Width / 2 + 120 mm"
+     ],
+     "z": [
+      "41",
+      "49"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Height / 2 + 20 mm",
+      "KH Height / 2 + 31 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 120 mm)",
+      "-(KH Width / 2 + 100 mm)"
+     ],
+     "z": [
+      "41",
+      "49"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 31 mm)",
+      "-(KH Height / 2 + 20 mm)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 120 mm)",
+      "-(KH Width / 2 + 100 mm)"
+     ],
+     "z": [
+      "41",
+      "49"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "DT-10",
+   "name": "KH_DT_10_Riser_Wall_Bracket",
+   "title": "Riser Wall Bracket",
+   "group": "HVAC Duct",
+   "systems": [
+    "duct"
+   ],
+   "mount": "riser_wall",
+   "description": "Vertical rectangular duct between floors: frame round the duct on two arms from the wall (origin at the centre; KH Width along the wall, KH Height out from it; KH Wall Distance = wall face to the centre).",
+   "params": {
+    "KH Width": 600,
+    "KH Height": 400,
+    "KH Wall Distance": 400
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "KH Height / 2",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "-(KH Height / 2)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "KH Width / 2",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "-(KH Width / 2)"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Height / 2 + 80 mm"
+     ],
+     "y": [
+      "KH Width / 2 + 5 mm",
+      "KH Width / 2 + 46 mm"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Height / 2 + 80 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 46 mm)",
+      "-(KH Width / 2 + 5 mm)"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "-(KH Wall Distance - 10 mm)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 70 mm)",
+      "KH Width / 2 + 70 mm"
+     ],
+     "z": [
+      "-120",
+      "40"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CT-09",
+   "name": "KH_CT_09_Riser_Support_On_Slab",
+   "title": "Riser Support On Slab",
+   "group": "Cable Tray & Ladder",
+   "systems": [
+    "tray"
+   ],
+   "mount": "riser_slab",
+   "description": "Vertical tray at a floor: frame round the tray on two 41x41 channels resting on the slab (origin at the centre, top of the slab).",
+   "params": {
+    "KH Width": 300,
+    "KH Height": 100
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "KH Height / 2",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "41",
+      "101"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "-(KH Height / 2)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "41",
+      "101"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "KH Width / 2",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "41",
+      "101"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "-(KH Width / 2)"
+     ],
+     "z": [
+      "41",
+      "101"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Height / 2 + 5 mm",
+      "KH Height / 2 + 46 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 150 mm)",
+      "KH Width / 2 + 150 mm"
+     ],
+     "z": [
+      "0",
+      "41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 46 mm)",
+      "-(KH Height / 2 + 5 mm)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 150 mm)",
+      "KH Width / 2 + 150 mm"
+     ],
+     "z": [
+      "0",
+      "41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Height / 2 + 20 mm",
+      "KH Height / 2 + 31 mm"
+     ],
+     "y": [
+      "KH Width / 2 + 100 mm",
+      "KH Width / 2 + 120 mm"
+     ],
+     "z": [
+      "41",
+      "49"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 31 mm)",
+      "-(KH Height / 2 + 20 mm)"
+     ],
+     "y": [
+      "KH Width / 2 + 100 mm",
+      "KH Width / 2 + 120 mm"
+     ],
+     "z": [
+      "41",
+      "49"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Height / 2 + 20 mm",
+      "KH Height / 2 + 31 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 120 mm)",
+      "-(KH Width / 2 + 100 mm)"
+     ],
+     "z": [
+      "41",
+      "49"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 31 mm)",
+      "-(KH Height / 2 + 20 mm)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 120 mm)",
+      "-(KH Width / 2 + 100 mm)"
+     ],
+     "z": [
+      "41",
+      "49"
+     ],
+     "mat": "fixing"
+    }
+   ],
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
+   "code": "CT-10",
+   "name": "KH_CT_10_Riser_Wall_Bracket",
+   "title": "Riser Wall Bracket",
+   "group": "Cable Tray & Ladder",
+   "systems": [
+    "tray"
+   ],
+   "mount": "riser_wall",
+   "description": "Vertical tray between floors: frame round the tray on two arms from the wall (origin at the centre; KH Width along the wall, KH Height out from it; KH Wall Distance = wall face to the centre).",
+   "params": {
+    "KH Width": 300,
+    "KH Height": 100,
+    "KH Wall Distance": 250
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "KH Height / 2",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "-(KH Height / 2)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "KH Width / 2",
+      "KH Width / 2 + 5 mm"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Height / 2 + 5 mm)",
+      "KH Height / 2 + 5 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 5 mm)",
+      "-(KH Width / 2)"
+     ],
+     "z": [
+      "0",
+      "50"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Height / 2 + 80 mm"
+     ],
+     "y": [
+      "KH Width / 2 + 5 mm",
+      "KH Width / 2 + 46 mm"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "KH Height / 2 + 80 mm"
+     ],
+     "y": [
+      "-(KH Width / 2 + 46 mm)",
+      "-(KH Width / 2 + 5 mm)"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Wall Distance)",
+      "-(KH Wall Distance - 10 mm)"
+     ],
+     "y": [
+      "-(KH Width / 2 + 70 mm)",
+      "KH Width / 2 + 70 mm"
+     ],
+     "z": [
+      "-120",
+      "40"
+     ],
+     "mat": "fixing"
+    }
+   ],
    "texts": {
     "KH Rod Size": "M10",
     "KH Channel": "41x41"

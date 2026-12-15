@@ -49,6 +49,8 @@ CLAMP_LISTS = {
     # fischer U-bolt UB50 (D)
     "ub50": [r[1] for r in fx.UB50],
 }
+# riser clamps: pipe clamp sizes, then round duct sizes above them
+CLAMP_LISTS["riser"] = CLAMP_LISTS["pipe_clamp"] + [d for d in CLAMP_LISTS["duct"] if d > CLAMP_LISTS["pipe_clamp"][-1]]
 
 # product per clamp size, for the KH Product parameter ("fischer FRSR 87-92 M8 / M10")
 PRODUCTS = {
@@ -215,28 +217,51 @@ def frsr_ring(at_axis=False, y=10):
     return parts
 
 
-def rect_riser(t=5):
+def rect_band(z0, z1, t=5):
+    """A flat-bar frame round a vertical rectangle (H along X, W along Y)."""
+    parts = both_x(box([half(H), half(H, t)], [neg(half(W, t)), half(W, t)], [z0, z1], "fixing"))
+    parts += [box([neg(half(H, t)), half(H, t)], [half(W), half(W, t)], [z0, z1], "fixing")]
+    return parts + [my(parts[-1])]
+
+
+def rect_riser(t=5, levels=2):
+    """Wall brackets for a vertical rectangle (wall at X = -KH Wall Distance): two levels KH Bracket Spacing apart, or one."""
     parts = []
-    for z0, z1 in (("0", "50"), (BS, plus(BS, 50))):
-        parts += both_x(box([half(H), half(H, t)], [neg(half(W, t)), half(W, t)], [z0, z1], "fixing"))
-        parts += [box([neg(half(H, t)), half(H, t)], [half(W), half(W, t)], [z0, z1], "fixing")]
-        parts += [my(parts[-1])]
-    for z0, z1 in (("-41", "0"), (plus(BS, -41), BS)):
-        arm = box([neg(WD), half(H, 80)], [half(W, t), half(W, t + 41)], [z0, z1])
+    lv = [("0", "50", "-41", "0", "-120", "40"),
+          (BS, plus(BS, 50), plus(BS, -41), BS, plus(BS, -120), plus(BS, 40))][:levels]
+    for b0, b1, a0, a1, p0, p1 in lv:
+        parts += rect_band(b0, b1, t)
+        arm = box([neg(WD), half(H, 80)], [half(W, t), half(W, t + 41)], [a0, a1])
         parts += [arm, my(arm)]
-    for z0, z1 in (("-120", "40"), (plus(BS, -120), plus(BS, 40))):
-        parts.append(box([neg(WD), neg(plus(WD, -10))], [neg(half(W, 70)), half(W, 70)], [z0, z1], "fixing"))
+        parts.append(box([neg(WD), neg(plus(WD, -10))], [neg(half(W, 70)), half(W, 70)], [p0, p1], "fixing"))
     return parts
 
 
-def round_riser(t=6):
-    parts = [ring_z(["0", "50"], t, "fixing"), ring_z([BS, plus(BS, 50)], t, "fixing")]
-    for z0, z1 in (("-41", "0"), (plus(BS, -41), BS)):
-        arm = box([neg(WD), half(C, 80)], [half(C, t), half(C, t + 41)], [z0, z1])
+def round_riser(t=6, levels=2):
+    parts = []
+    lv = [("0", "50", "-41", "0", "-120", "40"),
+          (BS, plus(BS, 50), plus(BS, -41), BS, plus(BS, -120), plus(BS, 40))][:levels]
+    for b0, b1, a0, a1, p0, p1 in lv:
+        parts.append(ring_z([b0, b1], t, "fixing"))
+        arm = box([neg(WD), half(C, 80)], [half(C, t), half(C, t + 41)], [a0, a1])
         parts += [arm, my(arm)]
-    for z0, z1 in (("-120", "40"), (plus(BS, -120), plus(BS, 40))):
-        parts.append(box([neg(WD), neg(plus(WD, -10))], [neg(half(C, 70)), half(C, 70)], [z0, z1], "fixing"))
+        parts.append(box([neg(WD), neg(plus(WD, -10))], [neg(half(C, 70)), half(C, 70)], [p0, p1], "fixing"))
     return parts
+
+
+def slab_riser_round():
+    """A two-piece riser clamp at a floor: its ears rest on the slab on elastomer pads (origin: axis, top of slab)."""
+    return ([ring_z(["6", "56"], 8)]
+            + both_x(box([half(C, 60), half(C, 140)], sym(30), ["0", "6"], "rubber"))
+            + both_x(box([half(C, 8), half(C, 150)], sym(10), ["6", "56"]))
+            + both_x(box([half(C, 24), half(C, 40)], sym(20), ["22", "40"], "fixing")))
+
+
+def slab_riser_rect():
+    """A frame round a vertical duct / tray on two 41x41 channels resting on the slab (origin: centre, top of slab)."""
+    return (rect_band("41", "101")
+            + both_x(box([half(H, 5), half(H, 46)], [neg(half(W, 150)), half(W, 150)], ["0", "41"]))
+            + four(box([half(H, 20), half(H, 31)], [half(W, 100), half(W, 120)], ["41", "49"], "fixing")))
 
 
 def shoe():
@@ -461,6 +486,16 @@ def families():
         fam("DT-08", "Vertical Duct Support", dt, ["duct"], "riser", {**DUCT, WD: 400, BS: 1500}, rect_riser(),
             "Wall brackets with frames for a vertical rectangular duct."),
 
+        fam("PP-19", "Riser Clamp On Slab", pp, ["pipe", "conduit", "duct"], "riser_slab", {D: 88.9},
+            slab_riser_round(),
+            "Vertical pipe, conduit or round duct at a floor: two-piece riser clamp whose ears rest on the slab on "
+            "elastomer pads (origin on the axis at the top of the slab). Schematic: check the real clamp and the "
+            "load it takes.", clamp="riser"),
+        fam("PP-20", "Riser Wall Clamp", pp, ["pipe", "conduit", "duct"], "riser_wall", {D: 88.9, WD: 250},
+            round_riser(levels=1),
+            "Vertical pipe, conduit or round duct between floors: clamp on two 41x41 arms from the wall (origin on the "
+            "axis; KH Wall Distance = wall face to the axis).", clamp="riser"),
+
         fam("CN-01", "One Hole Strap", cn, ["conduit"], "surface", {D: 25},
             [ring("top", 2.5, (-10, 10))]
             + both_x(box([half(C), half(C, 2.5)], sym(10), ["0", half(C)]))
@@ -492,6 +527,19 @@ def families():
             "Conduit right under the slab: two-hole U-strap fixed to the soffit, no rod (fischer U-strap USP sizes, "
             "p. 162; origin at the bottom of the conduit; KH Soffit Gap = top of the conduit to the soffit).",
             clamp="usp", product="USP"),
+
+        fam("DT-09", "Riser Frame On Slab", dt, ["duct"], "riser_slab", {**DUCT}, slab_riser_rect(),
+            "Vertical rectangular duct at a floor: frame round the duct on two 41x41 channels resting on the slab "
+            "(origin at the centre, top of the slab; KH Width along the channels, KH Height across)."),
+        fam("DT-10", "Riser Wall Bracket", dt, ["duct"], "riser_wall", {**DUCT, WD: 400}, rect_riser(levels=1),
+            "Vertical rectangular duct between floors: frame round the duct on two arms from the wall (origin at the "
+            "centre; KH Width along the wall, KH Height out from it; KH Wall Distance = wall face to the centre)."),
+        fam("CT-09", "Riser Support On Slab", ct, ["tray"], "riser_slab", {**TRAY}, slab_riser_rect(),
+            "Vertical tray at a floor: frame round the tray on two 41x41 channels resting on the slab (origin at the "
+            "centre, top of the slab)."),
+        fam("CT-10", "Riser Wall Bracket", ct, ["tray"], "riser_wall", {**TRAY, WD: 250}, rect_riser(levels=1),
+            "Vertical tray between floors: frame round the tray on two arms from the wall (origin at the centre; "
+            "KH Width along the wall, KH Height out from it; KH Wall Distance = wall face to the centre)."),
 
         fam("MS-01", "Combined Trapeze", ms, ["duct", "pipe", "tray", "conduit"], "ceiling", {W: 900, **rl}, trapeze(),
             "One trapeze for several services; KH Width = width of the group."),
@@ -599,6 +647,9 @@ DEFAULTS = {
     "conduit_soffit": "CN-07",
     "pipe_group": "PP-04", "pipe_clamp": "PP-13", "pipe_clamp_insulated": "PP-15",
     "tray_floor": "CT-05", "duct_floor": "DT-07", "pipe_floor": "PP-09", "conduit_floor": "PP-09", "pipe_floor_group": "PP-16",
+    "tray_riser_slab": "CT-09", "tray_riser_wall": "CT-10", "duct_riser_slab": "DT-09", "duct_riser_wall": "DT-10",
+    "duct_round_riser_slab": "PP-19", "duct_round_riser_wall": "PP-20", "pipe_riser_slab": "PP-19",
+    "pipe_riser_wall": "PP-20", "conduit_riser_slab": "PP-19", "conduit_riser_wall": "PP-20",
 }
 
 # the mounts each key accepts
@@ -609,6 +660,7 @@ KEY_MOUNTS = {
     "conduit_soffit": ["soffit"], "pipe_group": ["ceiling"], "pipe_clamp": ["channel"], "pipe_clamp_insulated": ["channel"],
     "tray_floor": ["floor"], "duct_floor": ["floor"], "pipe_floor": ["floor"], "conduit_floor": ["floor"],
     "pipe_floor_group": ["floor_frame"],
+    **{f"{k}_riser_{m}": [f"riser_{m}"] for k in ("tray", "duct", "duct_round", "pipe", "conduit") for m in ("slab", "wall")},
 }
 
 
