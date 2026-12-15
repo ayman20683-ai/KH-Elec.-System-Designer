@@ -50,7 +50,7 @@ namespace KH.Revit.Commands
                     var plans = PlanFor(ctx);
                     var build = ToBuild(ctx, KhCodesWanted(ctx)).Count;
                     return (build > 0 ? $"Build and load {build} KH support families (new or updated), then place " : "Place ") +
-                           $"{plans.Sum(p => p.Points.Count(x => !x.RiserNoWall))} MEP support(s) on {plans.Count(p => p.Points.Count > 0)} run(s)" +
+                           $"{plans.Sum(p => p.Points.Count(x => !x.RiserNoWall && !x.OnFloor))} MEP support(s) on {plans.Count(p => p.Points.Count > 0)} run(s)" +
                            (ctx.Bool("replace", true) ? ", replacing the KH supports already on them" : "");
                 },
                 Run = Place,
@@ -137,13 +137,14 @@ namespace KH.Revit.Commands
             var bySystem = plans.GroupBy(p => p.System).ToDictionary(g => g.Key, g => new
             {
                 runs = g.Count(),
-                supports = g.Sum(p => p.Points.Count(x => !x.RiserNoWall)),
+                supports = g.Sum(p => p.Points.Count(x => !x.RiserNoWall && !x.OnFloor)),
                 length_m = Math.Round(g.Sum(p => p.LengthM), 1),
                 no_structure = g.Sum(p => p.Points.Count(x => x.NoStructure)),
                 wall_brackets = g.Sum(p => p.Points.Count(x => x.Wall)),
                 upper_tiers = g.Sum(p => p.Points.Count(x => x.IsTier)),
                 floor = g.Sum(p => p.Points.Count(x => x.Floor || (x.IsMember && x.Group.Floor))),
                 no_floor = g.Sum(p => p.Points.Count(x => x.FloorMissing)),
+                on_floor = g.Sum(p => p.Points.Count(x => x.OnFloor)),
                 soffit_straps = g.Sum(p => p.Points.Count(x => x.Soffit)),
                 group_supports = g.Sum(p => p.Points.Count(x => x.IsGroupRoot)),
                 riser_on_slabs = g.Sum(p => p.Points.Count(x => x.Riser == "slab")),
@@ -156,7 +157,7 @@ namespace KH.Revit.Commands
             });
             return new
             {
-                supports = plans.Sum(p => p.Points.Count(x => !x.RiserNoWall)),
+                supports = plans.Sum(p => p.Points.Count(x => !x.RiserNoWall && !x.OnFloor)),
                 runs = plans.Count,
                 by_system = bySystem,
                 placed,
@@ -171,7 +172,8 @@ namespace KH.Revit.Commands
                        "(arm = gap + run width + 50 mm). Trays / rectangular ducts stacked right above each other share one multi-tier support " +
                        "(common rods to the lowest tier, a channel per tier; stack_tiers = false to turn off). Pipes side by side at the same " +
                        "level share one trapeze (spacing of the smallest pipe) with a clamp per pipe. Floor = stand / frame on the floor or roof " +
-                       "below. Conduits within 50 mm of the slab get a strap on the soffit. Risers: a support resting on each slab they pass " +
+                       "below, decided per run (one kind of support along a run); stacked runs on the floor stand as one multi-tier frame; a run " +
+                       "lying on the floor (under 55 mm) gets none. Conduits within 50 mm of the slab get a strap on the soffit. Risers: a support resting on each slab they pass " +
                        "through, wall brackets between floors at the same spacing rule (nearest wall within 1 m; none placed where there is no wall). Conduit spacing is NEC 2017; tray, duct and pipe " +
                        "spacing are project defaults unless you saved your own rules. Clamp products are fischer catalogue sizes; frames, " +
                        "posts and plates are schematic: check the real hardware.",
@@ -207,7 +209,7 @@ namespace KH.Revit.Commands
                 foreach (var plan in plans)
                     foreach (var p in plan.Points)
                     {
-                        if (p.RiserNoWall) continue;   // between floors with no wall: reported, not placed
+                        if (p.RiserNoWall || p.OnFloor) continue;   // no wall between floors / lying on the floor: reported, not placed
                         try
                         {
                             if (p.InGroup)

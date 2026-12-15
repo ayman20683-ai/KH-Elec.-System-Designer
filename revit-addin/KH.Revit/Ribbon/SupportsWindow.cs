@@ -292,6 +292,7 @@ namespace KH.Revit.Ribbon
                               ((int)v["upper_tiers"] > 0 ? $", {v["upper_tiers"]} on a multi-tier support with the run below" : "") +
                               ((int)v["group_supports"] > 0 ? $", {v["group_supports"]} shared pipe-group support(s) ({v["on_group_supports"]} clamps)" : "") +
                               ((int)v["floor"] > 0 ? $", {v["floor"]} on the floor" : "") +
+                              ((int)v["on_floor"] > 0 ? $", {v["on_floor"]} not placed (the run lies on the floor)" : "") +
                               ((int)v["no_floor"] > 0 ? $", {v["no_floor"]} with no floor below (hangers there)" : "") +
                               ((int)v["riser_on_slabs"] > 0 ? $", {v["riser_on_slabs"]} riser support(s) on slabs" : "") +
                               ((int)v["riser_wall_brackets"] > 0 ? $", {v["riser_wall_brackets"]} riser wall bracket(s)" : "") +

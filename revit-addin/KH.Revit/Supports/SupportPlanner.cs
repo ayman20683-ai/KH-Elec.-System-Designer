@@ -34,6 +34,7 @@ namespace KH.Revit.Supports
         public bool WallMissing;     // mount = wall, but no wall found near enough: a hanger instead
         public bool Floor;           // stands on the floor / roof below (a stand, a frame)
         public bool FloorMissing;    // mount = floor, but no floor found below: a hanger instead
+        public bool OnFloor;         // the run lies on the floor (less than MinLegMm above it): no support, reported
         public bool Soffit;          // a conduit right under the slab: a strap fixed to the soffit, no rod
         public double InsFt, OdFt;   // insulation thickness and bare outside diameter (pipes)
         public SupportPoint Group;   // a pipe of a group on one shared support: the group's root (the root points to itself)
@@ -50,7 +51,7 @@ namespace KH.Revit.Supports
         public double ArmMm => Mm(WallGapFt + WidthFt + UnitUtils.ConvertToInternalUnits(50, UnitTypeId.Millimeters));
 
         /// <summary>A hanger that found no structure above (wall brackets need none).</summary>
-        public bool NoStructure => !Wall && !IsTier && !Floor && !IsMember && Riser == null && RodMm == null;
+        public bool NoStructure => !Wall && !IsTier && !Floor && !OnFloor && !IsMember && Riser == null && RodMm == null;
 
         /// <summary>From the structure to the support bar (the longest rod), mm; 0 on an upper tier (the rods are the lowest tier's).</summary>
         public double? RodMm => IsTier || IsMember ? 0
@@ -99,6 +100,7 @@ namespace KH.Revit.Supports
             no_structure = Points.Count(p => p.NoStructure),
             wall_brackets = Points.Count(p => p.Wall),
             floor = Points.Count(p => p.Floor),
+            on_floor = Points.Count(p => p.OnFloor),
             soffit_straps = Points.Count(p => p.Soffit),
             on_group_supports = Points.Count(p => p.InGroup),
             riser_on_slabs = Points.Count(p => p.Riser == "slab"),
@@ -385,7 +387,6 @@ namespace KH.Revit.Supports
                 throw new CommandException("mount: auto (default), ceiling, wall or floor.");
             if (mount == "ceiling" || mount == "floor") wallGapM = null;   // no wall brackets
             if (mount == "wall") wallGapM = ForcedWallSearchM;        // a wall bracket wherever a wall can be reached
-            if (mount == "floor") stack = false;                      // a stand or frame per run
             if (mount == "wall") groupPipes = false;                  // a bracket per pipe
             var side = wallGapM.HasValue ? new Ray(doc, WallCategories, links) : null;
             var maxRod = Ft(maxRodM * 1000);
@@ -473,7 +474,7 @@ namespace KH.Revit.Supports
                 var d = down.Nearest(below, -XYZ.BasisZ, maxRod);
                 if (d.HasValue) p.FloorZ = below.Z - d.Value;
             }
-            foreach (var p in all.Where(p => !p.IsTier && !p.IsMember && !p.Wall && p.Tiers.Count == 0)) Standing(p, mount);
+            Standing(all.Where(p => !p.IsTier && !p.IsMember && !p.Wall && p.Riser == null).ToList(), mount);
             // a conduit right under the slab: a strap on the soffit, no rod
             foreach (var p in all.Where(p => p.Plan.System == "conduit" && !p.Wall && !p.Floor && !p.IsTier && !p.InGroup && !p.Trapeze))
                 if (p.RodMm is double rod && rod - SupportPoint.Mm(p.HeightFt) <= SoffitStrapMm) p.Soffit = true;
@@ -489,6 +490,12 @@ namespace KH.Revit.Supports
                 plan.Message = $"{plan.Points.Count(p => p.RiserNoWall)} riser support(s) between floors found no wall within " +
                                $"{RiserWallSearchMm / 1000:0.#} m: not placed" +
                                (plan.Points.Any(p => p.Riser == "slab") ? "" : "; and no slab found around the riser");
+            }
+            foreach (var plan in plans.Where(x => x.Points.Any(p => p.OnFloor)))
+            {
+                plan.Status = "on the floor";
+                plan.Message = $"{plan.Points.Count(p => p.OnFloor)} support(s) not placed: the run lies on the floor " +
+                               $"(less than {MinLegMm:0} mm above it)";
             }
             foreach (var plan in plans.Where(x => x.Points.Any(p => p.FloorMissing)))
             {
@@ -639,26 +646,55 @@ namespace KH.Revit.Supports
         /// <summary>Hangers of a floor frame: the beam this far above the highest pipe of the group (mm).</summary>
         public const double FrameClearMm = 100;
 
+        /// <summary>A floor stand / frame needs this much room under the run (channel, base plate), mm.</summary>
+        public const double MinLegMm = 55;
+
         /// <summary>
-        /// Floor or ceiling. auto: on the floor when a floor / roof / beam is below and either nothing is above or the
-        /// floor is closer than the structure above; floor: on the floor wherever a floor is found.
+        /// Floor or ceiling, decided for a whole run so its supports are all of one kind. auto: on the floor when a floor /
+        /// roof / beam is below and, for most of the run's supports, nothing is above or the floor is closer than the
+        /// structure above (a support with nothing above stands on the floor anyway); floor: on the floor wherever a floor
+        /// is found. A stack of runs stands as one frame: a channel under each tier, the posts of each tier on the channel
+        /// of the tier below.
         /// </summary>
-        static void Standing(SupportPoint p, string mount)
+        static void Standing(List<SupportPoint> points, string mount)
         {
             if (mount == "ceiling" || mount == "wall") return;
-            if (!p.FloorZ.HasValue)
+            double Low(SupportPoint p) => p.IsGroupRoot ? p.Members.Min(m => m.Bottom.Z) : p.Bottom.Z;
+            double Leg(SupportPoint p) => SupportPoint.Mm(Low(p) - p.FloorZ.Value);
+            bool Prefer(SupportPoint p) => p.FloorZ.HasValue && (p.RodMm == null || Leg(p) < p.RodMm.Value);
+            foreach (var run in points.GroupBy(p => p.Plan))
             {
-                if (mount == "floor") p.FloorMissing = true;
-                return;
-            }
-            var low = p.IsGroupRoot ? p.Members.Min(m => m.Bottom.Z) : p.Bottom.Z;
-            var leg = SupportPoint.Mm(low - p.FloorZ.Value);
-            if (mount == "floor" || p.RodMm == null || leg < p.RodMm.Value) p.Floor = true;
-            if (p.Floor && p.IsGroupRoot)
-            {
-                // the frame beam above the group; each pipe hangs from it
-                p.GroupZ = p.Members.Max(m => m.Bottom.Z + m.HeightFt) + Ft(FrameClearMm);
-                p.Base = new XYZ(p.Base.X, p.Base.Y, p.GroupZ);
+                var pts = run.ToList();
+                var runFloor = mount == "floor" || pts.Count(Prefer) * 2 >= pts.Count;
+                foreach (var p in pts)
+                {
+                    if (!p.FloorZ.HasValue)
+                    {
+                        if (mount == "floor") p.FloorMissing = true;
+                        continue;
+                    }
+                    if (!runFloor && p.RodMm != null) continue;   // a hanger, like the rest of the run
+                    if (Leg(p) < MinLegMm)
+                    {
+                        p.OnFloor = true;
+                        foreach (var t in p.Tiers) t.OnFloor = true;
+                        continue;
+                    }
+                    p.Floor = true;
+                    if (p.IsGroupRoot)
+                    {
+                        // the frame beam above the group; each pipe hangs from it
+                        p.GroupZ = p.Members.Max(m => m.Bottom.Z + m.HeightFt) + Ft(FrameClearMm);
+                        p.Base = new XYZ(p.Base.X, p.Base.Y, p.GroupZ);
+                    }
+                    var below = p;
+                    foreach (var t in p.Tiers.OrderBy(t => t.Bottom.Z))
+                    {
+                        t.Floor = true;
+                        t.FloorZ = below.Bottom.Z;   // its posts stand on the channel of the tier below
+                        below = t;
+                    }
+                }
             }
         }
 
@@ -990,7 +1026,12 @@ namespace KH.Revit.Supports
                 if (!frameOnly) solids.AddRange(GroupClamp(p));
             }
             else if (p.Wall) solids.AddRange(WallBracket(p));
-            else if (p.Floor && p.Trapeze) solids.AddRange(FloorFrame(p, p.Base.Z - ChannelFt, p.SpanFt));
+            else if (p.Floor && p.Trapeze)
+            {
+                // the whole stack: a frame per tier, each on the channel of the tier below
+                foreach (var level in new[] { p }.Concat(p.Tiers.OrderBy(t => t.Bottom.Z)))
+                    solids.AddRange(FloorFrame(level, level.Base.Z - ChannelFt, p.SpanFt));
+            }
             else if (p.Floor) solids.AddRange(FloorStand(p));
             else if (p.Soffit) solids.AddRange(SoffitStrap(p));
             else if (p.Trapeze)
