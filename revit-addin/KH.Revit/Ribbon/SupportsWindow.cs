@@ -33,6 +33,8 @@ namespace KH.Revit.Ribbon
             ("pipe_group", "Pipe group: trapeze"), ("pipe_clamp", "Pipe group: clamp"), ("pipe_clamp_insulated", "Pipe group: insulated"),
             ("tray_floor", "Trays on the floor"), ("duct_floor", "Ducts on the floor"), ("pipe_floor", "Pipes on the floor"),
             ("conduit_floor", "Conduits on the floor"), ("pipe_floor_group", "Pipe group on the floor"),
+            ("tray_stack", "Stacked trays, one service"), ("stack", "Stacked runs, mixed services"), ("floor_stack", "Stacked runs on the floor"),
+            ("mixed_trapeze", "Mixed services side by side"), ("mixed_floor", "Mixed services side by side, floor"),
             ("tray_riser_slab", "Tray riser at a slab"), ("tray_riser_wall", "Tray riser on a wall"),
             ("duct_riser_slab", "Duct riser at a slab"), ("duct_riser_wall", "Duct riser on a wall"),
             ("duct_round_riser_slab", "Round duct riser, slab"), ("duct_round_riser_wall", "Round duct riser, wall"),

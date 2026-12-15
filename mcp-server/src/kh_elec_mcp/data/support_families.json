@@ -357,6 +357,11 @@
   "pipe_group": "PP-04",
   "pipe_clamp": "PP-13",
   "pipe_clamp_insulated": "PP-15",
+  "tray_stack": "CT-04",
+  "stack": "MS-02",
+  "floor_stack": "MS-04",
+  "mixed_trapeze": "MS-01",
+  "mixed_floor": "MS-03",
   "tray_floor": "CT-05",
   "duct_floor": "DT-07",
   "pipe_floor": "PP-09",
@@ -447,6 +452,21 @@
   ],
   "pipe_floor_group": [
    "floor_frame"
+  ],
+  "tray_stack": [
+   "ceiling"
+  ],
+  "stack": [
+   "ceiling"
+  ],
+  "floor_stack": [
+   "floor"
+  ],
+  "mixed_trapeze": [
+   "ceiling"
+  ],
+  "mixed_floor": [
+   "floor"
   ],
   "tray_riser_slab": [
    "riser_slab"
@@ -1921,26 +1941,30 @@
     "tray"
    ],
    "mount": "ceiling",
-   "description": "Two channel tiers on common drop rods; KH Tier Spacing = underside of lower tray to underside of upper tray.",
+   "description": "R-05: ONE support per station for trays of one service stacked above each other: a 41x41 channel per tier (KH Tiers 1-4, no separate instance per tier) on two common drop rods. Origin at the top of the lowest channel (under the lowest tray); KH Tier n Height = n-th channel top above the lowest one; KH Width = channel length.",
    "params": {
-    "KH Width": 300,
-    "KH Height": 100,
-    "KH Rod Length": 500,
-    "KH Tier Spacing": 300
+    "KH Width": 400,
+    "KH Rod Length": 1000,
+    "KH Channel Height": 41,
+    "KH Rod Tail": 50,
+    "KH Edge Margin": 50,
+    "KH Tier 2 Height": 200,
+    "KH Tier 3 Height": 400,
+    "KH Tier 4 Height": 600
    },
    "parts": [
     {
      "shape": "box",
      "x": [
-      "-(KH Width / 2 + 100 mm)",
-      "KH Width / 2 + 100 mm"
+      "-(if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm))",
+      "if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm)"
      ],
      "y": [
       "-20.5",
       "20.5"
      ],
      "z": [
-      "-41",
+      "-(KH Channel Height)",
       "0"
      ],
      "mat": "steel"
@@ -1948,37 +1972,72 @@
     {
      "shape": "box",
      "x": [
-      "-(KH Width / 2 + 100 mm)",
-      "KH Width / 2 + 100 mm"
+      "-(if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm))",
+      "if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm)"
      ],
      "y": [
       "-20.5",
       "20.5"
      ],
      "z": [
-      "KH Tier Spacing - 41 mm",
-      "KH Tier Spacing"
+      "KH Tier 2 Height - KH Channel Height",
+      "KH Tier 2 Height"
      ],
-     "mat": "steel"
+     "mat": "steel",
+     "visible": "KH Tiers > 1"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm))",
+      "if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "KH Tier 3 Height - KH Channel Height",
+      "KH Tier 3 Height"
+     ],
+     "mat": "steel",
+     "visible": "KH Tiers > 2"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm))",
+      "if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "KH Tier 4 Height - KH Channel Height",
+      "KH Tier 4 Height"
+     ],
+     "mat": "steel",
+     "visible": "KH Tiers > 3"
     },
     {
      "shape": "rod",
-     "x": "KH Width / 2 + 50 mm",
+     "x": "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm)",
      "y": "0",
      "z": [
-      "-49",
-      "KH Rod Length"
+      "-(KH Channel Height + KH Rod Tail)",
+      "if(KH Rod Length > -(KH Channel Height + KH Rod Tail) + 20 mm, KH Rod Length, -(KH Channel Height + KH Rod Tail) + 20 mm)"
      ],
      "d": 10,
      "mat": "steel"
     },
     {
      "shape": "rod",
-     "x": "-(KH Width / 2 + 50 mm)",
+     "x": "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm))",
      "y": "0",
      "z": [
-      "-49",
-      "KH Rod Length"
+      "-(KH Channel Height + KH Rod Tail)",
+      "if(KH Rod Length > -(KH Channel Height + KH Rod Tail) + 20 mm, KH Rod Length, -(KH Channel Height + KH Rod Tail) + 20 mm)"
      ],
      "d": 10,
      "mat": "steel"
@@ -1986,36 +2045,39 @@
     {
      "shape": "box",
      "x": [
-      "KH Width / 2 + 38 mm",
-      "KH Width / 2 + 62 mm"
+      "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) - 12 mm",
+      "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) + 12 mm"
      ],
      "y": [
       "-12",
       "12"
      ],
      "z": [
-      "-49",
-      "-41"
+      "-(KH Channel Height + KH Rod Tail)",
+      "8 mm - KH Channel Height - KH Rod Tail"
      ],
      "mat": "fixing"
     },
     {
      "shape": "box",
      "x": [
-      "-(KH Width / 2 + 62 mm)",
-      "-(KH Width / 2 + 38 mm)"
+      "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) + 12 mm)",
+      "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) - 12 mm)"
      ],
      "y": [
       "-12",
       "12"
      ],
      "z": [
-      "-49",
-      "-41"
+      "-(KH Channel Height + KH Rod Tail)",
+      "8 mm - KH Channel Height - KH Rod Tail"
      ],
      "mat": "fixing"
     }
    ],
+   "ints": {
+    "KH Tiers": 2
+   },
    "texts": {
     "KH Rod Size": "M10",
     "KH Channel": "41x41"
@@ -7909,25 +7971,30 @@
     "conduit"
    ],
    "mount": "ceiling",
-   "description": "Two-level trapeze for several services.",
+   "description": "R-05: ONE support per station for stacked runs of different services (trays, ducts): a 41x41 channel per tier (KH Tiers 1-4, no separate instance per tier) on two common drop rods. Origin at the top of the lowest channel; KH Tier n Height = n-th channel top above the lowest one; KH Width = channel length.",
    "params": {
-    "KH Width": 900,
-    "KH Tier Spacing": 400,
-    "KH Rod Length": 500
+    "KH Width": 400,
+    "KH Rod Length": 1000,
+    "KH Channel Height": 41,
+    "KH Rod Tail": 50,
+    "KH Edge Margin": 50,
+    "KH Tier 2 Height": 200,
+    "KH Tier 3 Height": 400,
+    "KH Tier 4 Height": 600
    },
    "parts": [
     {
      "shape": "box",
      "x": [
-      "-(KH Width / 2 + 100 mm)",
-      "KH Width / 2 + 100 mm"
+      "-(if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm))",
+      "if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm)"
      ],
      "y": [
       "-20.5",
       "20.5"
      ],
      "z": [
-      "-41",
+      "-(KH Channel Height)",
       "0"
      ],
      "mat": "steel"
@@ -7935,37 +8002,72 @@
     {
      "shape": "box",
      "x": [
-      "-(KH Width / 2 + 100 mm)",
-      "KH Width / 2 + 100 mm"
+      "-(if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm))",
+      "if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm)"
      ],
      "y": [
       "-20.5",
       "20.5"
      ],
      "z": [
-      "KH Tier Spacing - 41 mm",
-      "KH Tier Spacing"
+      "KH Tier 2 Height - KH Channel Height",
+      "KH Tier 2 Height"
      ],
-     "mat": "steel"
+     "mat": "steel",
+     "visible": "KH Tiers > 1"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm))",
+      "if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "KH Tier 3 Height - KH Channel Height",
+      "KH Tier 3 Height"
+     ],
+     "mat": "steel",
+     "visible": "KH Tiers > 2"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm))",
+      "if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "KH Tier 4 Height - KH Channel Height",
+      "KH Tier 4 Height"
+     ],
+     "mat": "steel",
+     "visible": "KH Tiers > 3"
     },
     {
      "shape": "rod",
-     "x": "KH Width / 2 + 50 mm",
+     "x": "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm)",
      "y": "0",
      "z": [
-      "-49",
-      "KH Rod Length"
+      "-(KH Channel Height + KH Rod Tail)",
+      "if(KH Rod Length > -(KH Channel Height + KH Rod Tail) + 20 mm, KH Rod Length, -(KH Channel Height + KH Rod Tail) + 20 mm)"
      ],
      "d": 10,
      "mat": "steel"
     },
     {
      "shape": "rod",
-     "x": "-(KH Width / 2 + 50 mm)",
+     "x": "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm))",
      "y": "0",
      "z": [
-      "-49",
-      "KH Rod Length"
+      "-(KH Channel Height + KH Rod Tail)",
+      "if(KH Rod Length > -(KH Channel Height + KH Rod Tail) + 20 mm, KH Rod Length, -(KH Channel Height + KH Rod Tail) + 20 mm)"
      ],
      "d": 10,
      "mat": "steel"
@@ -7973,36 +8075,39 @@
     {
      "shape": "box",
      "x": [
-      "KH Width / 2 + 38 mm",
-      "KH Width / 2 + 62 mm"
+      "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) - 12 mm",
+      "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) + 12 mm"
      ],
      "y": [
       "-12",
       "12"
      ],
      "z": [
-      "-49",
-      "-41"
+      "-(KH Channel Height + KH Rod Tail)",
+      "8 mm - KH Channel Height - KH Rod Tail"
      ],
      "mat": "fixing"
     },
     {
      "shape": "box",
      "x": [
-      "-(KH Width / 2 + 62 mm)",
-      "-(KH Width / 2 + 38 mm)"
+      "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) + 12 mm)",
+      "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) - 12 mm)"
      ],
      "y": [
       "-12",
       "12"
      ],
      "z": [
-      "-49",
-      "-41"
+      "-(KH Channel Height + KH Rod Tail)",
+      "8 mm - KH Channel Height - KH Rod Tail"
      ],
      "mat": "fixing"
     }
    ],
+   "ints": {
+    "KH Tiers": 2
+   },
    "texts": {
     "KH Rod Size": "M10",
     "KH Channel": "41x41"
@@ -8124,25 +8229,30 @@
     "conduit"
    ],
    "mount": "floor",
-   "description": "Two-level floor rack.",
+   "description": "R-05: ONE floor rack per station for stacked runs: a 41x41 beam per tier (KH Tiers 1-4, no separate instance per tier) on two posts with base plates. Origin at the top of the lowest beam; KH Leg Height = floor to the origin; KH Tier n Height = n-th beam top above the lowest one; KH Width = beam length.",
    "params": {
-    "KH Width": 900,
+    "KH Width": 600,
     "KH Leg Height": 500,
-    "KH Tier Spacing": 400
+    "KH Channel Height": 41,
+    "KH Rod Tail": 50,
+    "KH Edge Margin": 100,
+    "KH Tier 2 Height": 300,
+    "KH Tier 3 Height": 600,
+    "KH Tier 4 Height": 900
    },
    "parts": [
     {
      "shape": "box",
      "x": [
-      "-(KH Width / 2 + 100.5 mm)",
-      "KH Width / 2 + 100.5 mm"
+      "-(if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm))",
+      "if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm)"
      ],
      "y": [
       "-20.5",
       "20.5"
      ],
      "z": [
-      "-41",
+      "-(KH Channel Height)",
       "0"
      ],
      "mat": "steel"
@@ -8150,56 +8260,193 @@
     {
      "shape": "box",
      "x": [
-      "-(KH Width / 2 + 100.5 mm)",
-      "KH Width / 2 + 100.5 mm"
+      "-(if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm))",
+      "if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm)"
      ],
      "y": [
       "-20.5",
       "20.5"
      ],
      "z": [
-      "KH Tier Spacing - 41 mm",
-      "KH Tier Spacing"
+      "KH Tier 2 Height - KH Channel Height",
+      "KH Tier 2 Height"
      ],
-     "mat": "steel"
+     "mat": "steel",
+     "visible": "KH Tiers > 1"
     },
     {
      "shape": "box",
      "x": [
-      "KH Width / 2 + 59.5 mm",
-      "KH Width / 2 + 100.5 mm"
+      "-(if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm))",
+      "if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm)"
      ],
      "y": [
       "-20.5",
       "20.5"
      ],
      "z": [
-      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
-      "KH Tier Spacing"
+      "KH Tier 3 Height - KH Channel Height",
+      "KH Tier 3 Height"
      ],
-     "mat": "steel"
+     "mat": "steel",
+     "visible": "KH Tiers > 2"
     },
     {
      "shape": "box",
      "x": [
-      "-(KH Width / 2 + 100.5 mm)",
-      "-(KH Width / 2 + 59.5 mm)"
+      "-(if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm))",
+      "if(KH Width / 2 > 60 mm, KH Width / 2, 60 mm)"
      ],
      "y": [
       "-20.5",
       "20.5"
      ],
      "z": [
-      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
-      "KH Tier Spacing"
+      "KH Tier 4 Height - KH Channel Height",
+      "KH Tier 4 Height"
+     ],
+     "mat": "steel",
+     "visible": "KH Tiers > 3"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) - 20.5 mm",
+      "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) + 20.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)",
+      "-(KH Channel Height)"
      ],
      "mat": "steel"
     },
     {
      "shape": "box",
      "x": [
-      "KH Width / 2 + 30 mm",
-      "KH Width / 2 + 130 mm"
+      "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) + 20.5 mm)",
+      "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) - 20.5 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)",
+      "-(KH Channel Height)"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) - 20.5 mm",
+      "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) + 20.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "0",
+      "KH Tier 2 Height - KH Channel Height"
+     ],
+     "mat": "steel",
+     "visible": "KH Tiers > 1"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) + 20.5 mm)",
+      "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) - 20.5 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "0",
+      "KH Tier 2 Height - KH Channel Height"
+     ],
+     "mat": "steel",
+     "visible": "KH Tiers > 1"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) - 20.5 mm",
+      "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) + 20.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "KH Tier 2 Height",
+      "KH Tier 3 Height - KH Channel Height"
+     ],
+     "mat": "steel",
+     "visible": "KH Tiers > 2"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) + 20.5 mm)",
+      "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) - 20.5 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "KH Tier 2 Height",
+      "KH Tier 3 Height - KH Channel Height"
+     ],
+     "mat": "steel",
+     "visible": "KH Tiers > 2"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) - 20.5 mm",
+      "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) + 20.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "KH Tier 3 Height",
+      "KH Tier 4 Height - KH Channel Height"
+     ],
+     "mat": "steel",
+     "visible": "KH Tiers > 3"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) + 20.5 mm)",
+      "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) - 20.5 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "KH Tier 3 Height",
+      "KH Tier 4 Height - KH Channel Height"
+     ],
+     "mat": "steel",
+     "visible": "KH Tiers > 3"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) - 50 mm",
+      "if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) + 50 mm"
      ],
      "y": [
       "-50",
@@ -8214,8 +8461,8 @@
     {
      "shape": "box",
      "x": [
-      "-(KH Width / 2 + 130 mm)",
-      "-(KH Width / 2 + 30 mm)"
+      "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) + 50 mm)",
+      "-(if(KH Width / 2 - KH Edge Margin / 2 > 30 mm, KH Width / 2 - KH Edge Margin / 2, 30 mm) - 50 mm)"
      ],
      "y": [
       "-50",
@@ -8228,6 +8475,9 @@
      "mat": "fixing"
     }
    ],
+   "ints": {
+    "KH Tiers": 2
+   },
    "texts": {
     "KH Rod Size": "M10",
     "KH Channel": "41x41"

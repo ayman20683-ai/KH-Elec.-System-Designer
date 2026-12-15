@@ -232,6 +232,11 @@ namespace KH.Revit.Commands
                         Check(plan, p, ClampKey(plan, p, MountOf, planned.Config));
                         continue;
                     }
+                    if (CarriedByRoot(p, MountOf, planned.Config)) continue;   // R-05: on the root's one support
+                    if (p.Stack != null && p.Stack.Mixed && !CombinedKeys.Contains(KeyFor(plan, p, MountOf, planned.Config) ?? ""))
+                        issues.Warning("R-07", new[] { plan.Id }.Concat(p.Tiers.Select(t => t.Plan.Id)).Distinct(),
+                            $"Runs of different services share one support at {p.PositionM:0.00} m but its family is not a multi-service " +
+                            "one: set family_types stack / mixed_trapeze (MS-02 / MS-01), or turn stacking off.");
                     var at = p.Riser != null ? p.Center : p.Wall ? p.WallPoint : p.Base ?? p.Bottom;
                     supports.Add(new PlannedSupport { Origin = Mm(at), Ids = { plan.Id }, What = (p.IsTier ? "upper tier of " : "support of ") + what });
                     Check(plan, p, KeyFor(plan, p, MountOf, planned.Config));
@@ -412,6 +417,7 @@ namespace KH.Revit.Commands
                                 PlaceGroup(doc, symbols, plan, p, ids, widthParam, rodParam, missing, check);
                                 continue;
                             }
+                            if (CarriedByRoot(p, MountsOf(symbols))) continue;   // R-05: on the root's one support
                             var symbol = SymbolFor(symbols, plan, p);
                             if (p.IsTier)
                             {
@@ -459,6 +465,7 @@ namespace KH.Revit.Commands
             "tray_wall", "duct_wall", "pipe_wall", "pipe_wall_small", "conduit_wall",
             "conduit_soffit", "conduit_group", "conduit_clamp", "pipe_group", "pipe_clamp", "pipe_clamp_insulated",
             "tray_floor", "duct_floor", "pipe_floor", "conduit_floor", "pipe_floor_group",
+            "tray_stack", "stack", "floor_stack", "mixed_trapeze", "mixed_floor",
             "tray_riser_slab", "tray_riser_wall", "duct_riser_slab", "duct_riser_wall", "duct_round_riser_slab", "duct_round_riser_wall",
             "pipe_riser_slab", "pipe_riser_wall", "conduit_riser_slab", "conduit_riser_wall",
         };
@@ -492,6 +499,12 @@ namespace KH.Revit.Commands
                 return Has(plan.System + "_wall");
             }
             var own = Has(baseKey) ?? (baseKey == "duct_round" ? Has("duct") : null);
+            if (p.Stack?.Key is string stackKey && Has(stackKey) != null)
+            {
+                // R-05: the one support of a stack / of mixed services side by side
+                p.Reason = p.Stack.Reason;
+                return stackKey;
+            }
             if (p.Floor)
             {
                 // none: a simple floor stand (a ceiling hanger would be wrong here) - unless the run's own family is a floor type
@@ -529,6 +542,13 @@ namespace KH.Revit.Commands
             }
             return p.InsFt > 0 ? Has("pipe_clamp_insulated") ?? Has("pipe_clamp") : Has("pipe_clamp");
         }
+
+        /// <summary>The keys whose one family carries every run of a stack / combined trapeze (R-05).</summary>
+        internal static readonly HashSet<string> CombinedKeys = new HashSet<string> { "tray_stack", "stack", "floor_stack", "mixed_trapeze", "mixed_floor" };
+
+        /// <summary>A tier / run beside of a stack whose root is one combined family: no instance of its own (R-05).</summary>
+        internal static bool CarriedByRoot(SupportPoint p, Func<string, string> mountOf, SupportConfig config = null) =>
+            p.IsTier && KeyFor(p.Root.Plan, p.Root, mountOf, config) is string k && CombinedKeys.Contains(k);
 
         static Func<string, string> MountsOf(Dictionary<string, FamilySymbol> symbols) =>
             k => symbols.TryGetValue(k, out var s) && s != null ? SupportPlanner.KhMount(s) ?? "" : null;

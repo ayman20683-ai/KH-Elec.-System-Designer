@@ -36,6 +36,10 @@ namespace KH.Revit.Supports
         public bool Floor;           // stands on the floor / roof below (a stand, a frame)
         public bool FloorMissing;    // mount = floor, but no floor found below: a hanger instead
         public bool OnFloor;         // the run lies on the floor (less than MinLegMm above it): no support, reported
+        public bool Beside;          // R-05: a run of another service beside the root's run, on the root's channel (a tier at its level)
+        public StackPlan Stack;      // R-05: on the root of a stack / combined trapeze: its one support
+        public double ClearMm = 50;  // R-08: wall_clearance_mm past the far side of the run (wall brackets)
+        public string MountReason;   // R-07: why a hanger / floor stand / wall bracket
         public string Reason;        // why this support type (R-04 table row), for KH_Support_Reason
         public string Blocked;       // R-03: neither a hanger nor a floor stand within the limits (why): an Error, not placed
         public bool Soffit;          // a conduit right under the slab: a strap fixed to the soffit, no rod
@@ -54,8 +58,8 @@ namespace KH.Revit.Supports
         public bool IsGroupRoot => Group == this;
         public bool IsMember => Group != null && Group != this;
 
-        /// <summary>Wall bracket arm: from the wall, under the run, 50 mm past its far side (mm).</summary>
-        public double ArmMm => Mm(WallGapFt + WidthFt + UnitUtils.ConvertToInternalUnits(50, UnitTypeId.Millimeters));
+        /// <summary>Wall bracket arm (R-08): from the wall, under the run, wall_clearance_mm past its far side (mm).</summary>
+        public double ArmMm => Mm(WallGapFt + WidthFt + UnitUtils.ConvertToInternalUnits(ClearMm, UnitTypeId.Millimeters));
 
         /// <summary>A hanger that found no structure above (wall brackets need none).</summary>
         public bool NoStructure => !Wall && !IsTier && !Floor && !OnFloor && !IsMember && Riser == null && RodMm == null && Blocked == null;
@@ -471,16 +475,25 @@ namespace KH.Revit.Supports
             {
                 var plan = run.Plan;
                 var anchors = new List<(double M, SupportPoint Root)>();
+                var beside = new HashSet<SupportPoint>();
                 if (stack && run.Trapeze)
                     foreach (var root in roots)
+                    {
                         if (TierPosition(run, root) is double m && !anchors.Any(a => Math.Abs(a.M - m) < 0.05))
                             anchors.Add((m, root));
+                        else if (BesidePosition(run, root, limits) is double b && !anchors.Any(a => Math.Abs(a.M - b) < 0.05))
+                        {
+                            anchors.Add((b, root));   // R-05: another service beside it: one combined trapeze
+                            beside.Add(root);
+                        }
+                    }
                 foreach (var m in SupportRules.Fill(plan.LengthM, plan.Rule.SpacingM, plan.Rule.EndM, anchors.Select(a => a.M)))
                 {
                     var pt = MakePoint(run, m, side, wallGap);
+                    pt.ClearMm = limits.WallClearanceMm;
                     pt.WallMissing = mount == "wall" && !pt.Wall;
                     var root = anchors.FirstOrDefault(a => Math.Abs(a.M - m) < 1e-9).Root;
-                    if (root != null && !pt.Wall) { pt.Root = root; root.Tiers.Add(pt); }
+                    if (root != null && !pt.Wall) { pt.Root = root; pt.Beside = beside.Contains(root); root.Tiers.Add(pt); }
                     else if (run.Trapeze && !pt.Wall) roots.Add(pt);
                     plan.Points.Add(pt);
                 }
@@ -499,7 +512,16 @@ namespace KH.Revit.Supports
                 if (d.HasValue) p.FloorZ = below.Z - d.Value;
             }
             Standing(all.Where(p => !p.IsTier && !p.IsMember && !p.Wall && p.Riser == null && p.Station == null).ToList(), mount,
-                     maxRodM * 1000, limits.MaxLegMm);
+                     maxRodM * 1000, limits.MaxLegMm, limits.TierToleranceMm);
+            // R-05: one support per stack / combined trapeze
+            foreach (var p in all.Where(p => p.Tiers.Count > 0 && p.Blocked == null && !p.OnFloor))
+                p.Stack = Stacks.Plan(new[] { p }.Concat(p.Tiers).Select(t => new StackRun
+                {
+                    Id = t.Plan.Id, System = t.Plan.System, Service = t.Plan.SystemType, BottomMm = t.Bottom.Z * 304.8,
+                }).ToList(), p.Floor, limits, issues);
+            // R-08: wall bracket arms
+            foreach (var p in all.Where(p => p.Wall && p.Riser == null && !p.InGroup))
+                Arms.Check(p.Plan.Id, p.ArmMm, p.PositionM, limits, issues);
             // stations hang (R-01); a rod over max_rod, or no structure: R-03
             foreach (var p in all.Where(p => p.Station != null && !p.Wall))
                 if (!(p.RodMm is double r) || r > maxRodM * 1000 + 1e-6)
@@ -811,7 +833,7 @@ namespace KH.Revit.Supports
         /// possible: an R-03 Error on the support (Blocked), nothing placed there. A stack of runs stands as one frame: a
         /// channel under each tier, the posts of each tier on the channel of the tier below.
         /// </summary>
-        static void Standing(List<SupportPoint> points, string mount, double maxRodMm, double maxLegMm)
+        static void Standing(List<SupportPoint> points, string mount, double maxRodMm, double maxLegMm, double tierToleranceMm)
         {
             double Low(SupportPoint p) => p.IsGroupRoot ? p.Members.Min(m => m.Bottom.Z) : p.Bottom.Z;
             double? Leg(SupportPoint p) => p.FloorZ.HasValue ? SupportPoint.Mm(Low(p) - p.FloorZ.Value) : (double?)null;
@@ -826,6 +848,8 @@ namespace KH.Revit.Supports
                     {
                         case Hold.Hanger:
                             if (mount == "floor") p.FloorMissing = true;
+                            p.MountReason = $"R-03: hanger, rod {p.RodMm:0} mm <= max_rod {maxRodMm:0}" +
+                                            (Leg(p) is double l ? (l > maxLegMm ? $"; floor leg {l:0} > max_leg {maxLegMm:0}" : $"; floor leg {l:0} not shorter") : "; no floor below");
                             continue;
                         case Hold.None:
                             p.Blocked = Blocked(p.RodMm, Leg(p), maxRodMm, maxLegMm);
@@ -838,14 +862,17 @@ namespace KH.Revit.Supports
                             continue;
                     }
                     p.Floor = true;
+                    p.MountReason = $"R-03: floor, leg {Leg(p):0} mm <= max_leg {maxLegMm:0}" +
+                                    (p.RodMm is double rr ? (rr > maxRodMm ? $"; rod {rr:0} > max_rod" : $"; rod {rr:0} longer") : "; no structure above");
                     // a group root keeps FrameGroup's GroupZ: R-06 the frame beam UNDER the pipes (top = the channel top),
                     // each pipe clamped on top of it, never hung from it
-                    var below = p;
-                    foreach (var t in p.Tiers.OrderBy(t => t.Bottom.Z))
+                    var tol = Ft(tierToleranceMm);
+                    foreach (var t in p.Tiers)
                     {
+                        // its posts stand on the channel of the tier below (beside the root: on the root's floor)
                         t.Floor = true;
-                        t.FloorZ = below.Bottom.Z;   // its posts stand on the channel of the tier below
-                        below = t;
+                        var under = new[] { p }.Concat(p.Tiers).Where(o => o.Bottom.Z < t.Bottom.Z - tol).Select(o => o.Bottom.Z).ToList();
+                        t.FloorZ = under.Count > 0 ? under.Max() : p.FloorZ;
                     }
                 }
             }
@@ -1023,6 +1050,29 @@ namespace KH.Revit.Supports
         }
 
         /// <summary>
+        /// R-05: where this run crosses the support of a run of ANOTHER service right beside it on the same level (m along
+        /// the run): parallel within group_parallel_deg, undersides within tier_tolerance_mm, clear gap up to group_gap_mm.
+        /// </summary>
+        static double? BesidePosition(Run run, SupportPoint root, SupportLimits limits)
+        {
+            if (root.Plan == run.Plan || root.Tiers.Any(t => t.Plan == run.Plan)) return null;
+            if (Math.Abs(run.Along.DotProduct(root.Along)) < Math.Cos(limits.GroupParallelDeg * Math.PI / 180)) return null;
+            var p0 = run.Line.GetEndPoint(0);
+            var dir = run.Line.Direction;
+            var h = Math.Sqrt(dir.X * dir.X + dir.Y * dir.Y);
+            var m = new XYZ(root.Center.X - p0.X, root.Center.Y - p0.Y, 0).DotProduct(run.Along) / h;
+            if (m < Ft(50) || m > run.Line.Length - Ft(50)) return null;
+            var c = p0 + dir * m;
+            var off = (c - root.Center).DotProduct(root.Across);
+            var (lo, hi) = Extent(root);
+            var gap = off >= 0 ? off - run.W / 2 - hi : lo - (off + run.W / 2);
+            var service = Stacks.ServiceOf(run.Plan.System, run.Plan.SystemType);
+            var rootService = Stacks.ServiceOf(root.Plan.System, root.Plan.SystemType);
+            if (root.Tiers.Any(t => Stacks.ServiceOf(t.Plan.System, t.Plan.SystemType) == service)) return null;
+            return Stacks.Beside((c.Z - run.H / 2) * 304.8, root.Bottom.Z * 304.8, gap * 304.8, service, rootService, limits) ? m * 0.3048 : (double?)null;
+        }
+
+        /// <summary>
         /// The support's origin and span (one run, or every tier of a stack: common centre and width), its rods, and
         /// the structure above each rod, searched from the top of the highest tier.
         /// </summary>
@@ -1133,7 +1183,8 @@ namespace KH.Revit.Supports
             else if (floor) { on = "floor"; key = "leg"; value = p.LegMm; }
             else if (p.Soffit) { on = "soffit"; key = "gap"; value = p.SoffitGapMm; }
             else { on = "ceiling"; key = "rod"; value = p.RodMm; }
-            var extra = p.IsTier ? " tier=upper" : p.Tiers.Count > 0 ? $" tiers={p.Tiers.Count + 1}" : "";
+            var extra = p.IsTier ? (p.Beside ? " beside=" + p.Root.Plan.Id.ToString(CultureInfo.InvariantCulture) : " tier=upper")
+                : p.Stack != null ? $" tiers={p.Stack.Tiers}" + (p.Stack.Mixed ? " mixed=1" : "") : "";
             if (p.InGroup)
                 extra += frame ? $" group={p.Members.Count}" : " group_root=" + p.Group.Plan.Id.ToString(CultureInfo.InvariantCulture);
             if (p.InGroup && p.Group.Station is Station st)
@@ -1190,7 +1241,7 @@ namespace KH.Revit.Supports
             else if (p.Floor && p.Trapeze)
             {
                 // the whole stack: a frame per tier, each on the channel of the tier below
-                foreach (var level in new[] { p }.Concat(p.Tiers.OrderBy(t => t.Bottom.Z)))
+                foreach (var level in new[] { p }.Concat(p.Tiers.Where(t => !t.Beside).OrderBy(t => t.Bottom.Z)))
                     solids.AddRange(FloorFrame(level, level.Base.Z - ChannelFt, p.SpanFt));
             }
             else if (p.Floor) solids.AddRange(FloorStand(p));
@@ -1277,7 +1328,7 @@ namespace KH.Revit.Supports
         {
             var len = p.SpanFt + 2 * (ClearFt + Ft(50));
             var lift = topZ - p.Base.Z;
-            foreach (var t in new[] { p }.Concat(p.Tiers))
+            foreach (var t in new[] { p }.Concat(p.Tiers.Where(t => !t.Beside)))
                 yield return Box(new XYZ(t.Base.X, t.Base.Y, t.Base.Z + lift - ChannelFt), p.Along, p.Across, ChannelFt, len, ChannelFt);
             var channelZ = topZ - ChannelFt;
             for (var i = 0; i < p.RodX.Length; i++)
@@ -1471,6 +1522,7 @@ namespace KH.Revit.Supports
                 }
                 else SetIf(fi, "KH Rod Length", Ft(p.RodMm ?? 300));
                 if (frame && p.Station is Station st) Tiers(fi, st);
+                if (p.Stack != null && fi.LookupParameter("KH Tiers") != null) StackTiers(fi, p);
             }
             else
             {
@@ -1478,6 +1530,7 @@ namespace KH.Revit.Supports
                 if (p.RodMm.HasValue) Set(fi, rodParam, Ft(p.RodMm.Value), missing);
             }
             Product(fi, symbol, frame ? 0 : SupportPoint.Mm(p.WidthFt), check, plan.Id);
+            SetReason(fi, p);
             fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p, mount == "floor", frame));
             return fi.Id;
         }
@@ -1500,9 +1553,32 @@ namespace KH.Revit.Supports
             // R-06: on a channel or on top of a floor frame beam, always a stand-off from its top, never a rod
             SetIf(fi, "KH Stand Off", g.Station != null ? p.StandOffFt : Math.Max(0, p.Bottom.Z - g.GroupZ));
             Product(fi, symbol, SupportPoint.Mm(p.WidthFt), check, plan.Id);
+            SetReason(fi, p);
             fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p));
             return fi.Id;
         }
+
+        /// <summary>R-07 KH Support Reason: why it hangs / stands / is on a wall, and why this type.</summary>
+        static void SetReason(FamilyInstance fi, SupportPoint p)
+        {
+            var prm = fi.LookupParameter(FamilyBuilder.ReasonParam);
+            if (prm == null || prm.IsReadOnly || prm.StorageType != StorageType.String) return;
+            prm.Set(ReasonOf(p));
+        }
+
+        /// <summary>The R-07 reason text of a support.</summary>
+        public static string ReasonOf(SupportPoint p)
+        {
+            var root = p.Group ?? p;
+            var mount = p.Riser != null ? $"riser ({p.Riser})"
+                : p.Wall ? $"wall bracket: wall {Mm(p.WallGapFt):0} mm from the run (arm {p.ArmMm:0} mm)"
+                : p.Soffit ? "conduit strap on the soffit"
+                : p.InGroup && root.Station != null ? $"conduit station {root.Station.Id}"
+                : root.MountReason ?? p.MountReason;
+            return string.Join("; ", new[] { mount, p.Reason }.Where(x => !string.IsNullOrEmpty(x)));
+        }
+
+        static double Mm(double ft) => SupportPoint.Mm(ft);
 
         /// <summary>A KH Service OD as set, to check once the model is regenerated (R-12: the clamp must hold the run).</summary>
         public sealed class OdCheck
@@ -1546,6 +1622,23 @@ namespace KH.Revit.Supports
             SetIf(fi, "KH Channel Height", Ft(st.ChannelHeightMm));
             SetIf(fi, "KH Rod Tail", Ft(st.RodTailMm));
             SetIf(fi, "KH Edge Margin", Ft(st.EdgeMarginMm));
+        }
+
+        /// <summary>
+        /// R-05: one CT-04 / MS-02 / MS-04 for every tier of a stack: KH Tiers, KH Tier n Height (channel tops above the
+        /// lowest one), KH Width = channel length so its rods / posts stand where the planner put them.
+        /// </summary>
+        static void StackTiers(FamilyInstance fi, SupportPoint p)
+        {
+            var st = p.Stack;
+            var tiers = fi.LookupParameter("KH Tiers");
+            if (tiers != null && !tiers.IsReadOnly && tiers.StorageType == StorageType.Integer) tiers.Set(Math.Min(4, st.Tiers));
+            for (var j = 2; j <= 4; j++) SetIf(fi, $"KH Tier {j} Height", Ft(st.TierHeightMm(j)));
+            var rodX = p.RodX.Length > 0 ? p.RodX.Max() : p.SpanFt / 2 + ClearFt;
+            var margin = Ft(50);
+            SetIf(fi, "KH Edge Margin", margin);
+            SetIf(fi, "KH Width", 2 * rodX + margin);
+            SetIf(fi, "KH Channel Height", ChannelFt);
         }
 
         /// <summary>The KH Mount of a KH support family type (ceiling, floor, wall, ...), null for other families.</summary>

@@ -51,13 +51,19 @@ namespace KH.Revit.Supports
             var list = recipe["clamp"] is JObject c ? lib["clamp_lists"]?[(string)c["list"]]?.ToString(Newtonsoft.Json.Formatting.None) : "";
             using (var md5 = MD5.Create())
             {
-                var hash = md5.ComputeHash(Encoding.UTF8.GetBytes(recipe.ToString(Newtonsoft.Json.Formatting.None) + "|" + list));
+                var hash = md5.ComputeHash(Encoding.UTF8.GetBytes(BuildVersion + "|" + recipe.ToString(Newtonsoft.Json.Formatting.None) + "|" + list));
                 return BitConverter.ToString(hash, 0, 6).Replace("-", "").ToLowerInvariant();
             }
         }
 
         /// <summary>Instance text: the catalogue product that fits the service, written when the support is placed.</summary>
         public const string ProductParam = "KH Product";
+
+        /// <summary>Instance text (R-07): why this support (hanger / floor / wall and the type), written when placed.</summary>
+        public const string ReasonParam = "KH Support Reason";
+
+        /// <summary>Bumped when every family needs rebuilding (new instance parameters).</summary>
+        const string BuildVersion = "r07";
 
         public static JObject Library() => Catalog.Read("support_families.json");
 
@@ -403,6 +409,11 @@ namespace KH.Revit.Supports
                 {
                     var fp = Shared(kv.Key, false, GroupTypeId.IdentityData);
                     _fm.Set(fp, kv.Value);
+                }
+                {
+                    // R-07: filled per support by the placement
+                    var rp = Shared(ReasonParam, true, GroupTypeId.IdentityData);
+                    _fm.Set(rp, "");
                 }
                 if (_r["product"] != null)
                 {

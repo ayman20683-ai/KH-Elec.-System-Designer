@@ -200,6 +200,30 @@ def tier_trapeze(w=W):
 TIER_PARAMS = {W: 400, L: 1000, CH: 41, RT: 50, EM: 50, **{t: 200 * (i + 1) for i, t in enumerate(TIER_HEIGHTS)}}
 
 
+def tier_floor_frame(w=W):
+    """R-05: ONE floor rack per station for stacked runs: a channel beam per tier (KH Tiers 1-4, no separate instance
+    per tier) on two channel posts with base plates. Origin at the top of the lowest beam; KH Leg Height = floor to
+    the origin; KH Tier n Height = n-th beam top above the lowest one; posts KH Edge Margin / 2 inside the beam ends."""
+    half_w = at_least(half(w), "60 mm")
+    rx = at_least(f"{w} / 2 - {EM} / 2", "30 mm")
+    parts = [box([neg(half_w), half_w], sym(20.5), [neg(CH), "0"])]
+    for k, t in enumerate(TIER_HEIGHTS, start=2):
+        b = box([neg(half_w), half_w], sym(20.5), [f"{t} - {CH}", t])
+        b["visible"] = f"{TS} > {k - 1}"
+        parts.append(b)
+    # the posts reach the highest beam the family can show; above the shown tiers they are hidden with the beams
+    parts += both_x(box([f"{rx} - 20.5 mm", f"{rx} + 20.5 mm"], sym(20.5), [neg(plus(G, -10)), neg(CH)]))
+    for k, (lo, hi) in enumerate(zip(["0"] + TIER_HEIGHTS[:-1], TIER_HEIGHTS), start=2):
+        for p in both_x(box([f"{rx} - 20.5 mm", f"{rx} + 20.5 mm"], sym(20.5), [lo, f"{hi} - {CH}"])):
+            p["visible"] = f"{TS} > {k - 1}"
+            parts.append(p)
+    parts += both_x(box([f"{rx} - 50 mm", f"{rx} + 50 mm"], sym(50), [neg(G), neg(plus(G, -10))], "fixing"))
+    return parts
+
+
+FLOOR_TIER_PARAMS = {W: 600, G: 500, CH: 41, RT: 50, EM: 100, **{t: 300 * (i + 1) for i, t in enumerate(TIER_HEIGHTS)}}
+
+
 def floor_frame(w=W, leg=50, ext=100, sec=41, tiers=()):
     parts = [box([neg(half(w, ext)), half(w, ext)], sym(sec / 2), [mm(-sec), "0"])]
     top = mm(-sec)
@@ -380,9 +404,11 @@ def families():
                box(sym(12), sym(12), [plus(H, 65), plus(H, 73)], "fixing"),
                rod(z=[plus(H, 73), L])],
             "Channel under the tray hung from one centre rod through a strap bridle."),
-        fam("CT-04", "Multi-Tier Support", ct, ["tray"], "ceiling", {**TRAY, **rl, S: 300},
-            [trapeze_bar(), tier_bar()] + hanger_rods(),
-            "Two channel tiers on common drop rods; KH Tier Spacing = underside of lower tray to underside of upper tray."),
+        fam("CT-04", "Multi-Tier Support", ct, ["tray"], "ceiling", dict(TIER_PARAMS), tier_trapeze(),
+            "R-05: ONE support per station for trays of one service stacked above each other: a 41x41 channel per "
+            "tier (KH Tiers 1-4, no separate instance per tier) on two common drop rods. Origin at the top of the "
+            "lowest channel (under the lowest tray); KH Tier n Height = n-th channel top above the lowest one; "
+            "KH Width = channel length.", ints={TS: 2}),
         fam("CT-05", "Floor Mounted Support", ct, ["tray"], "floor", {**TRAY, G: 400}, floor_frame(),
             "Channel frame standing on the floor, legs on base plates."),
         fam("CT-06", "Vertical Riser Support", ct, ["tray"], "riser", {**TRAY, WD: 250, BS: 1000}, rect_riser(),
@@ -581,15 +607,21 @@ def families():
 
         fam("MS-01", "Combined Trapeze", ms, ["duct", "pipe", "tray", "conduit"], "ceiling", {W: 900, **rl}, trapeze(),
             "One trapeze for several services; KH Width = width of the group."),
-        fam("MS-02", "Multi-Level Support", ms, ["duct", "pipe", "tray", "conduit"], "ceiling", {W: 900, S: 400, **rl},
-            [trapeze_bar(), tier_bar()] + hanger_rods(),
-            "Two-level trapeze for several services."),
+        fam("MS-02", "Multi-Level Support", ms, ["duct", "pipe", "tray", "conduit"], "ceiling", dict(TIER_PARAMS),
+            tier_trapeze(),
+            "R-05: ONE support per station for stacked runs of different services (trays, ducts): a 41x41 channel per "
+            "tier (KH Tiers 1-4, no separate instance per tier) on two common drop rods. Origin at the top of the "
+            "lowest channel; KH Tier n Height = n-th channel top above the lowest one; KH Width = channel length.",
+            ints={TS: 2}),
         fam("MS-03", "Modular Portal Frame", ms, ["duct", "pipe", "tray", "conduit"], "floor", {W: 900, G: 500},
             floor_frame(leg=80, ext=100.5),
             "Floor portal frame for several services."),
-        fam("MS-04", "Prefabricated MEP Rack", ms, ["duct", "pipe", "tray", "conduit"], "floor", {W: 900, G: 500, S: 400},
-            floor_frame(leg=80, ext=100.5, tiers=(S,)),
-            "Two-level floor rack."),
+        fam("MS-04", "Prefabricated MEP Rack", ms, ["duct", "pipe", "tray", "conduit"], "floor", dict(FLOOR_TIER_PARAMS),
+            tier_floor_frame(),
+            "R-05: ONE floor rack per station for stacked runs: a 41x41 beam per tier (KH Tiers 1-4, no separate "
+            "instance per tier) on two posts with base plates. Origin at the top of the lowest beam; KH Leg Height = "
+            "floor to the origin; KH Tier n Height = n-th beam top above the lowest one; KH Width = beam length.",
+            ints={TS: 2}),
 
         fam("EQ-01", "Suspended FCU Support", eq, [], "equipment", {**EQUIP, **rl},
             [box([neg(half(W, 100)), half(W, 100)], [half(LG, -120.5), half(LG, -79.5)], ["-41", "0"])]
@@ -685,6 +717,7 @@ DEFAULTS = {
     "tray_wall": "CT-02", "duct_wall": "DT-06", "pipe_wall": "PP-17", "pipe_wall_small": "PP-18", "conduit_wall": "PP-18",
     "conduit_soffit": "CN-07", "conduit_group": "CN-04", "conduit_clamp": "CN-08",
     "pipe_group": "PP-04", "pipe_clamp": "PP-13", "pipe_clamp_insulated": "PP-15",
+    "tray_stack": "CT-04", "stack": "MS-02", "floor_stack": "MS-04", "mixed_trapeze": "MS-01", "mixed_floor": "MS-03",
     "tray_floor": "CT-05", "duct_floor": "DT-07", "pipe_floor": "PP-09", "conduit_floor": "PP-09", "pipe_floor_group": "PP-16",
     "tray_riser_slab": "CT-09", "tray_riser_wall": "CT-10", "duct_riser_slab": "DT-09", "duct_riser_wall": "DT-10",
     "duct_round_riser_slab": "PP-19", "duct_round_riser_wall": "PP-20", "pipe_riser_slab": "PP-19",
@@ -700,6 +733,7 @@ KEY_MOUNTS = {
     "conduit_soffit": ["soffit"], "conduit_group": ["ceiling"], "conduit_clamp": ["channel"], "pipe_group": ["ceiling"], "pipe_clamp": ["channel"], "pipe_clamp_insulated": ["channel"],
     "tray_floor": ["floor"], "duct_floor": ["floor"], "pipe_floor": ["floor"], "conduit_floor": ["floor"],
     "pipe_floor_group": ["floor_frame"],
+    "tray_stack": ["ceiling"], "stack": ["ceiling"], "floor_stack": ["floor"], "mixed_trapeze": ["ceiling"], "mixed_floor": ["floor"],
     **{f"{k}_riser_{m}": [f"riser_{m}"] for k in ("tray", "duct", "duct_round", "pipe", "conduit") for m in ("slab", "wall")},
 }
 

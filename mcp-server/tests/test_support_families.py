@@ -170,3 +170,20 @@ def test_multi_tier_trapeze_one_instance_per_station():
     cn08 = next(f for f in lib["families"] if f["code"] == "CN-08")
     assert cn08["mount"] == "channel" and cn08["clamp"]["list"] == "conduit"
     assert lib["defaults"]["conduit_group"] == "CN-04" and lib["defaults"]["conduit_clamp"] == "CN-08"
+
+
+def test_stacks_are_one_family_with_a_tier_count():
+    """R-05: CT-04 (one service), MS-02 (mixed), MS-04 (floor rack) carry every tier in ONE instance (KH Tiers);
+    mixed services side by side take MS-01 / MS-03."""
+    lib = sf.library()
+    by = {f["code"]: f for f in lib["families"]}
+    for code in ("CT-04", "MS-02", "MS-04"):
+        f = by[code]
+        assert f["ints"] == {"KH Tiers": 2}
+        assert "KH Tier 2 Height" in f["params"] and "KH Edge Margin" in f["params"]
+        assert {p.get("visible") for p in f["parts"] if "visible" in p} == {"KH Tiers > 1", "KH Tiers > 2", "KH Tiers > 3"}
+        assert not sf.check_family(f, lib), code
+    assert by["MS-04"]["mount"] == "floor" and "KH Leg Height" in by["MS-04"]["params"]
+    d = lib["defaults"]
+    assert (d["tray_stack"], d["stack"], d["floor_stack"], d["mixed_trapeze"], d["mixed_floor"]) == \
+        ("CT-04", "MS-02", "MS-04", "MS-01", "MS-03")
