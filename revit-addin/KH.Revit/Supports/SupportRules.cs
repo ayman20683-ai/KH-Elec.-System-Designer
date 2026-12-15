@@ -165,7 +165,19 @@ namespace KH.Revit.Supports
         // ------------------------------------------------------------ engineering limits (per project, like the rules)
 
         /// <summary>The selection tables (support_config.json; a copy in the user data folder replaces the bundled one).</summary>
-        public static SupportConfig Config() => SupportConfig.From(Catalog.Read("support_config.json"));
+        public static SupportConfig Config()
+        {
+            // read at most once a minute: the planner asks for it per support
+            if (_config == null || (DateTime.UtcNow - _configAt).TotalSeconds > 60)
+            {
+                _config = SupportConfig.From(Catalog.Read("support_config.json"));
+                _configAt = DateTime.UtcNow;
+            }
+            return _config;
+        }
+
+        static SupportConfig _config;
+        static DateTime _configAt;
 
         /// <summary>The limits: support_config.json defaults, then the user's global values, then the project's.</summary>
         public static SupportLimits Limits(string project)

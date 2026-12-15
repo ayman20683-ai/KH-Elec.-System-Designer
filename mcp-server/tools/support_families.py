@@ -462,13 +462,12 @@ def families():
             "fits the outside of the insulation (fischer U-strap USP sizes). Block schematic.",
             clamp="usp", product="USP", clamp_source=f"({D} + 2 * {IN})"),
         fam("PP-16", "Two Post Floor Frame", pp, ["pipe"], "floor_frame", {W: 900, G: 1200},
-            [box([neg(half(W, 100)), half(W, 100)], sym(20.5), ["0", "41"])]
-            + both_x(box([half(W, 59), half(W, 100)], sym(20.5), [neg(plus(G, -10)), "41"]))
-            + both_x(box([half(W, 30), half(W, 130)], sym(50), [neg(G), neg(plus(G, -10))]))
-            + both_x(box([half(W, 39), half(W, 59)], sym(20.5), ["-60", "0"], "fixing")),
-            "Pipes on the floor or roof hung under a 41x41 channel beam on two channel posts with base plates "
-            "(origin at the underside of the beam; KH Leg Height = floor to the underside of the beam; KH Width = width "
-            "of the pipe group). Each pipe hangs from the beam on its own hanger (PP-02)."),
+            [box([neg(half(W, 100)), half(W, 100)], sym(20.5), ["-41", "0"])]
+            + both_x(box([half(W, 59), half(W, 100)], sym(20.5), [neg(plus(G, -10)), "-41"]))
+            + both_x(box([half(W, 30), half(W, 130)], sym(50), [neg(G), neg(plus(G, -10))])),
+            "Pipes on the floor or roof clamped ON TOP of a 41x41 channel beam (PP-13 / PP-15 clamps, never a hanger "
+            "under it) on two channel posts with base plates (origin at the top of the beam; KH Leg Height = floor to "
+            "the top of the beam; KH Width = width of the pipe group)."),
         fam("PP-17", "Wall Bracket Clamp", pp, ["pipe"], "wall", {D: 88.9, WD: 200},
             frsr_ring() + [box(sym(8), sym(8), ["-20", "-5"], "fixing"), rod(z=["-50", "-20"]),
                            box([neg(WD), half(C, 40)], sym(20.5), ["-91", "-50"]),
@@ -682,6 +681,7 @@ def families():
 # the family the Revit add-in uses for each kind of support point (keys of family_types)
 DEFAULTS = {
     "tray": "CT-01", "duct": "DT-01", "duct_round": "DT-05", "pipe": "PP-02", "conduit": "CN-03",
+    "pipe_large": "PP-01", "pipe_insulated": "PP-10",
     "tray_wall": "CT-02", "duct_wall": "DT-06", "pipe_wall": "PP-17", "pipe_wall_small": "PP-18", "conduit_wall": "PP-18",
     "conduit_soffit": "CN-07", "conduit_group": "CN-04", "conduit_clamp": "CN-08",
     "pipe_group": "PP-04", "pipe_clamp": "PP-13", "pipe_clamp_insulated": "PP-15",
@@ -695,6 +695,7 @@ DEFAULTS = {
 KEY_MOUNTS = {
     "tray": ["ceiling", "floor"], "duct": ["ceiling", "floor"], "duct_round": ["ceiling", "floor"],
     "pipe": ["ceiling", "floor"], "conduit": ["ceiling", "floor"],
+    "pipe_large": ["ceiling"], "pipe_insulated": ["ceiling"],
     "tray_wall": ["wall"], "duct_wall": ["wall"], "pipe_wall": ["wall"], "pipe_wall_small": ["wall"], "conduit_wall": ["wall"],
     "conduit_soffit": ["soffit"], "conduit_group": ["ceiling"], "conduit_clamp": ["channel"], "pipe_group": ["ceiling"], "pipe_clamp": ["channel"], "pipe_clamp_insulated": ["channel"],
     "tray_floor": ["floor"], "duct_floor": ["floor"], "pipe_floor": ["floor"], "conduit_floor": ["floor"],

@@ -896,7 +896,7 @@ Limits = Annotated[dict[str, float] | None, Field(description="Engineering limit
 MaxRod = Annotated[float | None, Field(description="Longest rod searched for structure above, m; omit = the project's "
                                                     "max_rod_mm limit (6 m by default)")]
 # family_types keys: what kind of support point a family is used for
-FamilyKey = Literal["tray", "duct", "duct_round", "pipe", "conduit",
+FamilyKey = Literal["tray", "duct", "duct_round", "pipe", "conduit", "pipe_large", "pipe_insulated",
                     "tray_wall", "duct_wall", "pipe_wall", "pipe_wall_small", "conduit_wall",
                     "conduit_soffit", "conduit_group", "conduit_clamp", "pipe_group", "pipe_clamp", "pipe_clamp_insulated",
                     "tray_floor", "duct_floor", "pipe_floor", "conduit_floor", "pipe_floor_group",

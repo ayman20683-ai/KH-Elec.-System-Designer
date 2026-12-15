@@ -28,6 +28,26 @@ namespace KH.Revit.Supports.Core
         public List<string> HydronicClasses = new List<string>();
         public List<string> HydronicWords = new List<string>();
 
+        /// <summary>R-04 selection row: conditions (null = any) and the family_types key it gives.</summary>
+        public sealed class PipeRow
+        {
+            public bool? Insulated;
+            public double? MinDn, MaxDn;
+            public string Key, Why;
+        }
+
+        public Dictionary<string, List<PipeRow>> PipeSelection = new Dictionary<string, List<PipeRow>>();
+
+        /// <summary>The key of the first row of the table that holds (null = no row: the caller's default).</summary>
+        public PipeRow PipeRowFor(string table, bool insulated, double? dnMm)
+        {
+            if (!PipeSelection.TryGetValue(table, out var rows)) return null;
+            return rows.FirstOrDefault(r =>
+                (!r.Insulated.HasValue || r.Insulated.Value == insulated) &&
+                (!r.MinDn.HasValue || (dnMm.HasValue && dnMm.Value >= r.MinDn.Value - 1e-6)) &&
+                (!r.MaxDn.HasValue || (dnMm.HasValue && dnMm.Value <= r.MaxDn.Value + 1e-6)));
+        }
+
         public static SupportConfig From(JObject j)
         {
             var c = new SupportConfig { RuleVersion = (string)j?["rule_version"] ?? "" };
@@ -50,6 +70,13 @@ namespace KH.Revit.Supports.Core
                 c.DuctKgPerM2 = (double?)l["duct_kg_per_m2_surface"] ?? c.DuctKgPerM2;
             }
             c.HydronicClasses = ((j?["hydronic"]?["classifications"] as JArray) ?? new JArray()).Select(t => (string)t).ToList();
+            if (j?["pipe_selection"] is JObject sel)
+                foreach (var t in sel.Properties().Where(p => p.Value is JArray))
+                    c.PipeSelection[t.Name] = ((JArray)t.Value).Select(r => new PipeRow
+                    {
+                        Insulated = (bool?)r["insulated"], MinDn = (double?)r["min_dn"], MaxDn = (double?)r["max_dn"],
+                        Key = (string)r["key"], Why = (string)r["why"],
+                    }).ToList();
             c.HydronicWords = ((j?["hydronic"]?["name_words"] as JArray) ?? new JArray()).Select(t => (string)t).ToList();
             return c;
         }

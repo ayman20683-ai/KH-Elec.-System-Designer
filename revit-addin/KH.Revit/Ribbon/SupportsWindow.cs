@@ -24,7 +24,8 @@ namespace KH.Revit.Ribbon
         readonly Func<List<(string Label, string Value, string Mount)>> _options;
         static readonly (string Key, string Label)[] FamilyRows =
         {
-            ("tray", "Cable trays"), ("duct", "Rectangular ducts"), ("duct_round", "Round ducts"), ("pipe", "Pipes"), ("conduit", "Conduits"),
+            ("tray", "Cable trays"), ("duct", "Rectangular ducts"), ("duct_round", "Round ducts"), ("pipe", "Pipes DN ≤ 100, bare"), ("conduit", "Conduits"),
+            ("pipe_large", "Pipes DN > 100, bare"), ("pipe_insulated", "Insulated pipes"),
             ("tray_wall", "Trays by a wall"), ("duct_wall", "Ducts by a wall"), ("pipe_wall", "Pipes by a wall"),
             ("pipe_wall_small", "Pipes ≤ 50 mm by a wall"), ("conduit_wall", "Conduits by a wall"),
             ("conduit_soffit", "Conduits under the slab"),
@@ -351,7 +352,7 @@ namespace KH.Revit.Ribbon
             {
                 var combo = _families[key];
                 var wallRow = (key.EndsWith("_wall", StringComparison.Ordinal) && !key.Contains("_riser_")) || key == "pipe_wall_small";
-                var baseRow = !key.Contains("_") || key == "duct_round";
+                var baseRow = !key.Contains("_") || key == "duct_round" || key == "pipe_large" || key == "pipe_insulated";
                 var allowed = (keyMounts?[key] as JArray)?.Select(t => (string)t).ToList() ?? new List<string>();
                 var keep = (combo.SelectedItem as ComboBoxItem)?.Tag as string;
                 combo.Items.Clear();

@@ -36,6 +36,8 @@ namespace KH.Revit.Supports
         public bool Floor;           // stands on the floor / roof below (a stand, a frame)
         public bool FloorMissing;    // mount = floor, but no floor found below: a hanger instead
         public bool OnFloor;         // the run lies on the floor (less than MinLegMm above it): no support, reported
+        public string Reason;        // why this support type (R-04 table row), for KH_Support_Reason
+        public string Blocked;       // R-03: neither a hanger nor a floor stand within the limits (why): an Error, not placed
         public bool Soffit;          // a conduit right under the slab: a strap fixed to the soffit, no rod
         public double InsFt, OdFt;   // insulation thickness and bare outside diameter (pipes)
         public SupportPoint Group;   // a pipe of a group on one shared support: the group's root (the root points to itself)
@@ -56,7 +58,7 @@ namespace KH.Revit.Supports
         public double ArmMm => Mm(WallGapFt + WidthFt + UnitUtils.ConvertToInternalUnits(50, UnitTypeId.Millimeters));
 
         /// <summary>A hanger that found no structure above (wall brackets need none).</summary>
-        public bool NoStructure => !Wall && !IsTier && !Floor && !OnFloor && !IsMember && Riser == null && RodMm == null;
+        public bool NoStructure => !Wall && !IsTier && !Floor && !OnFloor && !IsMember && Riser == null && RodMm == null && Blocked == null;
 
         /// <summary>From the structure to the support bar (the longest rod), mm; 0 on an upper tier (the rods are the lowest tier's).</summary>
         public double? RodMm => IsTier || IsMember ? 0
@@ -403,7 +405,7 @@ namespace KH.Revit.Supports
             if (mount == "wall") wallGapM = ForcedWallSearchM;        // a wall bracket wherever a wall can be reached
             if (mount == "wall") groupPipes = groupConduits = false;  // a bracket per pipe / conduit
             var side = wallGapM.HasValue ? new Ray(doc, WallCategories, links) : null;
-            var maxRod = Ft(maxRodM * 1000);
+            var maxRod = Ft(SearchMm);   // the rays look far; the limits decide (R-03)
             var wallGap = Ft((wallGapM ?? 0) * 1000);
             var plans = new List<HostPlan>();
             var runs = new List<Run>();
@@ -496,7 +498,18 @@ namespace KH.Revit.Supports
                 var d = down.Nearest(below, -XYZ.BasisZ, maxRod);
                 if (d.HasValue) p.FloorZ = below.Z - d.Value;
             }
-            Standing(all.Where(p => !p.IsTier && !p.IsMember && !p.Wall && p.Riser == null && p.Station == null).ToList(), mount);
+            Standing(all.Where(p => !p.IsTier && !p.IsMember && !p.Wall && p.Riser == null && p.Station == null).ToList(), mount,
+                     maxRodM * 1000, limits.MaxLegMm);
+            // stations hang (R-01); a rod over max_rod, or no structure: R-03
+            foreach (var p in all.Where(p => p.Station != null && !p.Wall))
+                if (!(p.RodMm is double r) || r > maxRodM * 1000 + 1e-6)
+                {
+                    p.Blocked = Blocked(p.RodMm, null, maxRodM * 1000, limits.MaxLegMm).Replace(" and no floor below", "") + " (a conduit station hangs)";
+                    foreach (var m in p.Members.Where(m => m != p)) m.Blocked = p.Blocked;
+                }
+            foreach (var p in all.Where(p => p.Blocked != null && p.Root == null && (p.Group == null || p.IsGroupRoot)))
+                issues.Error("R-03", new[] { p.Plan.Id }.Concat(p.Members.Select(m => m.Plan.Id)).Concat(p.Tiers.Select(t => t.Plan.Id)).Distinct(),
+                             $"Support at {p.PositionM:0.00} m: " + p.Blocked);
             // a conduit right under the slab: a strap on the soffit, no rod
             foreach (var p in all.Where(p => p.Plan.System == "conduit" && !p.Wall && !p.Floor && !p.IsTier && !p.InGroup && !p.Trapeze))
                 if (p.RodMm is double rod && rod - SupportPoint.Mm(p.HeightFt) <= SoffitStrapMm) p.Soffit = true;
@@ -522,8 +535,14 @@ namespace KH.Revit.Supports
             foreach (var plan in plans.Where(x => x.Points.Any(p => p.FloorMissing)))
             {
                 plan.Status = "no floor";
-                plan.Message = $"{plan.Points.Count(p => p.FloorMissing)} support(s) found no floor, roof or beam within {maxRodM:0.#} m below: " +
-                               "hangers from the ceiling there";
+                plan.Message = $"{plan.Points.Count(p => p.FloorMissing)} support(s) found no floor, roof or beam below within max_leg " +
+                               $"{limits.MaxLegMm:0} mm: hangers from the ceiling there";
+            }
+            foreach (var plan in plans.Where(x => x.Points.Any(p => p.Blocked != null)))
+            {
+                plan.Status = "not supported";
+                plan.Message = $"{plan.Points.Count(p => p.Blocked != null && p.Root == null && !p.IsMember)} support(s) (R-03): " +
+                               plan.Points.First(p => p.Blocked != null).Blocked;
             }
             foreach (var plan in plans.Where(x => x.Points.Any(p => p.WallMissing)))
             {
@@ -534,7 +553,7 @@ namespace KH.Revit.Supports
             foreach (var plan in plans.Where(x => x.Points.Any(p => p.NoStructure)))
             {
                 plan.Status = "no structure";
-                plan.Message = $"{plan.Points.Count(p => p.NoStructure)} support(s) found no slab, roof, beam or ceiling within {maxRodM:0.#} m above" +
+                plan.Message = $"{plan.Points.Count(p => p.NoStructure)} support(s) found no slab, roof, beam or ceiling above" +
                                (links ? "" : " (linked models were not searched)") +
                                (up.Count == 0 ? "; the model" + (links ? " and its loaded links have" : " has") + " no floors, roofs, beams or ceilings" : "");
             }
@@ -780,50 +799,47 @@ namespace KH.Revit.Supports
         /// <summary>A conduit whose top is this close to the slab gets a strap fixed to the soffit (mm).</summary>
         public const double SoffitStrapMm = 50;
 
-        /// <summary>Hangers of a floor frame: the beam this far above the highest pipe of the group (mm).</summary>
-        public const double FrameClearMm = 100;
-
         /// <summary>A floor stand / frame needs this much room under the run (channel, base plate), mm.</summary>
         public const double MinLegMm = 55;
 
+        /// <summary>How far up and down the rays look for structure (mm): far enough to tell "too far" from "nothing".</summary>
+        public const double SearchMm = 100000;
+
         /// <summary>
-        /// Floor or ceiling, decided for a whole run so its supports are all of one kind. auto: on the floor when a floor /
-        /// roof / beam is below and, for most of the run's supports, nothing is above or the floor is closer than the
-        /// structure above (a support with nothing above stands on the floor anyway); floor: on the floor wherever a floor
-        /// is found. A stack of runs stands as one frame: a channel under each tier, the posts of each tier on the channel
-        /// of the tier below.
+        /// R-03 floor or ceiling, per run (Core.Mounting.Decide): rays up and down from every support; a floor stand only
+        /// where its leg is at most max_leg_mm or nothing is above; a hanger only where its rod is at most max_rod. Neither
+        /// possible: an R-03 Error on the support (Blocked), nothing placed there. A stack of runs stands as one frame: a
+        /// channel under each tier, the posts of each tier on the channel of the tier below.
         /// </summary>
-        static void Standing(List<SupportPoint> points, string mount)
+        static void Standing(List<SupportPoint> points, string mount, double maxRodMm, double maxLegMm)
         {
-            if (mount == "ceiling" || mount == "wall") return;
             double Low(SupportPoint p) => p.IsGroupRoot ? p.Members.Min(m => m.Bottom.Z) : p.Bottom.Z;
-            double Leg(SupportPoint p) => SupportPoint.Mm(Low(p) - p.FloorZ.Value);
-            bool Prefer(SupportPoint p) => p.FloorZ.HasValue && (p.RodMm == null || Leg(p) < p.RodMm.Value);
+            double? Leg(SupportPoint p) => p.FloorZ.HasValue ? SupportPoint.Mm(Low(p) - p.FloorZ.Value) : (double?)null;
             foreach (var run in points.GroupBy(p => p.Plan))
             {
                 var pts = run.ToList();
-                var runFloor = mount == "floor" || pts.Count(Prefer) * 2 >= pts.Count;
-                foreach (var p in pts)
+                var holds = Mounting.Decide(pts.Select(p => (p.RodMm, Leg(p))).ToList(), mount, maxRodMm, maxLegMm, MinLegMm);
+                for (var i = 0; i < pts.Count; i++)
                 {
-                    if (!p.FloorZ.HasValue)
+                    var p = pts[i];
+                    switch (holds[i])
                     {
-                        if (mount == "floor") p.FloorMissing = true;
-                        continue;
-                    }
-                    if (!runFloor && p.RodMm != null) continue;   // a hanger, like the rest of the run
-                    if (Leg(p) < MinLegMm)
-                    {
-                        p.OnFloor = true;
-                        foreach (var t in p.Tiers) t.OnFloor = true;
-                        continue;
+                        case Hold.Hanger:
+                            if (mount == "floor") p.FloorMissing = true;
+                            continue;
+                        case Hold.None:
+                            p.Blocked = Blocked(p.RodMm, Leg(p), maxRodMm, maxLegMm);
+                            foreach (var t in p.Tiers) t.Blocked = p.Blocked;
+                            foreach (var m in p.Members.Where(m => m != p)) m.Blocked = p.Blocked;
+                            continue;
+                        case Hold.OnFloor:
+                            p.OnFloor = true;
+                            foreach (var t in p.Tiers) t.OnFloor = true;
+                            continue;
                     }
                     p.Floor = true;
-                    if (p.IsGroupRoot)
-                    {
-                        // the frame beam above the group; each pipe hangs from it
-                        p.GroupZ = p.Members.Max(m => m.Bottom.Z + m.HeightFt) + Ft(FrameClearMm);
-                        p.Base = new XYZ(p.Base.X, p.Base.Y, p.GroupZ);
-                    }
+                    // a group root keeps FrameGroup's GroupZ: R-06 the frame beam UNDER the pipes (top = the channel top),
+                    // each pipe clamped on top of it, never hung from it
                     var below = p;
                     foreach (var t in p.Tiers.OrderBy(t => t.Bottom.Z))
                     {
@@ -834,6 +850,11 @@ namespace KH.Revit.Supports
                 }
             }
         }
+
+        /// <summary>The R-03 message for a support that can neither hang nor stand.</summary>
+        static string Blocked(double? rodMm, double? legMm, double maxRodMm, double maxLegMm) =>
+            (rodMm.HasValue ? $"rod {rodMm:0} mm > max_rod {maxRodMm:0} mm" : "no structure above") + " and " +
+            (legMm.HasValue ? $"leg {legMm:0} mm > max_leg {maxLegMm:0} mm" : "no floor below") + ": not supported";
 
         /// <summary>
         /// Pipes that can share supports: parallel, side by side (side gap up to gapFt), bottoms within 50 mm of each
@@ -1088,7 +1109,7 @@ namespace KH.Revit.Supports
         // ------------------------------------------------------------ placing
 
         /// <summary>
-        /// KH-SUPPORT host=.. system=.. size=.. rod= | leg= | arm= | gap= | hanger= | standoff= .. at=..m
+        /// KH-SUPPORT host=.. system=.. size=.. rod= | leg= | arm= | gap= | standoff= .. at=..m
         /// on=ceiling | floor | wall | soffit | channel | frame [tier=upper | tiers=N] [group=N | group_root=host]
         /// </summary>
         public static string Comment(HostPlan plan, SupportPoint p, bool floor = false, bool frame = false)
@@ -1101,11 +1122,11 @@ namespace KH.Revit.Supports
             else if (p.Riser == "wall") { on = "riser_wall"; key = "wd"; value = SupportPoint.Mm(p.WallGapFt + p.OutFt / 2); }
             else if (p.InGroup && !frame)
             {
-                // a clamp / hanger on a group's shared support
+                // a clamp on a group's shared channel, or on top of its floor frame beam (R-06)
                 var g = p.Group;
                 on = g.Floor ? "frame" : "channel";
-                key = g.Floor ? "hanger" : "standoff";
-                value = SupportPoint.Mm(g.Floor ? g.GroupZ - p.Bottom.Z : g.Station != null ? p.StandOffFt : p.Bottom.Z - g.GroupZ);
+                key = "standoff";
+                value = SupportPoint.Mm(g.Station != null ? p.StandOffFt : p.Bottom.Z - g.GroupZ);
             }
             else if (frame && p.Floor) { on = "floor"; key = "leg"; value = p.LegMm; }
             else if (p.Wall) { on = "wall"; key = "arm"; value = p.ArmMm; }
@@ -1160,7 +1181,7 @@ namespace KH.Revit.Supports
                 if (p.IsGroupRoot && !clampOnly)
                 {
                     solids.AddRange(p.Station != null ? StationTrapeze(p, fallbackTop)
-                                    : p.Floor ? FloorFrame(p, p.GroupZ, p.SpanFt) : Trapeze(p, p.GroupZ, fallbackTop));
+                                    : p.Floor ? FloorFrame(p, p.GroupZ - ChannelFt, p.SpanFt) : Trapeze(p, p.GroupZ, fallbackTop));
                     frame = true;
                 }
                 if (!frameOnly) solids.AddRange(GroupClamp(p));
@@ -1268,7 +1289,7 @@ namespace KH.Revit.Supports
         }
 
         /// <summary>
-        /// A floor frame: a 41x41 beam with its underside at beamZ (pipes hang under it; trays / ducts sit on it),
+        /// A floor frame: a 41x41 beam with its underside at beamZ (pipes clamped on it, R-06; trays / ducts sit on it),
         /// two channel posts on 150 x 150 base plates.
         /// </summary>
         static IEnumerable<Solid> FloorFrame(SupportPoint p, double beamZ, double span)
@@ -1313,24 +1334,16 @@ namespace KH.Revit.Supports
             }
         }
 
-        /// <summary>The clamp of a pipe of a group: on the shared channel (stud), or hung from the floor frame's beam (rod).</summary>
+        /// <summary>The clamp of a pipe of a group: on the shared channel or on top of the floor frame's beam (stud).</summary>
         static IEnumerable<Solid> GroupClamp(SupportPoint p)
         {
             var g = p.Group;
             var strap = Ft(6);
             yield return Box(new XYZ(p.Bottom.X, p.Bottom.Y, p.Bottom.Z - strap), p.Along, p.Across, Ft(25), p.WidthFt + Ft(20), strap);
-            if (g.Floor)
-            {
-                var top = p.Bottom.Z + p.HeightFt;
-                if (g.GroupZ - top > Ft(5)) yield return Rod(new XYZ(p.Bottom.X, p.Bottom.Y, top), RodFt, g.GroupZ - top);
-            }
-            else
-            {
-                // on its own tier's channel (a station), or on the group's one channel
-                var channelTop = g.Station != null ? p.Bottom.Z - p.StandOffFt : g.GroupZ;
-                if (p.Bottom.Z - strap - channelTop > Ft(5))
-                    yield return Rod(new XYZ(p.Bottom.X, p.Bottom.Y, channelTop), RodFt, p.Bottom.Z - strap - channelTop);
-            }
+            // on its own tier's channel (a station), or on the group's one channel / floor frame beam (R-06: on top)
+            var channelTop = g.Station != null ? p.Bottom.Z - p.StandOffFt : g.GroupZ;
+            if (p.Bottom.Z - strap - channelTop > Ft(5))
+                yield return Rod(new XYZ(p.Bottom.X, p.Bottom.Y, channelTop), RodFt, p.Bottom.Z - strap - channelTop);
         }
 
         /// <summary>A 41x41 channel arm from the wall under the run, a wall plate and a diagonal strut.</summary>
@@ -1484,8 +1497,8 @@ namespace KH.Revit.Supports
                 SetIf(fi, "KH Insulation", p.InsFt);
             }
             else SetIf(fi, "KH Service OD", p.WidthFt);
-            if (g.Floor) SetIf(fi, "KH Rod Length", g.GroupZ - p.Bottom.Z);
-            else SetIf(fi, "KH Stand Off", g.Station != null ? p.StandOffFt : Math.Max(0, p.Bottom.Z - g.GroupZ));
+            // R-06: on a channel or on top of a floor frame beam, always a stand-off from its top, never a rod
+            SetIf(fi, "KH Stand Off", g.Station != null ? p.StandOffFt : Math.Max(0, p.Bottom.Z - g.GroupZ));
             Product(fi, symbol, SupportPoint.Mm(p.WidthFt), check, plan.Id);
             fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p));
             return fi.Id;

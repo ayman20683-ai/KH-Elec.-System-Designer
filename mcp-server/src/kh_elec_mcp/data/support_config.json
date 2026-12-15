@@ -1,42 +1,124 @@
 {
  "_note": "KH MEP supports: engineering limits and selection tables. Every value here is a PROJECT DEFAULT, not a code or catalogue value, unless its source says otherwise. Change a limit per project with set_support_limit (MCP) or the MEP Supports window; to change a table, copy this file to the KH user data folder (same name) and edit it there: that copy is used instead of this one.",
- "rule_version": "KH-SUP-2026.12-P1",
+ "rule_version": "KH-SUP-2026.12-P2",
  "limits": {
-  "group_gap_mm": {"value": 150, "help": "conduits side by side up to this clear gap (mm) share one support (R-01)"},
-  "group_parallel_deg": {"value": 1, "help": "runs of a group are parallel within this angle (degrees)"},
-  "group_overlap_min": {"value": 0.5, "help": "runs of a group overlap along their length by at least this share of the shorter run (0-1)"},
-  "tier_tolerance_mm": {"value": 10, "help": "centre elevations within this distance are one tier (mm)"},
-  "tier_max_gap_mm": {"value": 600, "help": "a run up to this clear distance (mm) above another one of the group is an upper tier"},
-  "coincident_tolerance_mm": {"value": 1, "help": "two runs with the same centre line and elevation within this distance are coincident (modelling error, mm)"},
-  "edge_margin_mm": {"value": 50, "help": "channel beyond the outside of the outer run, each side (mm)"},
-  "tier_clearance_mm": {"value": 25, "help": "tier spacing at least the largest OD of the tier below + this clearance (mm)"},
-  "rod_tail_mm": {"value": 50, "help": "rod below the lowest channel (mm)"},
-  "max_tiers": {"value": 3, "help": "most tiers on one support; more is an Error"},
-  "max_leg_mm": {"value": 1200, "help": "longest floor-stand leg (mm)"},
-  "max_rod_mm": {"value": 6000, "help": "longest hanger rod (mm)"},
-  "max_arm_mm": {"value": 1000, "help": "longest wall cantilever arm before a structural review is required (mm)"},
-  "wall_clearance_mm": {"value": 50, "help": "cantilever arm = run width + this clearance (mm)"},
-  "brace_rod_mm": {"value": 600, "help": "rods longer than this get bracing (mm)"},
-  "brace_pipe_dn": {"value": 150, "help": "pipes of this DN and larger get bracing"},
-  "brace_duct_width_mm": {"value": 600, "help": "ducts this wide and wider get bracing (mm)"},
-  "seismic": {"value": 0, "help": "1 = seismic project: bracing on every hung support"},
-  "end_distance_mm": {"value": 600, "help": "a support within this distance of every run end and fitting (mm)"},
-  "duplicate_tolerance_mm": {"value": 5, "help": "two supports closer than this are duplicates: an Error (mm)"},
-  "pipe_group_gap_mm": {"value": 300, "help": "pipes side by side up to this clear gap (mm) share one trapeze"}
+  "group_gap_mm": {
+   "value": 150,
+   "help": "conduits side by side up to this clear gap (mm) share one support (R-01)"
+  },
+  "group_parallel_deg": {
+   "value": 1,
+   "help": "runs of a group are parallel within this angle (degrees)"
+  },
+  "group_overlap_min": {
+   "value": 0.5,
+   "help": "runs of a group overlap along their length by at least this share of the shorter run (0-1)"
+  },
+  "tier_tolerance_mm": {
+   "value": 10,
+   "help": "centre elevations within this distance are one tier (mm)"
+  },
+  "tier_max_gap_mm": {
+   "value": 600,
+   "help": "a run up to this clear distance (mm) above another one of the group is an upper tier"
+  },
+  "coincident_tolerance_mm": {
+   "value": 1,
+   "help": "two runs with the same centre line and elevation within this distance are coincident (modelling error, mm)"
+  },
+  "edge_margin_mm": {
+   "value": 50,
+   "help": "channel beyond the outside of the outer run, each side (mm)"
+  },
+  "tier_clearance_mm": {
+   "value": 25,
+   "help": "tier spacing at least the largest OD of the tier below + this clearance (mm)"
+  },
+  "rod_tail_mm": {
+   "value": 50,
+   "help": "rod below the lowest channel (mm)"
+  },
+  "max_tiers": {
+   "value": 3,
+   "help": "most tiers on one support; more is an Error"
+  },
+  "max_leg_mm": {
+   "value": 1200,
+   "help": "longest floor-stand leg (mm)"
+  },
+  "max_rod_mm": {
+   "value": 6000,
+   "help": "longest hanger rod (mm)"
+  },
+  "max_arm_mm": {
+   "value": 1000,
+   "help": "longest wall cantilever arm before a structural review is required (mm)"
+  },
+  "wall_clearance_mm": {
+   "value": 50,
+   "help": "cantilever arm = run width + this clearance (mm)"
+  },
+  "brace_rod_mm": {
+   "value": 600,
+   "help": "rods longer than this get bracing (mm)"
+  },
+  "brace_pipe_dn": {
+   "value": 150,
+   "help": "pipes of this DN and larger get bracing"
+  },
+  "brace_duct_width_mm": {
+   "value": 600,
+   "help": "ducts this wide and wider get bracing (mm)"
+  },
+  "seismic": {
+   "value": 0,
+   "help": "1 = seismic project: bracing on every hung support"
+  },
+  "end_distance_mm": {
+   "value": 600,
+   "help": "a support within this distance of every run end and fitting (mm)"
+  },
+  "duplicate_tolerance_mm": {
+   "value": 5,
+   "help": "two supports closer than this are duplicates: an Error (mm)"
+  },
+  "pipe_group_gap_mm": {
+   "value": 300,
+   "help": "pipes side by side up to this clear gap (mm) share one trapeze"
+  }
  },
  "channels": {
   "_note": "Strut channel per tier: the first row whose limits hold. Project default rule, not a catalogue value: check the channel span tables of the manufacturer.",
   "rows": [
-   {"name": "41x21", "height_mm": 21, "max_span_mm": 600, "max_kg_per_tier": 50},
-   {"name": "41x41", "height_mm": 41, "max_span_mm": 1500, "max_kg_per_tier": 250}
+   {
+    "name": "41x21",
+    "height_mm": 21,
+    "max_span_mm": 600,
+    "max_kg_per_tier": 50
+   },
+   {
+    "name": "41x41",
+    "height_mm": 41,
+    "max_span_mm": 1500,
+    "max_kg_per_tier": 250
+   }
   ]
  },
  "rods": {
   "_note": "Working load per hanger rod (kg). Project default, NOT a catalogue value: replace with the manufacturer's working load for the rod and anchor used.",
   "rows": [
-   {"size": "M10", "max_kg": 150},
-   {"size": "M12", "max_kg": 250},
-   {"size": "M16", "max_kg": 450}
+   {
+    "size": "M10",
+    "max_kg": 150
+   },
+   {
+    "size": "M12",
+    "max_kg": 250
+   },
+   {
+    "size": "M16",
+    "max_kg": 450
+   }
   ]
  },
  "loads": {
@@ -51,7 +133,51 @@
  },
  "hydronic": {
   "_note": "Pipes of these system classifications, or whose system type name contains one of these words, are hydronic / chilled / heating: no insulation is a Warning (R-02).",
-  "classifications": ["SupplyHydronic", "ReturnHydronic", "Hydronic Supply", "Hydronic Return"],
-  "name_words": ["CHW", "HHW", "LTHW", "MTHW", "CHILLED", "HEATING", "HOT WATER", "CONDENSER"]
+  "classifications": [
+   "SupplyHydronic",
+   "ReturnHydronic",
+   "Hydronic Supply",
+   "Hydronic Return"
+  ],
+  "name_words": [
+   "CHW",
+   "HHW",
+   "LTHW",
+   "MTHW",
+   "CHILLED",
+   "HEATING",
+   "HOT WATER",
+   "CONDENSER"
+  ]
+ },
+ "pipe_selection": {
+  "_note": "R-04 pipe support selection: the first row whose conditions hold gives the family_types key; the key's family is the KH default (list_support_families) unless family_types says otherwise. dn = nominal diameter (mm); insulated = the pipe has insulation (sized on the insulated OD). Project defaults: edit to your specification.",
+  "hanger": [
+   {
+    "insulated": true,
+    "key": "pipe_insulated",
+    "why": "insulated: clamp round the insulation (PP-10)"
+   },
+   {
+    "max_dn": 100,
+    "key": "pipe",
+    "why": "DN <= 100, bare: split ring hanger (PP-02)"
+   },
+   {
+    "key": "pipe_large",
+    "why": "DN > 100: clevis hanger (PP-01)"
+   }
+  ],
+  "group_clamp": [
+   {
+    "insulated": true,
+    "key": "pipe_clamp_insulated",
+    "why": "insulated pipe on a shared channel / frame (PP-15)"
+   },
+   {
+    "key": "pipe_clamp",
+    "why": "bare pipe on a shared channel / frame (PP-13)"
+   }
+  ]
  }
 }

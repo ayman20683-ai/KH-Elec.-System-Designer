@@ -344,6 +344,8 @@
   "duct_round": "DT-05",
   "pipe": "PP-02",
   "conduit": "CN-03",
+  "pipe_large": "PP-01",
+  "pipe_insulated": "PP-10",
   "tray_wall": "CT-02",
   "duct_wall": "DT-06",
   "pipe_wall": "PP-17",
@@ -391,6 +393,12 @@
   "conduit": [
    "ceiling",
    "floor"
+  ],
+  "pipe_large": [
+   "ceiling"
+  ],
+  "pipe_insulated": [
+   "ceiling"
   ],
   "tray_wall": [
    "wall"
@@ -4404,7 +4412,7 @@
     "pipe"
    ],
    "mount": "floor_frame",
-   "description": "Pipes on the floor or roof hung under a 41x41 channel beam on two channel posts with base plates (origin at the underside of the beam; KH Leg Height = floor to the underside of the beam; KH Width = width of the pipe group). Each pipe hangs from the beam on its own hanger (PP-02).",
+   "description": "Pipes on the floor or roof clamped ON TOP of a 41x41 channel beam (PP-13 / PP-15 clamps, never a hanger under it) on two channel posts with base plates (origin at the top of the beam; KH Leg Height = floor to the top of the beam; KH Width = width of the pipe group).",
    "params": {
     "KH Width": 900,
     "KH Leg Height": 1200
@@ -4421,8 +4429,8 @@
       "20.5"
      ],
      "z": [
-      "0",
-      "41"
+      "-41",
+      "0"
      ],
      "mat": "steel"
     },
@@ -4438,7 +4446,7 @@
      ],
      "z": [
       "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)",
-      "41"
+      "-41"
      ],
      "mat": "steel"
     },
@@ -4454,7 +4462,7 @@
      ],
      "z": [
       "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)",
-      "41"
+      "-41"
      ],
      "mat": "steel"
     },
@@ -4489,38 +4497,6 @@
       "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
      ],
      "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "KH Width / 2 + 39 mm",
-      "KH Width / 2 + 59 mm"
-     ],
-     "y": [
-      "-20.5",
-      "20.5"
-     ],
-     "z": [
-      "-60",
-      "0"
-     ],
-     "mat": "fixing"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Width / 2 + 59 mm)",
-      "-(KH Width / 2 + 39 mm)"
-     ],
-     "y": [
-      "-20.5",
-      "20.5"
-     ],
-     "z": [
-      "-60",
-      "0"
-     ],
-     "mat": "fixing"
     }
    ],
    "texts": {

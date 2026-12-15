@@ -57,7 +57,7 @@ namespace KH.Revit.Commands
                     var plans = PlanFor(ctx).Plans;
                     var build = ToBuild(ctx, KhCodesWanted(ctx)).Count;
                     return (build > 0 ? $"Build and load {build} KH support families (new or updated), then place " : "Place ") +
-                           $"{plans.Sum(p => p.Points.Count(x => !x.RiserNoWall && !x.OnFloor))} MEP support(s) on {plans.Count(p => p.Points.Count > 0)} run(s)" +
+                           $"{plans.Sum(p => p.Points.Count(x => !x.RiserNoWall && !x.OnFloor && x.Blocked == null))} MEP support(s) on {plans.Count(p => p.Points.Count > 0)} run(s)" +
                            (ctx.Bool("replace", true) ? ", replacing the KH supports already on them" : "");
                 },
                 Run = Place,
@@ -221,7 +221,7 @@ namespace KH.Revit.Commands
                     $" at {p.PositionM:0.00} m: KH_Product would be left empty. Choose another family, or allow_unassigned.", unassigned: true);
             }
             foreach (var plan in planned.Plans)
-                foreach (var p in plan.Points.Where(x => !x.RiserNoWall && !x.OnFloor))
+                foreach (var p in plan.Points.Where(x => !x.RiserNoWall && !x.OnFloor && x.Blocked == null))
                 {
                     var what = $"run {plan.Id} at {p.PositionM:0.00} m";
                     if (p.InGroup)
@@ -229,12 +229,12 @@ namespace KH.Revit.Commands
                         if (p.IsGroupRoot)
                             supports.Add(new PlannedSupport { Origin = Mm(p.Base), Ids = { plan.Id }, What = (p.Station?.Id ?? "group support") + " (" + what + ")" });
                         clamps.Add(new PlannedSupport { Origin = Mm(p.Bottom), Ids = { plan.Id }, What = "clamp on " + what });
-                        Check(plan, p, ClampKey(plan, p, MountOf));
+                        Check(plan, p, ClampKey(plan, p, MountOf, planned.Config));
                         continue;
                     }
                     var at = p.Riser != null ? p.Center : p.Wall ? p.WallPoint : p.Base ?? p.Bottom;
                     supports.Add(new PlannedSupport { Origin = Mm(at), Ids = { plan.Id }, What = (p.IsTier ? "upper tier of " : "support of ") + what });
-                    Check(plan, p, KeyFor(plan, p, MountOf));
+                    Check(plan, p, KeyFor(plan, p, MountOf, planned.Config));
                 }
             // KH supports already in the model that stay
             var hosts = new HashSet<long>(planned.Plans.Select(p => p.Id));
@@ -281,7 +281,7 @@ namespace KH.Revit.Commands
             var bySystem = plans.GroupBy(p => p.System).ToDictionary(g => g.Key, g => new
             {
                 runs = g.Count(),
-                supports = g.Sum(p => p.Points.Count(x => !x.RiserNoWall && !x.OnFloor)),
+                supports = g.Sum(p => p.Points.Count(x => !x.RiserNoWall && !x.OnFloor && x.Blocked == null)),
                 length_m = Math.Round(g.Sum(p => p.LengthM), 1),
                 no_structure = g.Sum(p => p.Points.Count(x => x.NoStructure)),
                 wall_brackets = g.Sum(p => p.Points.Count(x => x.Wall)),
@@ -289,6 +289,7 @@ namespace KH.Revit.Commands
                 floor = g.Sum(p => p.Points.Count(x => x.Floor || (x.IsMember && x.Group.Floor))),
                 no_floor = g.Sum(p => p.Points.Count(x => x.FloorMissing)),
                 on_floor = g.Sum(p => p.Points.Count(x => x.OnFloor)),
+                not_supported = g.Sum(p => p.Points.Count(x => x.Blocked != null && x.Root == null && !x.IsMember)),
                 soffit_straps = g.Sum(p => p.Points.Count(x => x.Soffit)),
                 group_supports = g.Sum(p => p.Points.Count(x => x.IsGroupRoot)),
                 riser_on_slabs = g.Sum(p => p.Points.Count(x => x.Riser == "slab")),
@@ -304,7 +305,7 @@ namespace KH.Revit.Commands
             var stations = plans.SelectMany(p => p.Points).Where(p => p.Station != null).Select(p => p.Station).ToList();
             return new
             {
-                supports = plans.Sum(p => p.Points.Count(x => !x.RiserNoWall && !x.OnFloor)),
+                supports = plans.Sum(p => p.Points.Count(x => !x.RiserNoWall && !x.OnFloor && x.Blocked == null)),
                 runs = plans.Count,
                 errors = planned.Issues.Errors,
                 warnings = planned.Issues.Warnings,
@@ -403,7 +404,7 @@ namespace KH.Revit.Commands
                 foreach (var plan in plans)
                     foreach (var p in plan.Points)
                     {
-                        if (p.RiserNoWall || p.OnFloor) continue;   // no wall between floors / lying on the floor: reported, not placed
+                        if (p.RiserNoWall || p.OnFloor || p.Blocked != null) continue;   // no wall between floors / lying on the floor: reported, not placed
                         try
                         {
                             if (p.InGroup)
@@ -454,7 +455,7 @@ namespace KH.Revit.Commands
         /// <summary>The kinds of support point a family is chosen for (family_types keys).</summary>
         internal static readonly string[] Keys =
         {
-            "tray", "duct", "duct_round", "pipe", "conduit",
+            "tray", "duct", "duct_round", "pipe", "conduit", "pipe_large", "pipe_insulated",
             "tray_wall", "duct_wall", "pipe_wall", "pipe_wall_small", "conduit_wall",
             "conduit_soffit", "conduit_group", "conduit_clamp", "pipe_group", "pipe_clamp", "pipe_clamp_insulated",
             "tray_floor", "duct_floor", "pipe_floor", "conduit_floor", "pipe_floor_group",
@@ -462,9 +463,9 @@ namespace KH.Revit.Commands
             "pipe_riser_slab", "pipe_riser_wall", "conduit_riser_slab", "conduit_riser_wall",
         };
 
-        static readonly string[] BaseKeys = { "tray", "duct", "duct_round", "pipe", "conduit" };
+        static readonly string[] BaseKeys = { "tray", "duct", "duct_round", "pipe", "pipe_large", "pipe_insulated", "conduit" };
 
-        const string KeyList = "tray|duct|duct_round|pipe|conduit|tray_wall|duct_wall|pipe_wall|pipe_wall_small|conduit_wall|" +
+        const string KeyList = "tray|duct|duct_round|pipe|conduit|pipe_large|pipe_insulated|tray_wall|duct_wall|pipe_wall|pipe_wall_small|conduit_wall|" +
                                "conduit_soffit|conduit_group|conduit_clamp|pipe_group|pipe_clamp|pipe_clamp_insulated|tray_floor|duct_floor|pipe_floor|conduit_floor|pipe_floor_group|" +
                                "<tray|duct|duct_round|pipe|conduit>_riser_slab|<...>_riser_wall";
 
@@ -478,7 +479,7 @@ namespace KH.Revit.Commands
         /// The family_types key a support point uses; null = a simple Generic Model support. mountOf(key): null when no
         /// family is set for the key, else its KH mount ("" for your own family).
         /// </summary>
-        internal static string KeyFor(HostPlan plan, SupportPoint p, Func<string, string> mountOf)
+        internal static string KeyFor(HostPlan plan, SupportPoint p, Func<string, string> mountOf, SupportConfig config = null)
         {
             string Has(string key) => key != null && mountOf(key) != null ? key : null;
             var baseKey = plan.System == "duct" && plan.Round ? "duct_round" : plan.System;
@@ -498,6 +499,16 @@ namespace KH.Revit.Commands
                 return Has(floorKey) ?? (own != null && mountOf(own) == "floor" ? own : null);
             }
             if (p.Soffit && Has("conduit_soffit") != null) return "conduit_soffit";
+            if (plan.System == "pipe")
+            {
+                // R-04: the hanger by DN and insulation, from support_config.json pipe_selection (editable)
+                var row = (config ?? SupportRules.Config()).PipeRowFor("hanger", plan.InsulationMm > 0, plan.SizeMm);
+                if (row != null && Has(row.Key) != null)
+                {
+                    p.Reason = row.Why;
+                    return row.Key;
+                }
+            }
             return own;
         }
 
@@ -505,11 +516,17 @@ namespace KH.Revit.Commands
         internal static string FrameKey(HostPlan plan, SupportPoint p) =>
             plan.System == "conduit" ? "conduit_group" : p.Group.Floor ? "pipe_floor_group" : "pipe_group";
 
-        internal static string ClampKey(HostPlan plan, SupportPoint p, Func<string, string> mountOf)
+        internal static string ClampKey(HostPlan plan, SupportPoint p, Func<string, string> mountOf, SupportConfig config = null)
         {
             string Has(string key) => mountOf(key) != null ? key : null;
             if (plan.System == "conduit") return Has("conduit_clamp");
-            if (p.Group.Floor) return Has("pipe");
+            // R-04 / R-06: on a shared channel or a floor frame, a clamp (never a hanger) from pipe_selection group_clamp
+            var row = (config ?? SupportRules.Config()).PipeRowFor("group_clamp", p.InsFt > 0, plan.SizeMm);
+            if (row != null && Has(row.Key) != null)
+            {
+                p.Reason = row.Why;
+                return row.Key;
+            }
             return p.InsFt > 0 ? Has("pipe_clamp_insulated") ?? Has("pipe_clamp") : Has("pipe_clamp");
         }
 
@@ -760,7 +777,7 @@ namespace KH.Revit.Commands
                 var on = SupportPlanner.Field(comment, "on");
                 object rodCell = SupportPlanner.Field(comment, "tier") != null ? "upper tier (on the rods of the tier below)"
                     : on == "channel" ? "clamp on a shared trapeze, stand-off " + SupportPlanner.Field(comment, "standoff") + " mm"
-                    : on == "frame" ? "hanger under a floor frame, " + SupportPlanner.Field(comment, "hanger") + " mm"
+                    : on == "frame" ? "clamp on a floor frame, stand-off " + (SupportPlanner.Field(comment, "standoff") ?? SupportPlanner.Field(comment, "hanger")) + " mm"
                     : on == "slab" ? "riser support on the slab"
                     : on == "riser_wall" ? "riser wall bracket, wall to axis " + SupportPlanner.Field(comment, "wd") + " mm"
                     : on == "soffit" ? "strap on the soffit, gap " + SupportPlanner.Field(comment, "gap") + " mm"
