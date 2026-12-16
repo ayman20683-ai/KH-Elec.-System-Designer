@@ -500,6 +500,7 @@ namespace KH.Revit.Commands
             var failed = new List<string>();
             var check = new List<SupportPlanner.OdCheck>();
             var removed = 0;
+            var odNotKept = 0;
             var created = EditCommands.InTransaction(doc, "Place MEP supports", () =>
             {
                 if (ctx.Bool("replace", true))
@@ -542,14 +543,32 @@ namespace KH.Revit.Commands
                             if (failed.Count < 20) failed.Add($"run {plan.Id} at {p.PositionM:0.0} m: {ex.Message}");
                         }
                     }
-                // R-12: every clamp kept the run's OD once the model is regenerated (a family that refuses it is not placed)
+                // R-12: every clamp keeps the run's OD once the model is regenerated. A support whose KH Service OD moved is
+                // set again once; one that still does not keep it is placed but reported (expected vs actual, family code),
+                // so the rest of the placement is not lost and Check model / the report show where to look.
                 doc.Regenerate();
-                var bad = check.Where(c => doc.GetElement(c.Id) is Element e &&
-                                           Math.Abs((e.LookupParameter("KH Service OD")?.AsDouble() ?? c.OdFt) - c.OdFt) * 304.8 > 0.5).ToList();
+                var bad = OdOff(doc, check);
                 if (bad.Count > 0)
-                    throw new CommandException($"Nothing placed: {bad.Count} support(s) did not keep the run's OD after regenerating " +
-                                               "(clamp size would not match the run), runs " + string.Join(", ", bad.Select(b => b.Host).Distinct().Take(10)) +
-                                               ". Rebuild the KH families (Create KH families) and try again.");
+                {
+                    foreach (var b in bad)
+                    {
+                        var prm = doc.GetElement(b.Id)?.LookupParameter("KH Service OD");
+                        if (prm != null && !prm.IsReadOnly) prm.Set(b.OdFt);
+                    }
+                    doc.Regenerate();
+                    bad = OdOff(doc, bad);
+                }
+                foreach (var g in bad.GroupBy(b => b.Host))
+                {
+                    var b = g.First();
+                    var e = doc.GetElement(b.Id) as FamilyInstance;
+                    var code = e?.Symbol.LookupParameter("KH Code")?.AsString() ?? e?.Symbol.FamilyName ?? "?";
+                    var now = (e?.LookupParameter("KH Service OD")?.AsDouble() ?? b.OdFt) * 304.8;
+                    planned.Issues.Warning("R-12", new[] { b.Host },
+                        $"{g.Count()} support(s) of {code} did not keep KH Service OD: set {b.OdFt * 304.8:0.#} mm, " +
+                        $"after regenerating {now:0.#} mm (e.g. support {b.Id.Id()}); check the clamp size, or rebuild the KH families");
+                }
+                odNotKept = bad.Count;
                 return ids;
             });
             return Summary(planned, ctx, new
@@ -560,9 +579,15 @@ namespace KH.Revit.Commands
                 families = symbols.Where(kv => kv.Value != null).ToDictionary(kv => kv.Key, kv => kv.Value.FamilyName + " : " + kv.Value.Name),
                 parameters_not_found = missing.Count > 0 ? missing.ToList() : null,
                 failed = failed.Count > 0 ? failed : null,
+                od_not_kept = odNotKept > 0 ? (int?)odNotKept : null,
                 ids = created.Take(500).Select(id => id.Id()).ToList(),
             });
         }
+
+        /// <summary>The supports whose KH Service OD is not the value set (more than 0.5 mm off) after regenerating.</summary>
+        static List<SupportPlanner.OdCheck> OdOff(Document doc, IEnumerable<SupportPlanner.OdCheck> check) =>
+            check.Where(c => doc.GetElement(c.Id) is Element e && e.LookupParameter("KH Service OD") is Parameter prm &&
+                             Math.Abs(prm.AsDouble() - c.OdFt) * 304.8 > 0.5).ToList();
 
         /// <summary>The kinds of support point a family is chosen for (family_types keys).</summary>
         internal static readonly string[] Keys =
