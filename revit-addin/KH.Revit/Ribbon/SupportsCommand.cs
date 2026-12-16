@@ -33,8 +33,12 @@ namespace KH.Revit.Ribbon
                 if (placed?["failed"] is JArray failed && failed.Count > 0)
                     text += "\n\nNot placed:\n" + string.Join("\n", failed.Take(8));
                 if ((int?)result["warnings"] > 0)
-                    text += $"\n\nReport: {result["warnings"]} Warning(s), e.g.\n" +
-                            string.Join("\n", result["issues"].Children<JObject>().Take(6).Select(i => $"  {i["rule"]} | {string.Join(", ", i["ids"].Select(t => (string)t))} | {i["message"]}"));
+                {
+                    // how many of each rule, and the first of each (so one rule with many rows does not hide the others)
+                    var byRule = result["issues"].Children<JObject>().GroupBy(i => (string)i["rule"]).OrderBy(g => g.Key).ToList();
+                    text += $"\n\nReport: {result["warnings"]} Warning(s): " + string.Join(", ", byRule.Select(g => $"{g.Key} x {g.Count()}")) + "\n" +
+                            string.Join("\n", byRule.Take(8).Select(g => g.First()).Select(i => $"  {i["rule"]} | {string.Join(", ", i["ids"].Select(t => (string)t))} | {i["message"]}"));
+                }
                 var none = result["by_system"]?.Children<JProperty>().Sum(p => (int)p.Value["no_structure"]) ?? 0;
                 if (none > 0) text += $"\n\n{none} support(s) found no slab or beam above: they have a 300 mm stub rod. Check them (Comments: rod=none).";
                 TaskDialog.Show("KH MEP Supports", text);

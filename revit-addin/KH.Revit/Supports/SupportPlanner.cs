@@ -643,7 +643,8 @@ namespace KH.Revit.Supports
             // every run left without (some of) its supports is in the report, with the reason, so none is missed silently
             foreach (var plan in plans)
             {
-                var why = plan.Status == "skipped" ? plan.Message
+                // shorter than 150 mm: R-11 already reports it
+                var why = plan.Status == "skipped" && plan.Message != "shorter than 150 mm" ? plan.Message
                         : plan.Status == "no structure" || plan.Status == "riser: no wall" || plan.Status == "on the floor" ? plan.Message
                         : null;
                 if (why == null) continue;
