@@ -427,6 +427,7 @@ namespace KH.Revit.Supports
             issues = issues ?? new IssueList();
             var up = new Ray(doc, StructureCategories, links);
             var down = new Ray(doc, FloorCategories, links);
+            var ceilings = new Ray(doc, new[] { BuiltInCategory.OST_Ceilings }, links);
             mount = (mount ?? "auto").Trim().ToLowerInvariant();
             if (mount != "auto" && mount != "ceiling" && mount != "wall" && mount != "floor")
                 throw new CommandException("mount: auto (default), ceiling, wall or floor.");
@@ -512,7 +513,7 @@ namespace KH.Revit.Supports
                 if (stack && run.Trapeze)
                     foreach (var root in roots)
                     {
-                        if (TierPosition(run, root) is double m && !anchors.Any(a => Math.Abs(a.M - m) < 0.05))
+                        if (TierPosition(run, root, up) is double m && !anchors.Any(a => Math.Abs(a.M - m) < 0.05))
                         {
                             if (StackFull(run, root, m, limits))
                             {
@@ -557,6 +558,8 @@ namespace KH.Revit.Supports
                 var at = p.IsGroupRoot ? p.Base : p.Center;
                 var below = new XYZ(at.X, at.Y, low - Ft(5));
                 var hit = down.Hit(below, -XYZ.BasisZ, maxRod);
+                // a floor stand never goes through a ceiling (or a slab / beam: the ray stops at the first one)
+                if (hit.HasValue && ceilings.Nearest(below, -XYZ.BasisZ, hit.Value.D) != null) hit = null;
                 if (hit.HasValue)
                 {
                     p.FloorZ = below.Z - hit.Value.D;
@@ -1180,7 +1183,7 @@ namespace KH.Revit.Supports
         /// Where this run crosses the vertical through a support below it (m along the run), when the run lies right
         /// above that support's tiers: parallel, footprints overlapping in plan, not more than 1.5 m higher.
         /// </summary>
-        static double? TierPosition(Run run, SupportPoint root)
+        static double? TierPosition(Run run, SupportPoint root, Ray between)
         {
             if (root.Plan == run.Plan || root.Tiers.Any(t => t.Plan == run.Plan)) return null;
             if (Math.Abs(run.Along.DotProduct(root.Along)) < 0.98) return null;
@@ -1197,6 +1200,8 @@ namespace KH.Revit.Supports
             var topZ = highest.Center.Z + highest.HeightFt / 2;
             var bottomZ = c.Z - run.H / 2;
             if (bottomZ < topZ - Ft(5) || bottomZ - topZ > Ft(1500)) return null;
+            // never across a slab, beam or ceiling: runs on two floors (or above / below a ceiling) are not one stack
+            if (bottomZ - topZ > Ft(20) && between?.Nearest(new XYZ(c.X, c.Y, topZ + Ft(5)), XYZ.BasisZ, bottomZ - topZ - Ft(10)) != null) return null;
             return m * 0.3048;
         }
 
