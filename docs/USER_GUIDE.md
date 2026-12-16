@@ -200,7 +200,9 @@
 
 **بيانات الـ run (R-02):** البرنامج بيقرا الـ System Type والـ System Classification والـ insulation. ماسورة hydronic / chilled / heating من غير insulation = **Warning**.
 
-**التربيط ضد الاهتزاز (R-09):** السبورت المعلّق بياخد **SB-01** (brace بالعرض 45°) لو: الـ rod أطول من `brace_rod_mm` (600)، أو السبورت متعدد الطبقات، أو ماسورة DN ≥ `brace_pipe_dn` (150)، أو دكت عرضه ≥ `brace_duct_width_mm` (600)، أو المشروع seismic (`seismic` = 1). وكل تاني سبورت متربّط على نفس الـ run بياخد كمان **SB-02** بالطول (`longitudinal_every` في `support_config.json`). الأرقام دي project defaults مش من كود، والـ brace شكله schematic: طوله = الـ rod × 1.41؛ راجع التصميم الإنشائي/الزلازل.
+**التربيط ضد الاهتزاز (R-09):** السبورت المعلّق بياخد **SB-01** (brace بالعرض 45°) لو: الـ rod أطول من `brace_rod_mm` (600)، أو السبورت متعدد الطبقات، أو ماسورة DN ≥ `brace_pipe_dn` (150)، أو دكت عرضه ≥ `brace_duct_width_mm` (600)، أو المشروع seismic (`seismic` = 1). وكل تاني سبورت متربّط على نفس الـ run بياخد كمان **SB-02** بالطول (`longitudinal_every` في `support_config.json`). الأرقام دي project defaults مش من كود، والـ brace شكله schematic: طوله = الـ rod × 1.41؛ راجع التصميم الإنشائي/الزلازل. **افتراضياً الـ braces بتتحسب وتظهر في التقرير والكميات بس ومش بتترسم**؛ علشان ترسمها علّم "Draw sway braces" في شاشة Supports (أو `bracing.draw = true` في `support_config.json`). في الهانجر اللي ليه rod واحد فوق الماسورة، الـ brace بيبدأ فوق الماسورة والكلامب مش من جواها.
+
+**مواسير/تراي/دكت من غير سبورت:** أي run اتساب من غير سبورت (مقاس ملوش قاعدة، مش مستقيم، أقصر من 150 mm، مفيش سقف فوقه...) بيطلع Warning **R-01** في التقرير برقمه والسبب.
 
 **التثبيت في الإنشاء (R-10):** البرنامج بيعرف السبورت متثبت في إيه من العنصر اللي الـ ray خبطه: بلاطة خرسانة = **FX-01** (ولو المشروع seismic = **FX-03** كيميكال)، كمرة حديد = **FX-04** beam clamp، metal deck (بلاطة فيها layer من نوع Structural Deck أو مادتها Metal) = **FX-09**، حيطة = FX-01. القيمة بتتكتب في `KH_Fixing`، والعدد في الـ BOQ (واحد لكل rod، 4 لكل base plate، 2 لكل wall bracket). لو العنصر سقف معلّق أو كمرة مالهاش structural material = Warning والخانة فاضية. الجدول ده في `support_config.json` (fixings) وتقدر تعدّله.
 

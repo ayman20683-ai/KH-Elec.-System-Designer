@@ -69,6 +69,8 @@ namespace KH.Revit.Supports.Core
 
         /// <summary>R-09: every n-th braced support of a run also gets a longitudinal brace.</summary>
         public int LongitudinalEvery = 2;
+        /// <summary>R-09: draw the sway braces as families (false: computed and reported only).</summary>
+        public bool DrawBraces;
 
         /// <summary>The key of the first row of the table that holds (null = no row: the caller's default).</summary>
         public PipeRow PipeRowFor(string table, bool insulated, double? dnMm)
@@ -120,6 +122,7 @@ namespace KH.Revit.Supports.Core
             c.AnchorsPerFloorPost = (double?)fx?["anchors"]?["per_floor_post"] ?? c.AnchorsPerFloorPost;
             c.AnchorsPerWallBracket = (double?)fx?["anchors"]?["per_wall_bracket"] ?? c.AnchorsPerWallBracket;
             c.LongitudinalEvery = Math.Max(1, (int?)j?["bracing"]?["longitudinal_every"] ?? c.LongitudinalEvery);
+            c.DrawBraces = (bool?)j?["bracing"]?["draw"] ?? c.DrawBraces;
             return c;
         }
 

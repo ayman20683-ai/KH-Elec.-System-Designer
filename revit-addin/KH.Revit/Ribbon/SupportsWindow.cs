@@ -54,6 +54,7 @@ namespace KH.Revit.Ribbon
         };
         readonly CheckBox _group = new CheckBox { Content = "Pipes side by side at the same level (gap ≤ 300 mm): one shared trapeze, a clamp per pipe", IsChecked = true };
         readonly CheckBox _risers = new CheckBox { Content = "Vertical runs (risers): a support on every slab they pass through, wall brackets between floors", IsChecked = true };
+        readonly CheckBox _braces = new CheckBox { Content = "Draw sway braces (R-09); off: the braces are only listed in the report and the quantities", IsChecked = false };
         readonly CheckBox _stack = new CheckBox { Content = "Trays / ducts stacked above each other: one multi-tier support (common rods, a channel per tier)", IsChecked = true };
         readonly TextBox _widthParam = new TextBox { Text = "Width", Width = 120 };
         readonly TextBox _rodParam = new TextBox { Text = "Rod Length", Width = 120 };
@@ -162,6 +163,7 @@ namespace KH.Revit.Ribbon
             root.Children.Add(Row(_stack));
             root.Children.Add(Row(_group));
             root.Children.Add(Row(_risers));
+            root.Children.Add(Row(_braces));
             root.Children.Add(Row(new TextBlock { Text = "Longest rod (m):", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _maxRod,
                                   new TextBlock { Text = "   " }, _replace));
 
@@ -268,6 +270,7 @@ namespace KH.Revit.Ribbon
                 ["stack_tiers"] = _stack.IsChecked == true,
                 ["group_pipes"] = _group.IsChecked == true,
                 ["risers"] = _risers.IsChecked == true,
+                ["braces"] = _braces.IsChecked == true,
                 ["mount"] = (string)((ComboBoxItem)_mount.SelectedItem).Tag,
                 ["replace"] = _replace.IsChecked == true,
                 ["allow_unassigned"] = _allowUnassigned.IsChecked == true,

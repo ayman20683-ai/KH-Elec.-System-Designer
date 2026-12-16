@@ -184,8 +184,9 @@
   ]
  },
  "bracing": {
-  "_note": "R-09 sway bracing (project defaults, not code values; check with the seismic / structural design): a braced support gets a lateral brace (family_types brace_lateral, SB-01); every n-th braced support of a run also a longitudinal one (brace_longitudinal, SB-02). The triggers are the limits brace_rod_mm, brace_pipe_dn, brace_duct_width_mm and seismic.",
-  "longitudinal_every": 2
+  "_note": "R-09 sway bracing (project defaults, not code values; check with the seismic / structural design): a braced support gets a lateral brace (family_types brace_lateral, SB-01); every n-th braced support of a run also a longitudinal one (brace_longitudinal, SB-02). The triggers are the limits brace_rod_mm, brace_pipe_dn, brace_duct_width_mm and seismic. draw: false = the braces are computed and reported (summary, BOQ) but not drawn; the Supports window option or the braces argument can turn drawing on.",
+  "longitudinal_every": 2,
+  "draw": false
  },
  "fixings": {
   "_note": "R-10 fixing to the structure (project defaults: edit to your specification). The first rule that holds wins, then by_structure. structure: concrete, steel, metal_deck (found from the slab / beam / roof hit by the ray), wall. anchors = how many fixings one support needs (counted in the BOQ).",

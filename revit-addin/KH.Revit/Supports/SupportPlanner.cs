@@ -640,6 +640,17 @@ namespace KH.Revit.Supports
                                (links ? "" : " (linked models were not searched)") +
                                (up.Count == 0 ? "; the model" + (links ? " and its loaded links have" : " has") + " no floors, roofs, beams or ceilings" : "");
             }
+            // every run left without (some of) its supports is in the report, with the reason, so none is missed silently
+            foreach (var plan in plans)
+            {
+                var why = plan.Status == "skipped" ? plan.Message
+                        : plan.Status == "no structure" || plan.Status == "riser: no wall" || plan.Status == "on the floor" ? plan.Message
+                        : null;
+                if (why == null) continue;
+                var what = plan.System + (string.IsNullOrEmpty(plan.Type) ? "" : " '" + plan.Type + "'") +
+                           (plan.SizeMm > 0 ? $" {plan.SizeMm:0} mm" : "");
+                issues.Warning("R-01", new[] { plan.Id }, $"{what}: no support placed: {why}");
+            }
             return plans;
         }
 
@@ -1786,7 +1797,16 @@ namespace KH.Revit.Supports
             if (p.Brace.Count == 0 || !(p.RodMm is double rod) || rod <= 0) return;
             var x = p.RodX != null && p.RodX.Length > 0 ? p.RodX.Max() : 0;
             var at = (p.Base ?? p.Bottom) + p.Across * x;
-            var length = Ft(Math.Max(300, rod) * Math.Sqrt(2));
+            var free = rod;
+            if (Math.Abs(x) < 1e-6)
+            {
+                // a single rod above the service (a pipe hanger): the brace starts above the service and its clamp,
+                // never through it
+                var top = p.Bottom.Z + p.HeightFt + Ft(30);
+                if (top > at.Z) { free = Math.Max(0, rod - Mm(top - at.Z)); at = new XYZ(at.X, at.Y, top); }
+            }
+            if (free < 100) return;
+            var length = Ft(Math.Max(300, free) * Math.Sqrt(2));
             foreach (var (symbol, which) in new[] { (lateral, "lateral"), (p.BraceLongitudinal ? longitudinal : null, "longitudinal") })
             {
                 if (symbol == null) continue;

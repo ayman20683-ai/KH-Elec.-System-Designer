@@ -501,6 +501,10 @@ namespace KH.Revit.Commands
             var check = new List<SupportPlanner.OdCheck>();
             var removed = 0;
             var odNotKept = 0;
+            // R-09: braces are always computed and reported; drawn only when asked (bracing.draw in the config, or braces)
+            var drawBraces = ctx.Bool("braces", planned.Config.DrawBraces);
+            var lateral = drawBraces ? Get(symbols, "brace_lateral") : null;
+            var longitudinal = drawBraces ? Get(symbols, "brace_longitudinal") : null;
             var created = EditCommands.InTransaction(doc, "Place MEP supports", () =>
             {
                 if (ctx.Bool("replace", true))
@@ -520,7 +524,7 @@ namespace KH.Revit.Commands
                             if (p.InGroup)
                             {
                                 PlaceGroup(doc, symbols, plan, p, ids, widthParam, rodParam, missing, check);
-                                if (p.IsGroupRoot) SupportPlanner.PlaceBraces(doc, plan, p, Get(symbols, "brace_lateral"), Get(symbols, "brace_longitudinal"), ids);
+                                if (p.IsGroupRoot) SupportPlanner.PlaceBraces(doc, plan, p, lateral, longitudinal, ids);
                                 continue;
                             }
                             if (CarriedByRoot(p, MountsOf(symbols))) continue;   // R-05: on the root's one support
@@ -536,7 +540,7 @@ namespace KH.Revit.Commands
                             ids.Add(symbol == null
                                 ? SupportPlanner.PlaceShape(doc, plan, p)
                                 : SupportPlanner.PlaceFamily(doc, plan, p, symbol, widthParam, rodParam, missing, check));
-                            if (!p.IsTier) SupportPlanner.PlaceBraces(doc, plan, p, Get(symbols, "brace_lateral"), Get(symbols, "brace_longitudinal"), ids);
+                            if (!p.IsTier) SupportPlanner.PlaceBraces(doc, plan, p, lateral, longitudinal, ids);
                         }
                         catch (Exception ex) when (!(ex is CommandException))
                         {
@@ -548,12 +552,13 @@ namespace KH.Revit.Commands
                 // so the rest of the placement is not lost and Check model / the report show where to look.
                 doc.Regenerate();
                 var bad = OdOff(doc, check);
+                var refused = new HashSet<ElementId>();
                 if (bad.Count > 0)
                 {
                     foreach (var b in bad)
                     {
                         var prm = doc.GetElement(b.Id)?.LookupParameter("KH Service OD");
-                        if (prm != null && !prm.IsReadOnly) prm.Set(b.OdFt);
+                        if (prm != null && !prm.IsReadOnly && !prm.Set(b.OdFt)) refused.Add(b.Id);
                     }
                     doc.Regenerate();
                     bad = OdOff(doc, bad);
@@ -566,7 +571,8 @@ namespace KH.Revit.Commands
                     var now = (e?.LookupParameter("KH Service OD")?.AsDouble() ?? b.OdFt) * 304.8;
                     planned.Issues.Warning("R-12", new[] { b.Host },
                         $"{g.Count()} support(s) of {code} did not keep KH Service OD: set {b.OdFt * 304.8:0.#} mm, " +
-                        $"after regenerating {now:0.#} mm (e.g. support {b.Id.Id()}); check the clamp size, or rebuild the KH families");
+                        $"after regenerating {now:0.#} mm (e.g. support {b.Id.Id()}" + (g.Any(x => refused.Contains(x.Id)) ? ", Revit refused the value" : "") +
+                        "); type the run's OD into KH Service OD of that support to see Revit's message, or rebuild the KH families");
                 }
                 odNotKept = bad.Count;
                 return ids;

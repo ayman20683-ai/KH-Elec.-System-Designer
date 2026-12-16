@@ -33,6 +33,14 @@ namespace KH.Core.Tests
             Assert.Equal(new[] { true, false, true, false }, Enumerable.Range(0, 4).Select(i => Bracing.Longitudinal(i, Config.LongitudinalEvery)));
         }
 
+        [Fact]
+        public void Braces_are_reported_but_not_drawn_by_default()
+        {
+            Assert.False(Config.DrawBraces);
+            var on = SupportConfig.From(new JObject { ["bracing"] = new JObject { ["draw"] = true } });
+            Assert.True(on.DrawBraces);
+        }
+
         // ------------------------------------------------------------ R-10
 
         [Fact]
