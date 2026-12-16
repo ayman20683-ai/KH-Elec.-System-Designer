@@ -505,7 +505,13 @@ namespace KH.Revit.Commands
             var drawBraces = ctx.Bool("braces", planned.Config.DrawBraces);
             var lateral = drawBraces ? Get(symbols, "brace_lateral") : null;
             var longitudinal = drawBraces ? Get(symbols, "brace_longitudinal") : null;
-            var created = EditCommands.InTransaction(doc, "Place MEP supports", () =>
+            using (var group = new TransactionGroup(doc, "KH Elec. - Place MEP supports"))
+            {
+            group.Start();
+            List<ElementId> created;
+            try
+            {
+            created = EditCommands.InTransaction(doc, "Place MEP supports", () =>
             {
                 if (ctx.Bool("replace", true))
                 {
@@ -547,36 +553,43 @@ namespace KH.Revit.Commands
                             if (failed.Count < 20) failed.Add($"run {plan.Id} at {p.PositionM:0.0} m: {ex.Message}");
                         }
                     }
-                // R-12: every clamp keeps the run's OD once the model is regenerated. A support whose KH Service OD moved is
-                // set again once; one that still does not keep it is placed but reported (expected vs actual, family code),
-                // so the rest of the placement is not lost and Check model / the report show where to look.
-                doc.Regenerate();
-                var bad = OdOff(doc, check);
-                var refused = new HashSet<ElementId>();
-                if (bad.Count > 0)
-                {
-                    foreach (var b in bad)
-                    {
-                        var prm = doc.GetElement(b.Id)?.LookupParameter("KH Service OD");
-                        if (prm != null && !prm.IsReadOnly && !prm.Set(b.OdFt)) refused.Add(b.Id);
-                    }
-                    doc.Regenerate();
-                    bad = OdOff(doc, bad);
-                }
-                foreach (var g in bad.GroupBy(b => b.Host))
-                {
-                    var b = g.First();
-                    var e = doc.GetElement(b.Id) as FamilyInstance;
-                    var code = e?.Symbol.LookupParameter("KH Code")?.AsString() ?? e?.Symbol.FamilyName ?? "?";
-                    var now = (e?.LookupParameter("KH Service OD")?.AsDouble() ?? b.OdFt) * 304.8;
-                    planned.Issues.Warning("R-12", new[] { b.Host },
-                        $"{g.Count()} support(s) of {code} did not keep KH Service OD: set {b.OdFt * 304.8:0.#} mm, " +
-                        $"after regenerating {now:0.#} mm (e.g. support {b.Id.Id()}" + (g.Any(x => refused.Contains(x.Id)) ? ", Revit refused the value" : "") +
-                        "); type the run's OD into KH Service OD of that support to see Revit's message, or rebuild the KH families");
-                }
-                odNotKept = bad.Count;
                 return ids;
             });
+                // R-12: the clamp sizes again, in a transaction of their own (as when KH Service OD is typed in by hand),
+                // once the supports exist; a support that still does not keep the run's OD is placed but reported with
+                // the value set, the value read back and Revit's own messages.
+                var messages = new List<string>();
+                odNotKept = InTransaction(doc, "KH clamp sizes", messages, () =>
+                {
+                    var refused = new HashSet<ElementId>();
+                    foreach (var c in check)
+                    {
+                        var prm = doc.GetElement(c.Id)?.LookupParameter("KH Service OD");
+                        if (prm != null && !prm.IsReadOnly && !prm.Set(c.OdFt)) refused.Add(c.Id);
+                    }
+                    doc.Regenerate();
+                    var bad = OdOff(doc, check);
+                    foreach (var g in bad.GroupBy(x => x.Host))
+                    {
+                        var b = g.First();
+                        var e = doc.GetElement(b.Id) as FamilyInstance;
+                        var code = e?.Symbol.LookupParameter("KH Code")?.AsString() ?? e?.Symbol.FamilyName ?? "?";
+                        var now = (e?.LookupParameter("KH Service OD")?.AsDouble() ?? b.OdFt) * 304.8;
+                        planned.Issues.Warning("R-12", new[] { b.Host },
+                            $"{g.Count()} support(s) of {code} did not keep KH Service OD: set {b.OdFt * 304.8:0.#} mm, " +
+                            $"read back {now:0.#} mm (e.g. support {b.Id.Id()}" + (g.Any(x => refused.Contains(x.Id)) ? ", Revit refused the value" : "") + ")");
+                    }
+                    return bad.Count;
+                });
+                foreach (var m in messages.Distinct().Take(5))
+                    planned.Issues.Warning("R-12", new long[0], "Revit, setting the clamp sizes: " + m);
+                group.Assimilate();
+            }
+            catch
+            {
+                if (group.HasStarted() && !group.HasEnded()) group.RollBack();
+                throw;
+            }
             return Summary(planned, ctx, new
             {
                 created = created.Count,
@@ -588,6 +601,41 @@ namespace KH.Revit.Commands
                 od_not_kept = odNotKept > 0 ? (int?)odNotKept : null,
                 ids = created.Take(500).Select(id => id.Id()).ToList(),
             });
+            }
+        }
+
+        /// <summary>A transaction that keeps Revit's failure messages (warnings and errors) of its commit.</summary>
+        static T InTransaction<T>(Document doc, string name, List<string> messages, Func<T> work)
+        {
+            using (var t = new Transaction(doc, "KH Elec. - " + name))
+            {
+                var opts = t.GetFailureHandlingOptions();
+                opts.SetFailuresPreprocessor(new Messages(messages));
+                t.SetFailureHandlingOptions(opts);
+                t.Start();
+                try
+                {
+                    var result = work();
+                    t.Commit();
+                    return result;
+                }
+                catch
+                {
+                    if (t.HasStarted() && !t.HasEnded()) t.RollBack();
+                    throw;
+                }
+            }
+        }
+
+        sealed class Messages : IFailuresPreprocessor
+        {
+            readonly List<string> _into;
+            public Messages(List<string> into) { _into = into; }
+            public FailureProcessingResult PreprocessFailures(FailuresAccessor fa)
+            {
+                foreach (var m in fa.GetFailureMessages()) _into.Add(m.GetSeverity() + ": " + m.GetDescriptionText());
+                return FailureProcessingResult.Continue;
+            }
         }
 
         /// <summary>The supports whose KH Service OD is not the value set (more than 0.5 mm off) after regenerating.</summary>
