@@ -590,9 +590,28 @@ namespace KH.Revit.Commands
                 if (group.HasStarted() && !group.HasEnded()) group.RollBack();
                 throw;
             }
+            // R-12: read back once everything is committed (an add-in's updater, or Revit, can still change it at commit)
+            var afterCommit = OdOff(doc, check);
+            foreach (var g in afterCommit.GroupBy(x => x.Host))
+            {
+                var b = g.First();
+                var e = doc.GetElement(b.Id) as FamilyInstance;
+                var code = e?.Symbol.LookupParameter("KH Code")?.AsString() ?? e?.Symbol.FamilyName ?? "?";
+                planned.Issues.Warning("R-12", new[] { b.Host },
+                    $"{g.Count()} support(s) of {code}: KH Service OD {b.OdFt * 304.8:0.#} mm was set and kept in the transaction, but is " +
+                    $"{(e?.LookupParameter("KH Service OD")?.AsDouble() ?? 0) * 304.8:0.#} mm after the commit (support {b.Id.Id()}): " +
+                    "something outside KH Elec. (another add-in's updater?) changed it");
+            }
+            var notTaken = check.Count(c => Math.Abs(c.ReadFt - c.OdFt) * 304.8 > 0.5);
             return Summary(planned, ctx, new
             {
                 created = created.Count,
+                od_not_taken_when_placed = notTaken > 0 ? (int?)notTaken : null,
+                od_changed_after_commit = afterCommit.Count > 0 ? (int?)afterCommit.Count : null,
+                // a few clamps: the OD wanted, read right after setting it, and now (to trace a clamp that is the wrong size)
+                od_trace = check.Where(c => c.OdFt * 304.8 > 120).Take(3).Concat(check.Take(2)).Distinct().Select(c =>
+                    $"support {c.Id.Id()} (run {c.Host}): wanted {c.OdFt * 304.8:0.#}, read when placed {c.ReadFt * 304.8:0.#}, now " +
+                    $"{(doc.GetElement(c.Id)?.LookupParameter("KH Service OD")?.AsDouble() ?? 0) * 304.8:0.#} mm").ToList(),
                 removed_old = removed,
                 kh_families_built = built,
                 families = symbols.Where(kv => kv.Value != null).ToDictionary(kv => kv.Key, kv => kv.Value.FamilyName + " : " + kv.Value.Name),

@@ -1709,7 +1709,7 @@ namespace KH.Revit.Supports
                 Set(fi, widthParam, p.SpanFt > 0 ? p.SpanFt : p.WidthFt, missing);
                 if (p.RodMm.HasValue) Set(fi, rodParam, Ft(p.RodMm.Value), missing);
             }
-            Product(fi, symbol, frame ? 0 : SupportPoint.Mm(p.WidthFt), check, plan.Id);
+            Product(fi, symbol, frame ? 0 : SupportPoint.Mm(p.WidthFt), check, plan.Id, frame ? (double?)null : p.WidthFt);
             RunData(fi, plan, p);
             fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p, mount == "floor", frame));
             return fi.Id;
@@ -1732,7 +1732,7 @@ namespace KH.Revit.Supports
             else SetIf(fi, "KH Service OD", p.WidthFt);
             // R-06: on a channel or on top of a floor frame beam, always a stand-off from its top, never a rod
             SetIf(fi, "KH Stand Off", g.Station != null ? p.StandOffFt : Math.Max(0, p.Bottom.Z - g.GroupZ));
-            Product(fi, symbol, SupportPoint.Mm(p.WidthFt), check, plan.Id);
+            Product(fi, symbol, SupportPoint.Mm(p.WidthFt), check, plan.Id, fi.LookupParameter("KH Insulation") != null ? p.OdFt : p.WidthFt);
             RunData(fi, plan, p);
             fi.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(Comment(plan, p));
             return fi.Id;
@@ -1839,6 +1839,8 @@ namespace KH.Revit.Supports
         {
             public ElementId Id;
             public double OdFt;
+            /// <summary>KH Service OD read right after it was set (a value Revit did not take shows here).</summary>
+            public double ReadFt;
             public long Host;
         }
 
@@ -1846,11 +1848,11 @@ namespace KH.Revit.Supports
         /// KH_Product (R-12): the catalogue item whose range holds the run's design OD (OD + 2 x insulation), from the run
         /// itself, not from the family's parameter; empty when none fits (the report has the Error).
         /// </summary>
-        static void Product(FamilyInstance fi, FamilySymbol symbol, double designOdMm, ICollection<OdCheck> check, long host)
+        static void Product(FamilyInstance fi, FamilySymbol symbol, double designOdMm, ICollection<OdCheck> check, long host, double? wantFt = null)
         {
             var od = fi.LookupParameter("KH Service OD");
             if (od != null && check != null && !od.IsReadOnly && od.StorageType == StorageType.Double)
-                check.Add(new OdCheck { Id = fi.Id, OdFt = od.AsDouble(), Host = host });
+                check.Add(new OdCheck { Id = fi.Id, OdFt = wantFt ?? od.AsDouble(), ReadFt = od.AsDouble(), Host = host });
             var prm = fi.LookupParameter(FamilyBuilder.ProductParam);
             var code = symbol.LookupParameter("KH Code")?.AsString();
             if (prm == null || prm.IsReadOnly || code == null || designOdMm <= 0) return;

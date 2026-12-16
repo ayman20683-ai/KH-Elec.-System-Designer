@@ -32,6 +32,8 @@ namespace KH.Revit.Ribbon
                     text += "\n\nParameters not found in the family (left as they are): " + string.Join(", ", miss);
                 if (placed?["failed"] is JArray failed && failed.Count > 0)
                     text += "\n\nNot placed:\n" + string.Join("\n", failed.Take(8));
+                if (placed?["od_trace"] is JArray trace && trace.Count > 0)
+                    text += "\n\nClamp OD (KH Service OD):\n" + string.Join("\n", trace.Select(t => "  " + (string)t));
                 if ((int?)result["warnings"] > 0)
                 {
                     // how many of each rule, and the first of each (so one rule with many rows does not hide the others)
