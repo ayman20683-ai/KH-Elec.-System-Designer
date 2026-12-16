@@ -34,6 +34,23 @@ namespace KH.Revit.Supports.Core
             public bool? Insulated;
             public double? MinDn, MaxDn;
             public string Key, Why;
+            public List<string> Else = new List<string>();   // keys tried in turn when Key's family has no catalogue item for the OD
+        }
+
+        /// <summary>
+        /// R-04 + R-12: the key for a pipe from a table: the row's key, else its "else" keys in turn, the first whose family
+        /// is set (has) and whose catalogue holds the design OD (fits); when none fits, the first that is set (R-12 then
+        /// reports it). Null = no row / nothing set: the caller's default.
+        /// </summary>
+        public (string Key, string Why)? PipeKeyFor(string table, bool insulated, double? dnMm, Func<string, bool> has, Func<string, bool> fits)
+        {
+            var row = PipeRowFor(table, insulated, dnMm);
+            if (row == null) return null;
+            var keys = new[] { row.Key }.Concat(row.Else).Where(k => k != null && has(k)).ToList();
+            if (keys.Count == 0) return null;
+            var ok = keys.FirstOrDefault(fits);
+            if (ok == null) return (keys[0], row.Why);
+            return (ok, ok == keys[0] ? row.Why : row.Why + $"; {keys[0]} has no catalogue item for this OD: {ok} instead");
         }
 
         public Dictionary<string, List<PipeRow>> PipeSelection = new Dictionary<string, List<PipeRow>>();
@@ -91,6 +108,7 @@ namespace KH.Revit.Supports.Core
                     {
                         Insulated = (bool?)r["insulated"], MinDn = (double?)r["min_dn"], MaxDn = (double?)r["max_dn"],
                         Key = (string)r["key"], Why = (string)r["why"],
+                        Else = ((r["else"] as JArray) ?? new JArray()).Select(x => (string)x).ToList(),
                     }).ToList();
             c.HydronicWords = ((j?["hydronic"]?["name_words"] as JArray) ?? new JArray()).Select(t => (string)t).ToList();
             var fx = j?["fixings"];

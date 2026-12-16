@@ -280,6 +280,7 @@ namespace KH.Revit.Commands
             var issues = planned.Issues;
             var lib = FamilyBuilder.CachedLibrary();
             string MountOf(string k) => codes.TryGetValue(k, out var c) ? MountOfCode(c) : null;
+            string CodeOf(string k) => codes.TryGetValue(k, out var c) ? c : null;
             var supports = new List<PlannedSupport>();
             var clamps = new List<PlannedSupport>();
             var productReported = new HashSet<(long, string)>();
@@ -307,7 +308,7 @@ namespace KH.Revit.Commands
                         if (p.IsGroupRoot)
                             supports.Add(new PlannedSupport { Origin = Mm(p.Base), Ids = { plan.Id }, What = (p.Station?.Id ?? "group support") + " (" + what + ")" });
                         clamps.Add(new PlannedSupport { Origin = Mm(p.Bottom), Ids = { plan.Id }, What = "clamp on " + what });
-                        Check(plan, p, ClampKey(plan, p, MountOf, planned.Config));
+                        Check(plan, p, ClampKey(plan, p, MountOf, planned.Config, CodeOf));
                         continue;
                     }
                     if (CarriedByRoot(p, MountOf, planned.Config)) continue;   // R-05: on the root's one support
@@ -317,7 +318,7 @@ namespace KH.Revit.Commands
                             "one: set family_types stack / mixed_trapeze (MS-02 / MS-01), or turn stacking off.");
                     var at = p.Riser != null ? p.Center : p.Wall ? p.WallPoint : p.Base ?? p.Bottom;
                     supports.Add(new PlannedSupport { Origin = Mm(at), Ids = { plan.Id }, What = (p.IsTier ? "upper tier of " : "support of ") + what });
-                    Check(plan, p, KeyFor(plan, p, MountOf, planned.Config));
+                    Check(plan, p, KeyFor(plan, p, MountOf, planned.Config, CodeOf));
                 }
             // KH supports already in the model that stay
             var hosts = new HashSet<long>(planned.Plans.Select(p => p.Id));
@@ -591,7 +592,8 @@ namespace KH.Revit.Commands
         /// The family_types key a support point uses; null = a simple Generic Model support. mountOf(key): null when no
         /// family is set for the key, else its KH mount ("" for your own family).
         /// </summary>
-        internal static string KeyFor(HostPlan plan, SupportPoint p, Func<string, string> mountOf, SupportConfig config = null)
+        internal static string KeyFor(HostPlan plan, SupportPoint p, Func<string, string> mountOf, SupportConfig config = null,
+                                      Func<string, string> codeOf = null)
         {
             string Has(string key) => key != null && mountOf(key) != null ? key : null;
             var baseKey = plan.System == "duct" && plan.Round ? "duct_round" : plan.System;
@@ -620,11 +622,13 @@ namespace KH.Revit.Commands
             if (plan.System == "pipe")
             {
                 // R-04: the hanger by DN and insulation, from support_config.json pipe_selection (editable)
-                var row = (config ?? SupportRules.Config()).PipeRowFor("hanger", plan.InsulationMm > 0, plan.SizeMm);
-                if (row != null && Has(row.Key) != null)
+                // (the first family of the row whose catalogue holds the run's design OD: R-12)
+                var pick = (config ?? SupportRules.Config()).PipeKeyFor("hanger", plan.InsulationMm > 0, plan.SizeMm,
+                                                                        k => Has(k) != null, k => Fits(k, p, codeOf));
+                if (pick is (string key, string why))
                 {
-                    p.Reason = row.Why;
-                    return row.Key;
+                    p.Reason = why;
+                    return key;
                 }
             }
             return own;
@@ -634,16 +638,18 @@ namespace KH.Revit.Commands
         internal static string FrameKey(HostPlan plan, SupportPoint p) =>
             plan.System == "conduit" ? "conduit_group" : p.Group.Floor ? "pipe_floor_group" : "pipe_group";
 
-        internal static string ClampKey(HostPlan plan, SupportPoint p, Func<string, string> mountOf, SupportConfig config = null)
+        internal static string ClampKey(HostPlan plan, SupportPoint p, Func<string, string> mountOf, SupportConfig config = null,
+                                        Func<string, string> codeOf = null)
         {
             string Has(string key) => mountOf(key) != null ? key : null;
             if (plan.System == "conduit") return Has("conduit_clamp");
             // R-04 / R-06: on a shared channel or a floor frame, a clamp (never a hanger) from pipe_selection group_clamp
-            var row = (config ?? SupportRules.Config()).PipeRowFor("group_clamp", p.InsFt > 0, plan.SizeMm);
-            if (row != null && Has(row.Key) != null)
+            var pick = (config ?? SupportRules.Config()).PipeKeyFor("group_clamp", p.InsFt > 0, plan.SizeMm,
+                                                                    k => Has(k) != null, k => Fits(k, p, codeOf));
+            if (pick is (string key, string why))
             {
-                p.Reason = row.Why;
-                return row.Key;
+                p.Reason = why;
+                return key;
             }
             return p.InsFt > 0 ? Has("pipe_clamp_insulated") ?? Has("pipe_clamp") : Has("pipe_clamp");
         }
@@ -655,12 +661,24 @@ namespace KH.Revit.Commands
         internal static bool CarriedByRoot(SupportPoint p, Func<string, string> mountOf, SupportConfig config = null) =>
             p.IsTier && KeyFor(p.Root.Plan, p.Root, mountOf, config) is string k && CombinedKeys.Contains(k);
 
+        /// <summary>R-12: does the KH family of this key have a catalogue item for the support's design OD (no table: yes)?</summary>
+        static bool Fits(string key, SupportPoint p, Func<string, string> codeOf)
+        {
+            var code = codeOf?.Invoke(key);
+            if (string.IsNullOrEmpty(code)) return true;
+            var m = Products.For(FamilyBuilder.CachedLibrary(), code, SupportPoint.Mm(p.WidthFt));
+            return !m.HasTable || m.Ok;
+        }
+
+        static Func<string, string> CodesOf(Dictionary<string, FamilySymbol> symbols) =>
+            k => symbols.TryGetValue(k, out var s) && s != null ? s.LookupParameter("KH Code")?.AsString() : null;
+
         static Func<string, string> MountsOf(Dictionary<string, FamilySymbol> symbols) =>
             k => symbols.TryGetValue(k, out var s) && s != null ? SupportPlanner.KhMount(s) ?? "" : null;
 
         /// <summary>The family for a support point; null = a simple Generic Model support.</summary>
         static FamilySymbol SymbolFor(Dictionary<string, FamilySymbol> symbols, HostPlan plan, SupportPoint p) =>
-            Get(symbols, KeyFor(plan, p, MountsOf(symbols)));
+            Get(symbols, KeyFor(plan, p, MountsOf(symbols), null, CodesOf(symbols)));
 
         /// <summary>
         /// A run of a group: the root places the shared support (trapeze with a channel per tier, or floor frame) and every
@@ -677,7 +695,7 @@ namespace KH.Revit.Commands
                 return;
             }
             if (p.IsGroupRoot) ids.Add(SupportPlanner.PlaceFamily(doc, plan, p, frame, widthParam, rodParam, missing, check));
-            var clamp = Get(symbols, ClampKey(plan, p, MountsOf(symbols)));
+            var clamp = Get(symbols, ClampKey(plan, p, MountsOf(symbols), null, CodesOf(symbols)));
             ids.Add(clamp == null
                 ? SupportPlanner.PlaceShape(doc, plan, p, clampOnly: true)
                 : SupportPlanner.PlaceClamp(doc, plan, p, clamp, check));

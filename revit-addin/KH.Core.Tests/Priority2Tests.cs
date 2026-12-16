@@ -87,5 +87,24 @@ namespace KH.Core.Tests
             }
             Assert.Equal(new[] { "floor_frame" }, lib["key_mounts"]["pipe_floor_group"].Select(t => (string)t));
         }
+
+        [Fact]
+        public void Pipe_table_falls_back_when_the_catalogue_has_no_size()
+        {
+            var c = Config;
+            var lib = JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "support_families.json")));
+            var codes = new System.Collections.Generic.Dictionary<string, string> { ["pipe"] = "PP-02", ["pipe_large"] = "PP-01", ["pipe_insulated"] = "PP-10" };
+            bool Fits(string k, double od) { var m = Products.For(lib, codes[k], od); return !m.HasTable || m.Ok; }
+            // DN 150 modelled with OD 152 / 203: FCH (PP-01) has 165-171 and 217-221 only: FRSR (PP-02) 148-153 / 193-203
+            Assert.Equal("pipe", c.PipeKeyFor("hanger", false, 150, k => true, k => Fits(k, 152))?.Key);
+            Assert.Equal("pipe", c.PipeKeyFor("hanger", false, 200, k => true, k => Fits(k, 203))?.Key);
+            Assert.Contains("instead", c.PipeKeyFor("hanger", false, 200, k => true, k => Fits(k, 203))?.Why);
+            // a real DN 150 steel pipe (168.3) keeps PP-01
+            Assert.Equal("pipe_large", c.PipeKeyFor("hanger", false, 150, k => true, k => Fits(k, 168.3))?.Key);
+            // nothing fits: the row's own key (R-12 reports it)
+            Assert.Equal("pipe_large", c.PipeKeyFor("hanger", false, 200, k => true, k => false)?.Key);
+            // the fallback family not set: the row's key
+            Assert.Equal("pipe_large", c.PipeKeyFor("hanger", false, 200, k => k != "pipe", k => Fits(k, 203))?.Key);
+        }
     }
 }

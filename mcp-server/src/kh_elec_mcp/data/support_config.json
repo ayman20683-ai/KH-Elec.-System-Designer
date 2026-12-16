@@ -151,7 +151,7 @@
   ]
  },
  "pipe_selection": {
-  "_note": "R-04 pipe support selection: the first row whose conditions hold gives the family_types key; the key's family is the KH default (list_support_families) unless family_types says otherwise. dn = nominal diameter (mm); insulated = the pipe has insulation (sized on the insulated OD). Project defaults: edit to your specification.",
+  "_note": "R-04 pipe support selection: the first row whose conditions hold gives the family_types key; the key's family is the KH default (list_support_families) unless family_types says otherwise. dn = nominal diameter (mm); insulated = the pipe has insulation (sized on the insulated OD). else = keys tried in turn when the key's family has no catalogue item for the pipe's OD (R-12). Project defaults: edit to your specification.",
   "hanger": [
    {
     "insulated": true,
@@ -165,7 +165,10 @@
    },
    {
     "key": "pipe_large",
-    "why": "DN > 100: clevis hanger (PP-01)"
+    "why": "DN > 100: clevis hanger (PP-01); FRSR clamp hanger (PP-02) where FCH has no size for the OD",
+    "else": [
+     "pipe"
+    ]
    }
   ],
   "group_clamp": [
