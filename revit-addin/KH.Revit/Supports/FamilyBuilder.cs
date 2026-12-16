@@ -76,7 +76,7 @@ namespace KH.Revit.Supports
         public const string ReasonParam = "KH_Support_Reason";
 
         /// <summary>Bumped when every family needs rebuilding (new instance parameters).</summary>
-        const string BuildVersion = "r13";
+        const string BuildVersion = "r14";
 
         public static JObject Library() => Catalog.Read("support_families.json");
 
@@ -433,9 +433,12 @@ namespace KH.Revit.Supports
                 if (_r["clamp"] is JObject clamp)
                 {
                     var source = (string)clamp["source"];
-                    _clampSizes = ((JArray)_lib["clamp_lists"][(string)clamp["list"]]).Select(t => (double)t).ToList();
+                    // KH Clamp Size = the service OD itself (no rounding to a catalogue size); the drawn ring is the
+                    // next 5 mm step at or above it, over the range of the family's catalogue list
+                    var catalogue = ((JArray)_lib["clamp_lists"][(string)clamp["list"]]).Select(t => (double)t).ToList();
+                    _clampSizes = RingSteps(catalogue.Min(), catalogue.Max());
                     var fp = Shared("KH Clamp Size", true, GroupTypeId.Geometry);
-                    Formula(fp, ClampFormula(source, _clampSizes));
+                    Formula(fp, source);
                     for (var i = 0; i < _clampSizes.Count; i++)
                     {
                         var v = _fm.AddParameter($"kh_ring_{i + 1:00}", GroupTypeId.Graphics, SpecTypeId.Boolean.YesNo, true);
@@ -447,13 +450,15 @@ namespace KH.Revit.Supports
 
             static string Mmv(double v) => N(v) + " mm";
 
-            static string ClampFormula(string source, IList<double> sizes)
+            /// <summary>Ring diameters in RingStepMm steps covering min..max (the drawn clamp: the first step at or above the OD).</summary>
+            internal static List<double> RingSteps(double min, double max)
             {
-                var f = Mmv(sizes[sizes.Count - 1]);
-                for (var i = sizes.Count - 2; i >= 0; i--)
-                    f = $"if(not({source} > {Mmv(sizes[i])}), {Mmv(sizes[i])}, {f})";
-                return f;
+                var steps = new List<double>();
+                for (var d = Math.Max(RingStepMm, Math.Ceiling(min / RingStepMm) * RingStepMm); d < max + RingStepMm - 1e-9; d += RingStepMm) steps.Add(d);
+                return steps;
             }
+
+            internal const double RingStepMm = 5;
 
             static string RingVisible(string source, IList<double> sizes, int i)
             {

@@ -172,6 +172,20 @@ def is_number(coord: str) -> bool:
 
 # ------------------------------------------------------------------ recipes
 
+RING_STEP_MM = 5.0
+
+
+def ring_steps(lo: float, hi: float) -> list[float]:
+    """Drawn ring diameters: 5 mm steps covering the catalogue range (the ring shown: first step >= the OD)."""
+    import math
+    d = max(RING_STEP_MM, math.ceil(lo / RING_STEP_MM) * RING_STEP_MM)
+    out = []
+    while d < hi + RING_STEP_MM - 1e-9:
+        out.append(d)
+        d += RING_STEP_MM
+    return out
+
+
 def clamp_formula(source: str, sizes: list[float]) -> str:
     """Revit formula: the smallest listed size >= source (the largest one above the list)."""
     f = f"{sizes[-1]:g} mm"
@@ -203,8 +217,8 @@ def default_values(fam: dict[str, Any], lib: dict[str, Any] | None = None) -> di
         values[name] = evaluate(formula, values)
     clamp = fam.get("clamp")
     if clamp:
-        sizes = lib["clamp_lists"][clamp["list"]]
-        values["KH Clamp Size"] = evaluate(clamp_formula(clamp["source"], sizes), values)
+        # KH Clamp Size = the service OD itself (no rounding to a catalogue size)
+        values["KH Clamp Size"] = evaluate(clamp["source"], values)
     return values
 
 

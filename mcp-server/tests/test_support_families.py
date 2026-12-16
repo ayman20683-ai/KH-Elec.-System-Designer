@@ -126,7 +126,8 @@ def test_fischer_products_and_clamps():
     # the insulated clamp fits the outside of the insulation
     pp15 = next(f for f in lib["families"] if f["code"] == "PP-15")
     v = sf.default_values(pp15, lib)
-    assert v["KH Clamp Size"] == min(x for x in lib["clamp_lists"]["usp"] if x >= 88.9 + 50)
+    assert v["KH Clamp Size"] == pytest.approx(88.9 + 50)   # the OD itself, not rounded to a catalogue size
+    assert sf.ring_steps(14, 508)[:2] == [15.0, 20.0] and sf.ring_steps(14, 508)[-1] == 510.0
     assert sf.product_for(lib, "FRSR", 88.9) == "fischer FRSR 87-92 M8 / M10"
     assert sf.product_for(lib, "USP", 25) == "fischer U-STRAP 27"
     assert sf.product_for(lib, "FRSR", 900) is None
