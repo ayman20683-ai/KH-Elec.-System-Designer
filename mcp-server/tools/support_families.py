@@ -236,17 +236,38 @@ def floor_frame(w=W, leg=50, ext=100, sec=41, tiers=()):
 
 
 def round_duct_stand():
-    """Round duct on the floor / roof: a 41x41 channel on two channel posts (base plates on the floor, KH Leg Height
-    below the origin), the duct resting on the channel (origin: bottom of the duct, top of the channel) and a closed
-    band round the duct whose two legs come down beside it to feet bolted onto the channel."""
-    beam = box([neg(half(C, 101)), half(C, 101)], sym(20.5), ["-41", "0"])
-    post = box([half(C, 60), half(C, 101)], sym(20.5), [neg(G), "-41"])
-    plate = box([half(C, 30.5), half(C, 130.5)], sym(50), [neg(G), neg(plus(G, -10))], "fixing")
-    leg = box([half(C), half(C, 3)], sym(15), ["0", half(C)])          # the band's leg, tangent to the duct
-    foot = box([half(C), half(C, 40)], sym(15), ["0", "3"])             # flat on the channel
-    bolt = box([half(C, 15), half(C, 31)], sym(8), ["3", "13"], "fixing")
-    return ([beam, ring("full", 2, (-15, 15))]
-            + both_x(post) + both_x(plate) + both_x(leg) + both_x(foot) + both_x(bolt))
+    """Round duct on the floor / roof (duct axis along Y, origin: bottom of the duct at the middle of the stand):
+    two C-channel posts KH Length apart along the duct, each with a saddle under the duct and a U-clamp band over
+    it bolted to the saddle flanges at the axis, a C-channel cross member between the posts, base plates with
+    4 anchors each. Schematic: member sizes per the project's structural / support standard."""
+    def at(y, off):   # a Y coordinate KH Length / 2 + off from the middle (y = +1 / -1: which post)
+        e = half(LG, off)
+        return e if y > 0 else neg(e)
+
+    parts = []
+    for y in (1, -1):
+        yy = [at(y, -25), at(y, 25)] if y > 0 else [at(y, 25), at(y, -25)]
+        parts.append(box(sym(50), yy, [neg(G), "-5"]))                                          # post
+        parts.append(box(sym(100), [at(y, -100), at(y, 100)] if y > 0 else [at(y, 100), at(y, -100)],
+                         [neg(G), neg(plus(G, -10))], "fixing"))                                 # base plate
+        for bx in (-70, 70):
+            for by in (-70, 70):
+                parts.append(box([mm(bx - 8), mm(bx + 8)], [at(y, by - 8), at(y, by + 8)] if y > 0 else [at(y, by + 8), at(y, by - 8)],
+                                 [neg(plus(G, -10)), neg(plus(G, -22))], "fixing"))             # anchor bolts
+        band = [at(y, -20), at(y, 20)] if y > 0 else [at(y, 20), at(y, -20)]
+        seat = [at(y, -30), at(y, 30)] if y > 0 else [at(y, 30), at(y, -30)]
+        parts.append(box([neg(half(C, 5)), half(C, 5)], seat, ["-5", "0"]))                     # saddle seat
+        r = ring("full", 4, (0, 0))
+        r["y"] = band
+        parts.append(r)                                                                          # saddle + U-clamp
+        for sx in (1, -1):
+            fl = [half(C, 4), half(C, 40)] if sx > 0 else [neg(half(C, 40)), neg(half(C, 4))]
+            parts.append(box(fl, seat, [half(C, -3), half(C, 3)]))                               # flange
+            bl = [half(C, 15), half(C, 29)] if sx > 0 else [neg(half(C, 29)), neg(half(C, 15))]
+            parts.append(box(bl, [at(y, -7), at(y, 7)] if y > 0 else [at(y, 7), at(y, -7)],
+                             [half(C, 3), half(C, 13)], "fixing"))                               # bolt
+    parts.append(box(["50", "100"], [neg(half(LG, 25)), half(LG, 25)], [neg(half(G, 25)), neg(half(G, -25))]))  # cross member
+    return parts
 
 
 def cantilever(y=(-20.5, 20.5)):
@@ -383,7 +404,7 @@ def is_num(s: str) -> bool:
 
 
 def fam(code, title, group, systems, mount, params, parts, description, clamp=None, texts=None, product=None,
-        clamp_source=D, ints=None):
+        clamp_source=D, ints=None, ring_step=None):
     parts = guard(parts)
     f = {
         "code": code, "name": f"KH_{code.replace('-', '_')}_{title.replace(' / ', '___').replace(' ', '_').replace('-', '_')}",
@@ -392,6 +413,8 @@ def fam(code, title, group, systems, mount, params, parts, description, clamp=No
     }
     if clamp:
         f["clamp"] = {"source": clamp_source, "list": clamp}
+        if ring_step:
+            f["clamp"]["step"] = ring_step
     if product:
         f["product"] = product
     if ints:
@@ -552,10 +575,10 @@ def families():
             "Wall-mounted arm with diagonal strut."),
         fam("DT-07", "Floor / Roof Support", dt, ["duct"], "floor", {**DUCT, G: 400}, floor_frame(leg=80, ext=100.5),
             "Frame standing on the floor or roof."),
-        fam("DT-11", "Round Duct Floor Stand", dt, ["duct"], "floor", {D: 315, G: 400}, round_duct_stand(),
-            "A 41x41 channel on two channel posts with base plates; the round duct rests on the channel, held by a "
-            "closed band whose legs are bolted to the channel (origin: bottom of the duct, top of the channel).",
-            clamp="duct"),
+        fam("DT-11", "Round Duct Floor Stand", dt, ["duct"], "floor", {D: 315, G: 400, LG: 800}, round_duct_stand(),
+            "Two C-channel posts KH Length apart along the round duct, each with a saddle and a U-clamp bolted at "
+            "the axis, a cross member between them, base plates with 4 anchors (origin: bottom of the duct).",
+            clamp="duct", ring_step=10),
         fam("DT-08", "Vertical Duct Support", dt, ["duct"], "riser", {**DUCT, WD: 400, BS: 1500}, rect_riser(),
             "Wall brackets with frames for a vertical rectangular duct."),
 

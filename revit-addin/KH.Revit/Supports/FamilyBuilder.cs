@@ -436,7 +436,7 @@ namespace KH.Revit.Supports
                     // KH Clamp Size = the service OD itself (no rounding to a catalogue size); the drawn ring is the
                     // next 5 mm step at or above it, over the range of the family's catalogue list
                     var catalogue = ((JArray)_lib["clamp_lists"][(string)clamp["list"]]).Select(t => (double)t).ToList();
-                    _clampSizes = RingSteps(catalogue.Min(), catalogue.Max());
+                    _clampSizes = RingSteps(catalogue.Min(), catalogue.Max(), (double?)clamp["step"] ?? RingStepMm);
                     var fp = Shared("KH Clamp Size", true, GroupTypeId.Geometry);
                     Formula(fp, source);
                     for (var i = 0; i < _clampSizes.Count; i++)
@@ -451,10 +451,10 @@ namespace KH.Revit.Supports
             static string Mmv(double v) => N(v) + " mm";
 
             /// <summary>Ring diameters in RingStepMm steps covering min..max (the drawn clamp: the first step at or above the OD).</summary>
-            internal static List<double> RingSteps(double min, double max)
+            internal static List<double> RingSteps(double min, double max, double step = RingStepMm)
             {
                 var steps = new List<double>();
-                for (var d = Math.Max(RingStepMm, Math.Ceiling(min / RingStepMm) * RingStepMm); d < max + RingStepMm - 1e-9; d += RingStepMm) steps.Add(d);
+                for (var d = Math.Max(step, Math.Ceiling(min / step) * step); d < max + step - 1e-9; d += step) steps.Add(d);
                 return steps;
             }
 
