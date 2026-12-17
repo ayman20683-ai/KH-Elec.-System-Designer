@@ -1946,10 +1946,21 @@ namespace KH.Revit.Supports
         public static string KhMount(FamilySymbol symbol) =>
             symbol.LookupParameter("KH Code") == null ? null : (symbol.LookupParameter("KH Mount")?.AsString() ?? "ceiling");
 
+        /// <summary>
+        /// Every size set on a placed support (the last value per element and parameter), when the placement asks for
+        /// it: Revit does not always take a value set on a new instance in the transaction that created it, so the
+        /// placement sets them all again in a transaction of its own.
+        /// </summary>
+        [ThreadStatic] public static Dictionary<(ElementId, string), double> Wanted;
+
         static void SetIf(Element e, string name, double valueFt)
         {
             var prm = e.LookupParameter(name);
-            if (prm != null && !prm.IsReadOnly && prm.StorageType == StorageType.Double) prm.Set(valueFt);
+            if (prm != null && !prm.IsReadOnly && prm.StorageType == StorageType.Double)
+            {
+                prm.Set(valueFt);
+                if (Wanted != null) Wanted[(e.Id, name)] = valueFt;
+            }
         }
 
         static void Set(Element e, string name, double valueFt, ICollection<string> missing)

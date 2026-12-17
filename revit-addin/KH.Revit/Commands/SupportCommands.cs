@@ -505,6 +505,8 @@ namespace KH.Revit.Commands
             var drawBraces = ctx.Bool("braces", planned.Config.DrawBraces);
             var lateral = drawBraces ? Get(symbols, "brace_lateral") : null;
             var longitudinal = drawBraces ? Get(symbols, "brace_longitudinal") : null;
+            SupportPlanner.Wanted = new Dictionary<(ElementId, string), double>();
+            var notKept = 0;
             using (var group = new TransactionGroup(doc, "KH Elec. - Place MEP supports"))
             {
             group.Start();
@@ -562,12 +564,20 @@ namespace KH.Revit.Commands
                 odNotKept = InTransaction(doc, "KH clamp sizes", messages, () =>
                 {
                     var refused = new HashSet<ElementId>();
+                    // every size set when placing (KH Width, KH Leg Height, KH Tier n Height ...), set again here
+                    foreach (var kv in SupportPlanner.Wanted)
+                    {
+                        var w = doc.GetElement(kv.Key.Item1)?.LookupParameter(kv.Key.Item2);
+                        if (w != null && !w.IsReadOnly && w.StorageType == StorageType.Double && Math.Abs(w.AsDouble() - kv.Value) > 1e-6) w.Set(kv.Value);
+                    }
                     foreach (var c in check)
                     {
                         var prm = doc.GetElement(c.Id)?.LookupParameter("KH Service OD");
                         if (prm != null && !prm.IsReadOnly && !prm.Set(c.OdFt)) refused.Add(c.Id);
                     }
                     doc.Regenerate();
+                    notKept = SupportPlanner.Wanted.Count(kv => doc.GetElement(kv.Key.Item1)?.LookupParameter(kv.Key.Item2) is Parameter w &&
+                                                                 Math.Abs(w.AsDouble() - kv.Value) * 304.8 > 0.5);
                     var bad = OdOff(doc, check);
                     foreach (var g in bad.GroupBy(x => x.Host))
                     {
@@ -584,9 +594,11 @@ namespace KH.Revit.Commands
                 foreach (var m in messages.Distinct().Take(5))
                     planned.Issues.Warning("R-12", new long[0], "Revit, setting the clamp sizes: " + m);
                 group.Assimilate();
+                SupportPlanner.Wanted = null;
             }
             catch
             {
+                SupportPlanner.Wanted = null;
                 if (group.HasStarted() && !group.HasEnded()) group.RollBack();
                 throw;
             }
@@ -608,6 +620,7 @@ namespace KH.Revit.Commands
                 created = created.Count,
                 od_not_taken_when_placed = notTaken > 0 ? (int?)notTaken : null,
                 od_changed_after_commit = afterCommit.Count > 0 ? (int?)afterCommit.Count : null,
+                sizes_not_kept = notKept > 0 ? (int?)notKept : null,
                 // a few clamps: the OD wanted, read right after setting it, and now (to trace a clamp that is the wrong size)
                 od_trace = check.Where(c => c.OdFt * 304.8 > 120).Take(3).Concat(check.Take(2)).Distinct().Select(c =>
                     $"support {c.Id.Id()} (run {c.Host}): wanted {c.OdFt * 304.8:0.#}, read when placed {c.ReadFt * 304.8:0.#}, now " +

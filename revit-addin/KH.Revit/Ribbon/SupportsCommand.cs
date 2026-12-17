@@ -32,6 +32,8 @@ namespace KH.Revit.Ribbon
                     text += "\n\nParameters not found in the family (left as they are): " + string.Join(", ", miss);
                 if (placed?["failed"] is JArray failed && failed.Count > 0)
                     text += "\n\nNot placed:\n" + string.Join("\n", failed.Take(8));
+                if ((int?)placed?["sizes_not_kept"] > 0)
+                    text += $"\n\n{placed["sizes_not_kept"]} support size(s) (KH Width, KH Leg Height ...) were not kept by Revit after setting them twice.";
                 if (placed?["od_trace"] is JArray trace && trace.Count > 0)
                     text += "\n\nClamp OD (KH Service OD):\n" + string.Join("\n", trace.Select(t => "  " + (string)t));
                 if ((int?)result["warnings"] > 0)
