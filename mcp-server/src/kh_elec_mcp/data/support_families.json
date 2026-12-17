@@ -5766,38 +5766,95 @@
     "duct"
    ],
    "mount": "floor",
-   "description": "Two C-channel posts KH Length apart along the round duct, each with a saddle and a U-clamp bolted at the axis, a cross member between them, base plates with 4 anchors (origin: bottom of the duct).",
+   "description": "Simple floor frame (two posts, a beam across, base plates) with a split clamp round the round duct: two half bands bolted together at the axis (origin: bottom of the duct, top of the beam).",
    "params": {
     "KH Service OD": 315,
-    "KH Leg Height": 400,
-    "KH Length": 800
+    "KH Leg Height": 400
    },
    "parts": [
     {
      "shape": "box",
      "x": [
-      "-50",
-      "50"
+      "-(KH Clamp Size / 2 + 81 mm)",
+      "KH Clamp Size / 2 + 81 mm"
      ],
      "y": [
-      "KH Length / 2 - 25 mm",
-      "KH Length / 2 + 25 mm"
+      "-20.5",
+      "20.5"
      ],
      "z": [
-      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
-      "-5"
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "top",
+     "t": 3,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-20",
+      "20"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "bottom",
+     "t": 3,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-20",
+      "20"
      ],
      "mat": "steel"
     },
     {
      "shape": "box",
      "x": [
-      "-100",
-      "100"
+      "KH Clamp Size / 2 + 40 mm",
+      "KH Clamp Size / 2 + 81 mm"
      ],
      "y": [
-      "KH Length / 2 - 100 mm",
-      "KH Length / 2 + 100 mm"
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Clamp Size / 2 + 81 mm)",
+      "-(KH Clamp Size / 2 + 40 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Clamp Size / 2 + 10.5 mm",
+      "KH Clamp Size / 2 + 110.5 mm"
+     ],
+     "y": [
+      "-50",
+      "50"
      ],
      "z": [
       "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
@@ -5808,185 +5865,12 @@
     {
      "shape": "box",
      "x": [
-      "-78",
-      "-62"
+      "-(KH Clamp Size / 2 + 110.5 mm)",
+      "-(KH Clamp Size / 2 + 10.5 mm)"
      ],
      "y": [
-      "KH Length / 2 - 78 mm",
-      "KH Length / 2 - 62 mm"
-     ],
-     "z": [
-      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)",
-      "-(KH Leg Height - 22 mm)"
-     ],
-     "mat": "fixing"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-78",
-      "-62"
-     ],
-     "y": [
-      "KH Length / 2 + 62 mm",
-      "KH Length / 2 + 78 mm"
-     ],
-     "z": [
-      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)",
-      "-(KH Leg Height - 22 mm)"
-     ],
-     "mat": "fixing"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "62",
-      "78"
-     ],
-     "y": [
-      "KH Length / 2 - 78 mm",
-      "KH Length / 2 - 62 mm"
-     ],
-     "z": [
-      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)",
-      "-(KH Leg Height - 22 mm)"
-     ],
-     "mat": "fixing"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "62",
-      "78"
-     ],
-     "y": [
-      "KH Length / 2 + 62 mm",
-      "KH Length / 2 + 78 mm"
-     ],
-     "z": [
-      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)",
-      "-(KH Leg Height - 22 mm)"
-     ],
-     "mat": "fixing"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Clamp Size / 2 + 5 mm)",
-      "KH Clamp Size / 2 + 5 mm"
-     ],
-     "y": [
-      "KH Length / 2 - 30 mm",
-      "KH Length / 2 + 30 mm"
-     ],
-     "z": [
-      "-5",
-      "0"
-     ],
-     "mat": "steel"
-    },
-    {
-     "shape": "ring",
-     "axis": "y",
-     "part": "full",
-     "t": 4,
-     "gap": 0,
-     "z0": 0,
-     "y": [
-      "KH Length / 2 - 20 mm",
-      "KH Length / 2 + 20 mm"
-     ],
-     "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "KH Clamp Size / 2 + 4 mm",
-      "KH Clamp Size / 2 + 40 mm"
-     ],
-     "y": [
-      "KH Length / 2 - 30 mm",
-      "KH Length / 2 + 30 mm"
-     ],
-     "z": [
-      "KH Clamp Size / 2 - 3 mm",
-      "KH Clamp Size / 2 + 3 mm"
-     ],
-     "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "KH Clamp Size / 2 + 15 mm",
-      "KH Clamp Size / 2 + 29 mm"
-     ],
-     "y": [
-      "KH Length / 2 - 7 mm",
-      "KH Length / 2 + 7 mm"
-     ],
-     "z": [
-      "KH Clamp Size / 2 + 3 mm",
-      "KH Clamp Size / 2 + 13 mm"
-     ],
-     "mat": "fixing"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Clamp Size / 2 + 40 mm)",
-      "-(KH Clamp Size / 2 + 4 mm)"
-     ],
-     "y": [
-      "KH Length / 2 - 30 mm",
-      "KH Length / 2 + 30 mm"
-     ],
-     "z": [
-      "KH Clamp Size / 2 - 3 mm",
-      "KH Clamp Size / 2 + 3 mm"
-     ],
-     "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Clamp Size / 2 + 29 mm)",
-      "-(KH Clamp Size / 2 + 15 mm)"
-     ],
-     "y": [
-      "KH Length / 2 - 7 mm",
-      "KH Length / 2 + 7 mm"
-     ],
-     "z": [
-      "KH Clamp Size / 2 + 3 mm",
-      "KH Clamp Size / 2 + 13 mm"
-     ],
-     "mat": "fixing"
-    },
-    {
-     "shape": "box",
-     "x": [
       "-50",
       "50"
-     ],
-     "y": [
-      "-(KH Length / 2 + 25 mm)",
-      "-(KH Length / 2 - 25 mm)"
-     ],
-     "z": [
-      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
-      "-5"
-     ],
-     "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-100",
-      "100"
-     ],
-     "y": [
-      "-(KH Length / 2 + 100 mm)",
-      "-(KH Length / 2 - 100 mm)"
      ],
      "z": [
       "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
@@ -5997,175 +5881,98 @@
     {
      "shape": "box",
      "x": [
-      "-78",
-      "-62"
+      "KH Clamp Size / 2 + 3 mm",
+      "KH Clamp Size / 2 + 28 mm"
      ],
      "y": [
-      "-(KH Length / 2 - 62 mm)",
-      "-(KH Length / 2 - 78 mm)"
+      "-20",
+      "20"
      ],
      "z": [
-      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)",
-      "-(KH Leg Height - 22 mm)"
+      "KH Clamp Size / 2 + 1 mm",
+      "KH Clamp Size / 2 + 4 mm"
      ],
-     "mat": "fixing"
+     "mat": "steel"
     },
     {
      "shape": "box",
      "x": [
-      "-78",
-      "-62"
+      "-(KH Clamp Size / 2 + 28 mm)",
+      "-(KH Clamp Size / 2 + 3 mm)"
      ],
      "y": [
-      "-(KH Length / 2 + 78 mm)",
-      "-(KH Length / 2 + 62 mm)"
+      "-20",
+      "20"
      ],
      "z": [
-      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)",
-      "-(KH Leg Height - 22 mm)"
+      "KH Clamp Size / 2 + 1 mm",
+      "KH Clamp Size / 2 + 4 mm"
      ],
-     "mat": "fixing"
+     "mat": "steel"
     },
     {
      "shape": "box",
      "x": [
-      "62",
-      "78"
+      "KH Clamp Size / 2 + 3 mm",
+      "KH Clamp Size / 2 + 28 mm"
      ],
      "y": [
-      "-(KH Length / 2 - 62 mm)",
-      "-(KH Length / 2 - 78 mm)"
+      "-20",
+      "20"
      ],
      "z": [
-      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)",
-      "-(KH Leg Height - 22 mm)"
+      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 - 1 mm"
      ],
-     "mat": "fixing"
+     "mat": "steel"
     },
     {
      "shape": "box",
      "x": [
-      "62",
-      "78"
+      "-(KH Clamp Size / 2 + 28 mm)",
+      "-(KH Clamp Size / 2 + 3 mm)"
      ],
      "y": [
-      "-(KH Length / 2 + 78 mm)",
-      "-(KH Length / 2 + 62 mm)"
+      "-20",
+      "20"
      ],
      "z": [
-      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)",
-      "-(KH Leg Height - 22 mm)"
+      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 - 1 mm"
      ],
-     "mat": "fixing"
+     "mat": "steel"
     },
     {
      "shape": "box",
      "x": [
-      "-(KH Clamp Size / 2 + 5 mm)",
-      "KH Clamp Size / 2 + 5 mm"
+      "KH Clamp Size / 2 + 12 mm",
+      "KH Clamp Size / 2 + 20 mm"
      ],
      "y": [
-      "-(KH Length / 2 + 30 mm)",
-      "-(KH Length / 2 - 30 mm)"
-     ],
-     "z": [
       "-5",
-      "0"
+      "5"
      ],
-     "mat": "steel"
-    },
-    {
-     "shape": "ring",
-     "axis": "y",
-     "part": "full",
-     "t": 4,
-     "gap": 0,
-     "z0": 0,
-     "y": [
-      "-(KH Length / 2 + 20 mm)",
-      "-(KH Length / 2 - 20 mm)"
-     ],
-     "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
+     "z": [
       "KH Clamp Size / 2 + 4 mm",
-      "KH Clamp Size / 2 + 40 mm"
-     ],
-     "y": [
-      "-(KH Length / 2 + 30 mm)",
-      "-(KH Length / 2 - 30 mm)"
-     ],
-     "z": [
-      "KH Clamp Size / 2 - 3 mm",
-      "KH Clamp Size / 2 + 3 mm"
-     ],
-     "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "KH Clamp Size / 2 + 15 mm",
-      "KH Clamp Size / 2 + 29 mm"
-     ],
-     "y": [
-      "-(KH Length / 2 + 7 mm)",
-      "-(KH Length / 2 - 7 mm)"
-     ],
-     "z": [
-      "KH Clamp Size / 2 + 3 mm",
-      "KH Clamp Size / 2 + 13 mm"
+      "KH Clamp Size / 2 + 12 mm"
      ],
      "mat": "fixing"
     },
     {
      "shape": "box",
      "x": [
-      "-(KH Clamp Size / 2 + 40 mm)",
-      "-(KH Clamp Size / 2 + 4 mm)"
+      "-(KH Clamp Size / 2 + 20 mm)",
+      "-(KH Clamp Size / 2 + 12 mm)"
      ],
      "y": [
-      "-(KH Length / 2 + 30 mm)",
-      "-(KH Length / 2 - 30 mm)"
+      "-5",
+      "5"
      ],
      "z": [
-      "KH Clamp Size / 2 - 3 mm",
-      "KH Clamp Size / 2 + 3 mm"
-     ],
-     "mat": "steel"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "-(KH Clamp Size / 2 + 29 mm)",
-      "-(KH Clamp Size / 2 + 15 mm)"
-     ],
-     "y": [
-      "-(KH Length / 2 + 7 mm)",
-      "-(KH Length / 2 - 7 mm)"
-     ],
-     "z": [
-      "KH Clamp Size / 2 + 3 mm",
-      "KH Clamp Size / 2 + 13 mm"
+      "KH Clamp Size / 2 + 4 mm",
+      "KH Clamp Size / 2 + 12 mm"
      ],
      "mat": "fixing"
-    },
-    {
-     "shape": "box",
-     "x": [
-      "50",
-      "100"
-     ],
-     "y": [
-      "-(KH Length / 2 + 25 mm)",
-      "KH Length / 2 + 25 mm"
-     ],
-     "z": [
-      "-(KH Leg Height / 2 + 25 mm)",
-      "-(KH Leg Height / 2 - 25 mm)"
-     ],
-     "mat": "steel"
     }
    ],
    "clamp": {
