@@ -76,7 +76,7 @@ namespace KH.Revit.Supports
         public const string ReasonParam = "KH_Support_Reason";
 
         /// <summary>Bumped when every family needs rebuilding (new instance parameters).</summary>
-        const string BuildVersion = "r14";
+        const string BuildVersion = "r15";
 
         public static JObject Library() => Catalog.Read("support_families.json");
 
@@ -342,7 +342,12 @@ namespace KH.Revit.Supports
                         Setup();
                         Parameters();
                         _doc.Regenerate();
-                        foreach (var part in _r["parts"].Children<JObject>()) Part(part);
+                        // clamp rings last: a ring drawn before a box is aligned to its reference plane can be caught by
+                        // that alignment (an ear overlapping the ring at the default size), and the ring sketch then
+                        // stretches with the size (DT-11: a 500 mm duct got a 685 mm ring)
+                        var parts = _r["parts"].Children<JObject>().ToList();
+                        foreach (var part in parts.Where(q => (string)q["shape"] != "ring")) Part(part);
+                        foreach (var part in parts.Where(q => (string)q["shape"] == "ring")) Part(part);
                         t.Commit();
                     }
                     Flex();
@@ -663,6 +668,8 @@ namespace KH.Revit.Supports
                     var pos = axis == 'x' ? f.Origin.X : f.Origin.Y;
                     return Math.Abs(on - normal) < 1e-6 && Math.Abs(pos - at) < 1e-6;
                 });
+                // only a face of this extrusion: never lock another element that touches it
+                if (face?.Reference != null && face.Reference.ElementId != e.Id) face = null;
                 if (face?.Reference == null)
                 {
                     _res.Warnings.Add($"{axis} face at {N(Mm(at))} mm not found: it will not follow {plane.Name}");
