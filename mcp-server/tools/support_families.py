@@ -236,15 +236,17 @@ def floor_frame(w=W, leg=50, ext=100, sec=41, tiers=()):
 
 
 def round_duct_stand():
-    """Round duct on the floor / roof: two channel posts beside the duct (base plates on the floor, KH Leg Height
-    below the origin), a channel cross beam under the duct, a saddle (lower half band) on it and a band over the top
-    whose ears are bolted to the posts at the duct axis."""
-    post = box([half(C, 30), half(C, 71)], sym(20.5), [neg(G), half(C, 20)])
-    plate = box([half(C, 0.5), half(C, 100.5)], sym(50), [neg(G), neg(plus(G, -10))], "fixing")
-    beam = box([neg(half(C, 71)), half(C, 71)], sym(20.5), ["-41", "0"])
-    ear = box([half(C, 4), half(C, 30)], sym(20), [half(C, -3), half(C, 3)], "fixing")
-    return ([beam, ring("bottom", 6, (-50, 50)), ring("top", 3, (-20, 20))]
-            + both_x(post) + both_x(plate) + both_x(ear))
+    """Round duct on the floor / roof: a 41x41 channel on two channel posts (base plates on the floor, KH Leg Height
+    below the origin), the duct resting on the channel (origin: bottom of the duct, top of the channel) and a closed
+    band round the duct whose two legs come down beside it to feet bolted onto the channel."""
+    beam = box([neg(half(C, 101)), half(C, 101)], sym(20.5), ["-41", "0"])
+    post = box([half(C, 60), half(C, 101)], sym(20.5), [neg(G), "-41"])
+    plate = box([half(C, 30.5), half(C, 130.5)], sym(50), [neg(G), neg(plus(G, -10))], "fixing")
+    leg = box([half(C), half(C, 3)], sym(15), ["0", half(C)])          # the band's leg, tangent to the duct
+    foot = box([half(C), half(C, 40)], sym(15), ["0", "3"])             # flat on the channel
+    bolt = box([half(C, 15), half(C, 31)], sym(8), ["3", "13"], "fixing")
+    return ([beam, ring("full", 2, (-15, 15))]
+            + both_x(post) + both_x(plate) + both_x(leg) + both_x(foot) + both_x(bolt))
 
 
 def cantilever(y=(-20.5, 20.5)):
@@ -551,8 +553,8 @@ def families():
         fam("DT-07", "Floor / Roof Support", dt, ["duct"], "floor", {**DUCT, G: 400}, floor_frame(leg=80, ext=100.5),
             "Frame standing on the floor or roof."),
         fam("DT-11", "Round Duct Floor Stand", dt, ["duct"], "floor", {D: 315, G: 400}, round_duct_stand(),
-            "Two 41x41 channel posts beside the round duct on base plates, a channel cross beam under it with a "
-            "saddle, and a band over the top bolted to the posts at the axis (origin: bottom of the duct).",
+            "A 41x41 channel on two channel posts with base plates; the round duct rests on the channel, held by a "
+            "closed band whose legs are bolted to the channel (origin: bottom of the duct, top of the channel).",
             clamp="duct"),
         fam("DT-08", "Vertical Duct Support", dt, ["duct"], "riser", {**DUCT, WD: 400, BS: 1500}, rect_riser(),
             "Wall brackets with frames for a vertical rectangular duct."),
