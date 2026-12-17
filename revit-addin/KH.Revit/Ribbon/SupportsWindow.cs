@@ -31,7 +31,7 @@ namespace KH.Revit.Ribbon
             ("conduit_soffit", "Conduits under the slab"),
             ("conduit_group", "Conduit group: trapeze (tiers)"), ("conduit_clamp", "Conduit group: strut clamp"),
             ("pipe_group", "Pipe group: trapeze"), ("pipe_clamp", "Pipe group: clamp"), ("pipe_clamp_insulated", "Pipe group: insulated"),
-            ("tray_floor", "Trays on the floor"), ("duct_floor", "Ducts on the floor"), ("pipe_floor", "Pipes on the floor"),
+            ("tray_floor", "Trays on the floor"), ("duct_floor", "Ducts on the floor"), ("duct_round_floor", "Round ducts on the floor"), ("pipe_floor", "Pipes on the floor"),
             ("conduit_floor", "Conduits on the floor"), ("pipe_floor_group", "Pipe group on the floor"),
             ("tray_stack", "Stacked trays, one service"), ("stack", "Stacked runs, mixed services"), ("floor_stack", "Stacked runs on the floor"),
             ("mixed_trapeze", "Mixed services side by side"), ("mixed_floor", "Mixed services side by side, floor"),

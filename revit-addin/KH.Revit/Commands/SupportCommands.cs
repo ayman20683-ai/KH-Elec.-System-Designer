@@ -668,7 +668,7 @@ namespace KH.Revit.Commands
             "tray", "duct", "duct_round", "pipe", "conduit", "pipe_large", "pipe_insulated",
             "tray_wall", "duct_wall", "pipe_wall", "pipe_wall_small", "conduit_wall",
             "conduit_soffit", "conduit_group", "conduit_clamp", "pipe_group", "pipe_clamp", "pipe_clamp_insulated",
-            "tray_floor", "duct_floor", "pipe_floor", "conduit_floor", "pipe_floor_group",
+            "tray_floor", "duct_floor", "duct_round_floor", "pipe_floor", "conduit_floor", "pipe_floor_group",
             "tray_stack", "stack", "floor_stack", "mixed_trapeze", "mixed_floor", "brace_lateral", "brace_longitudinal",
             "tray_riser_slab", "tray_riser_wall", "duct_riser_slab", "duct_riser_wall", "duct_round_riser_slab", "duct_round_riser_wall",
             "pipe_riser_slab", "pipe_riser_wall", "conduit_riser_slab", "conduit_riser_wall",
@@ -677,7 +677,7 @@ namespace KH.Revit.Commands
         static readonly string[] BaseKeys = { "tray", "duct", "duct_round", "pipe", "pipe_large", "pipe_insulated", "conduit" };
 
         const string KeyList = "tray|duct|duct_round|pipe|conduit|pipe_large|pipe_insulated|tray_wall|duct_wall|pipe_wall|pipe_wall_small|conduit_wall|" +
-                               "conduit_soffit|conduit_group|conduit_clamp|pipe_group|pipe_clamp|pipe_clamp_insulated|tray_floor|duct_floor|pipe_floor|conduit_floor|pipe_floor_group|" +
+                               "conduit_soffit|conduit_group|conduit_clamp|pipe_group|pipe_clamp|pipe_clamp_insulated|tray_floor|duct_floor|duct_round_floor|pipe_floor|conduit_floor|pipe_floor_group|" +
                                "<tray|duct|duct_round|pipe|conduit>_riser_slab|<...>_riser_wall";
 
         /// <summary>Pipes up to this outside diameter by a wall get a stand-off clamp (pipe_wall_small), mm.</summary>
@@ -713,7 +713,7 @@ namespace KH.Revit.Commands
             if (p.Floor)
             {
                 // none: a simple floor stand (a ceiling hanger would be wrong here) - unless the run's own family is a floor type
-                var floorKey = plan.System == "duct" ? "duct_floor" : plan.System + "_floor";
+                var floorKey = plan.System == "duct" ? (plan.Round && Has("duct_round_floor") != null ? "duct_round_floor" : "duct_floor") : plan.System + "_floor";
                 return Has(floorKey) ?? (own != null && mountOf(own) == "floor" ? own : null);
             }
             if (p.Soffit && Has("conduit_soffit") != null) return "conduit_soffit";

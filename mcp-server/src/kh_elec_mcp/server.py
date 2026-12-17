@@ -899,7 +899,7 @@ MaxRod = Annotated[float | None, Field(description="Longest rod searched for str
 FamilyKey = Literal["tray", "duct", "duct_round", "pipe", "conduit", "pipe_large", "pipe_insulated",
                     "tray_wall", "duct_wall", "pipe_wall", "pipe_wall_small", "conduit_wall",
                     "conduit_soffit", "conduit_group", "conduit_clamp", "pipe_group", "pipe_clamp", "pipe_clamp_insulated",
-                    "tray_floor", "duct_floor", "pipe_floor", "conduit_floor", "pipe_floor_group",
+                    "tray_floor", "duct_floor", "duct_round_floor", "pipe_floor", "conduit_floor", "pipe_floor_group",
                     "tray_stack", "stack", "floor_stack", "mixed_trapeze", "mixed_floor",
                     "brace_lateral", "brace_longitudinal",
                     "tray_riser_slab", "tray_riser_wall", "duct_riser_slab", "duct_riser_wall",

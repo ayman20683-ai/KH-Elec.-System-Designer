@@ -39,8 +39,8 @@
    "help": "rod below the lowest channel (mm)"
   },
   "max_tiers": {
-   "value": 3,
-   "help": "most tiers on one support; more is an Error"
+   "value": 4,
+   "help": "most tiers on one support (project default, not a code value; the families hold 4 at most); a run above them gets its own supports"
   },
   "max_leg_mm": {
    "value": 1200,

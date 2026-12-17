@@ -93,7 +93,7 @@ namespace KH.Core.Tests
         public void More_tiers_than_max_tiers_is_an_error()
         {
             var runs = Enumerable.Range(0, 4).SelectMany(t => Enumerable.Range(0, 2).Select(i => Conduit(100 * t + i, i * 50, 4000 - 150 * t))).ToList();
-            var (_, plans, issues) = Run(runs);
+            var (_, plans, issues) = Run(runs, Limits().With(new JObject { ["max_tiers"] = 3 }));
             Assert.Equal(4, plans[0].Stations[0].TierCount);
             Assert.Contains(issues.Items, i => i.Severity == Severity.Error && i.Message.Contains("max_tiers"));
             var limits = Limits().With(new JObject { ["max_tiers"] = 4 });
@@ -235,7 +235,7 @@ namespace KH.Core.Tests
             var d = Limits();
             Assert.Equal(150, d.GroupGapMm);
             Assert.Equal(1200, d.MaxLegMm);
-            Assert.Equal(3, d.MaxTiers);
+            Assert.Equal(4, d.MaxTiers);
             Assert.Equal(5, d.DuplicateToleranceMm);
             var g = Limits(saved, "Other");
             Assert.Equal(1000, g.MaxLegMm);

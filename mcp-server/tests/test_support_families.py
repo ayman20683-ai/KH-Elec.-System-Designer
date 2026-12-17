@@ -18,8 +18,8 @@ def test_every_recipe_builds_at_its_defaults():
     lib = sf.library()
     fams = lib["families"]
     # the 57 of the reference library + CN-07, PP-13 .. PP-18 and the risers PP-19, PP-20, DT-09, DT-10, CT-09, CT-10
-    assert len(fams) == 71
-    assert len({f["code"] for f in fams}) == 71 and len({f["name"] for f in fams}) == 71
+    assert len(fams) == 72
+    assert len({f["code"] for f in fams}) == 72 and len({f["name"] for f in fams}) == 72
     problems = [p for f in fams for p in sf.check_family(f, lib)]
     assert problems == []
     for f in fams:
@@ -33,7 +33,7 @@ def test_groups_match_the_reference_library():
     counts = {}
     for f in sf.library()["families"]:
         counts[f["code"][:2]] = counts.get(f["code"][:2], 0) + 1
-    assert counts == {"CT": 10, "PP": 20, "DT": 10, "CN": 8, "MS": 4, "EQ": 6, "SB": 4, "FX": 9}
+    assert counts == {"CT": 10, "PP": 20, "DT": 11, "CN": 8, "MS": 4, "EQ": 6, "SB": 4, "FX": 9}
 
 
 def test_formulas():

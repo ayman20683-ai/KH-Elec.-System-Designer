@@ -203,7 +203,7 @@ def test_support_limits(library_dir):
     """Engineering limits are per-project rules like the spacing (no hard-coded limits)."""
     d = library.support_limits()
     assert d["limits"]["group_gap_mm"]["value"] == 150 and d["limits"]["max_leg_mm"]["value"] == 1200
-    assert d["limits"]["max_tiers"]["value"] == 3 and d["limits"]["duplicate_tolerance_mm"]["value"] == 5
+    assert d["limits"]["max_tiers"]["value"] == 4 and d["limits"]["duplicate_tolerance_mm"]["value"] == 5
     assert d["rule_version"]
     library.set_support_limit("max_leg_mm", 1000)
     library.set_support_limit("max_leg_mm", 800, "Tower.rvt")

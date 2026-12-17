@@ -109,3 +109,34 @@ namespace KH.Revit.Supports.Core
         }
     }
 }
+
+namespace KH.Revit.Supports.Core
+{
+    using System.Collections.Generic;
+
+    /// <summary>A floor frame over other runs: its posts must stand outside every run below it.</summary>
+    public static class FloorFrames
+    {
+        /// <summary>
+        /// The frame's span (lo..hi across, from its centre) widened over the runs below it (a..b across, clearance
+        /// included) that lie under the span or in the band of postBand outside it, where the posts stand.
+        /// </summary>
+        public static (double Lo, double Hi, bool Widened) Widen(double lo, double hi, IList<(double A, double B)> below, double postBand)
+        {
+            var widened = false;
+            for (var pass = 0; pass < 3; pass++)
+            {
+                var changed = false;
+                foreach (var (a, b) in below)
+                {
+                    if (b <= lo - postBand || a >= hi + postBand) continue;
+                    if (a < lo) { lo = a; changed = true; }
+                    if (b > hi) { hi = b; changed = true; }
+                }
+                if (!changed) break;
+                widened = true;
+            }
+            return (lo, hi, widened);
+        }
+    }
+}

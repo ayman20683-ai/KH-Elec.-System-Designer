@@ -366,6 +366,7 @@
   "brace_longitudinal": "SB-02",
   "tray_floor": "CT-05",
   "duct_floor": "DT-07",
+  "duct_round_floor": "DT-11",
   "pipe_floor": "PP-09",
   "conduit_floor": "PP-09",
   "pipe_floor_group": "PP-16",
@@ -444,6 +445,9 @@
    "floor"
   ],
   "duct_floor": [
+   "floor"
+  ],
+  "duct_round_floor": [
    "floor"
   ],
   "pipe_floor": [
@@ -2221,8 +2225,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -2237,8 +2241,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -2253,8 +2257,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -2269,8 +2273,8 @@
       "-(KH Width / 2)"
      ],
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -2333,8 +2337,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "KH Bracket Spacing",
-      "KH Bracket Spacing + 50 mm"
+      "KH Bracket Spacing - 45 mm",
+      "KH Bracket Spacing + 4 mm"
      ],
      "mat": "fixing"
     },
@@ -2349,8 +2353,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "KH Bracket Spacing",
-      "KH Bracket Spacing + 50 mm"
+      "KH Bracket Spacing - 45 mm",
+      "KH Bracket Spacing + 4 mm"
      ],
      "mat": "fixing"
     },
@@ -2365,8 +2369,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "KH Bracket Spacing",
-      "KH Bracket Spacing + 50 mm"
+      "KH Bracket Spacing - 45 mm",
+      "KH Bracket Spacing + 4 mm"
      ],
      "mat": "fixing"
     },
@@ -2381,8 +2385,8 @@
       "-(KH Width / 2)"
      ],
      "z": [
-      "KH Bracket Spacing",
-      "KH Bracket Spacing + 50 mm"
+      "KH Bracket Spacing - 45 mm",
+      "KH Bracket Spacing + 4 mm"
      ],
      "mat": "fixing"
     },
@@ -3173,8 +3177,8 @@
      "t": 6,
      "gap": 0,
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -3233,8 +3237,8 @@
      "t": 6,
      "gap": 0,
      "z": [
-      "KH Bracket Spacing",
-      "KH Bracket Spacing + 50 mm"
+      "KH Bracket Spacing - 45 mm",
+      "KH Bracket Spacing + 4 mm"
      ],
      "mat": "fixing"
     },
@@ -5754,6 +5758,125 @@
    }
   },
   {
+   "code": "DT-11",
+   "name": "KH_DT_11_Round_Duct_Floor_Stand",
+   "title": "Round Duct Floor Stand",
+   "group": "HVAC Duct",
+   "systems": [
+    "duct"
+   ],
+   "mount": "floor",
+   "description": "Frame standing on the floor or roof with a band round the round duct.",
+   "params": {
+    "KH Service OD": 315,
+    "KH Width": 315,
+    "KH Leg Height": 400
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100.5 mm)",
+      "KH Width / 2 + 100.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-41",
+      "0"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 59.5 mm",
+      "KH Width / 2 + 100.5 mm"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 100.5 mm)",
+      "-(KH Width / 2 + 59.5 mm)"
+     ],
+     "y": [
+      "-20.5",
+      "20.5"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-41"
+     ],
+     "mat": "steel"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "KH Width / 2 + 30 mm",
+      "KH Width / 2 + 130 mm"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "box",
+     "x": [
+      "-(KH Width / 2 + 130 mm)",
+      "-(KH Width / 2 + 30 mm)"
+     ],
+     "y": [
+      "-50",
+      "50"
+     ],
+     "z": [
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm))",
+      "-(if(KH Leg Height > 100 mm, KH Leg Height, 100 mm) - 10 mm)"
+     ],
+     "mat": "fixing"
+    },
+    {
+     "shape": "ring",
+     "axis": "y",
+     "part": "full",
+     "t": 8,
+     "gap": 0,
+     "z0": 0,
+     "y": [
+      "-20",
+      "20"
+     ],
+     "mat": "steel"
+    }
+   ],
+   "clamp": {
+    "source": "KH Service OD",
+    "list": "duct"
+   },
+   "texts": {
+    "KH Rod Size": "M10",
+    "KH Channel": "41x41"
+   }
+  },
+  {
    "code": "DT-08",
    "name": "KH_DT_08_Vertical_Duct_Support",
    "title": "Vertical Duct Support",
@@ -5781,8 +5904,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -5797,8 +5920,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -5813,8 +5936,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -5829,8 +5952,8 @@
       "-(KH Width / 2)"
      ],
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -5893,8 +6016,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "KH Bracket Spacing",
-      "KH Bracket Spacing + 50 mm"
+      "KH Bracket Spacing - 45 mm",
+      "KH Bracket Spacing + 4 mm"
      ],
      "mat": "fixing"
     },
@@ -5909,8 +6032,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "KH Bracket Spacing",
-      "KH Bracket Spacing + 50 mm"
+      "KH Bracket Spacing - 45 mm",
+      "KH Bracket Spacing + 4 mm"
      ],
      "mat": "fixing"
     },
@@ -5925,8 +6048,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "KH Bracket Spacing",
-      "KH Bracket Spacing + 50 mm"
+      "KH Bracket Spacing - 45 mm",
+      "KH Bracket Spacing + 4 mm"
      ],
      "mat": "fixing"
     },
@@ -5941,8 +6064,8 @@
       "-(KH Width / 2)"
      ],
      "z": [
-      "KH Bracket Spacing",
-      "KH Bracket Spacing + 50 mm"
+      "KH Bracket Spacing - 45 mm",
+      "KH Bracket Spacing + 4 mm"
      ],
      "mat": "fixing"
     },
@@ -6158,8 +6281,8 @@
      "t": 6,
      "gap": 0,
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -6835,8 +6958,8 @@
      "t": 3,
      "gap": 0,
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -6895,8 +7018,8 @@
      "t": 3,
      "gap": 0,
      "z": [
-      "KH Bracket Spacing",
-      "KH Bracket Spacing + 50 mm"
+      "KH Bracket Spacing - 45 mm",
+      "KH Bracket Spacing + 4 mm"
      ],
      "mat": "fixing"
     },
@@ -7451,8 +7574,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -7467,8 +7590,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -7483,8 +7606,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -7499,8 +7622,8 @@
       "-(KH Width / 2)"
      ],
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -7766,8 +7889,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -7782,8 +7905,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -7798,8 +7921,8 @@
       "KH Width / 2 + 5 mm"
      ],
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },
@@ -7814,8 +7937,8 @@
       "-(KH Width / 2)"
      ],
      "z": [
-      "0",
-      "50"
+      "-45",
+      "4"
      ],
      "mat": "fixing"
     },

@@ -490,6 +490,8 @@ namespace KH.Revit.Supports
                 });
             }
 
+            var allRuns = new List<Run>(runs);   // every horizontal run (the floor frames keep their posts clear of them)
+
             // pipes side by side at the same level: one shared support per position, a clamp per pipe
             if (groupPipes)
                 foreach (var group in PipeGroups(runs, Ft(Math.Max(0, groupGapM) * 1000)))
@@ -568,6 +570,9 @@ namespace KH.Revit.Supports
             }
             Standing(all.Where(p => !p.IsTier && !p.IsMember && !p.Wall && p.Riser == null && p.Station == null).ToList(), mount,
                      maxRodM * 1000, limits.MaxLegMm, limits.TierToleranceMm);
+            // a floor frame's posts never go through a run below it: the frame is widened over that run
+            foreach (var p in all.Where(p => p.Floor && !p.IsTier && !p.IsMember && p.Base != null && p.Station == null && (p.Trapeze || p.IsGroupRoot)))
+                ClearRunsBelow(p, allRuns);
             // R-05: one support per stack / combined trapeze
             var reported = new HashSet<string>();
             foreach (var p in all.Where(p => p.Tiers.Count > 0 && p.Blocked == null && !p.OnFloor))
@@ -1278,6 +1283,46 @@ namespace KH.Revit.Supports
                 var d = UpHit(up, root, from, maxRod);
                 return d.HasValue ? from.Z + d.Value : (double?)null;
             }).ToArray();
+        }
+
+        /// <summary>
+        /// A floor frame (one run, a stack or a pipe group) whose posts would stand in another run below it, between it
+        /// and the floor: the frame is widened (and its centre moved) so that both posts stand outside that run.
+        /// Runs crossing it at an angle are left alone (a beam cannot clear them).
+        /// </summary>
+        static void ClearRunsBelow(SupportPoint p, List<Run> runs)
+        {
+            if (!p.FloorZ.HasValue) return;
+            var own = new HashSet<HostPlan>(new[] { p }.Concat(p.Tiers).Concat(p.Members).Select(x => x.Plan));
+            var low = p.IsGroupRoot ? p.Members.Min(m => m.Bottom.Z) : p.Bottom.Z;
+            var width = p.SpanFt > 0 ? p.SpanFt : p.WidthFt;
+            var below = new List<(double A, double B)>();
+            foreach (var r in runs)
+            {
+                if (own.Contains(r.Plan) || Math.Abs(r.Along.DotProduct(p.Along)) < 0.98) continue;
+                var p0 = r.Line.GetEndPoint(0);
+                var dir = r.Line.Direction;
+                var h = Math.Sqrt(dir.X * dir.X + dir.Y * dir.Y);
+                if (h < 1e-6) continue;
+                var m = new XYZ(p.Base.X - p0.X, p.Base.Y - p0.Y, 0).DotProduct(r.Along) / h;
+                if (m < 0 || m > r.Line.Length) continue;
+                var c = p0 + dir * m;
+                if (c.Z + r.H / 2 > low + Ft(5) || c.Z - r.H / 2 < p.FloorZ.Value - Ft(5)) continue;   // not between the run and the floor
+                var off = (c - p.Base).DotProduct(p.Across);
+                below.Add((off - r.W / 2 - ClearFt, off + r.W / 2 + ClearFt));
+            }
+            // the posts stand ClearFt + 50 mm outside the span: a run in that band, or under the span, is in the way
+            var (lo, hi, widened) = FloorFrames.Widen(-width / 2, width / 2, below, ClearFt + Ft(80));
+            if (!widened) return;
+            var mid = (lo + hi) / 2;
+            var shift = p.Across * mid;
+            foreach (var t in new[] { p }.Concat(p.Tiers))
+            {
+                t.Base = new XYZ(t.Base.X + shift.X, t.Base.Y + shift.Y, t.Base.Z);
+                t.SpanFt = hi - lo;
+                if (t.RodX != null && t.RodX.Length > 1) t.RodX = new[] { -((hi - lo) / 2 + ClearFt), (hi - lo) / 2 + ClearFt };
+            }
+            p.MountReason = (p.MountReason ?? "") + "; frame widened over the run(s) below it";
         }
 
         static void Skip(HostPlan plan, string why)

@@ -67,7 +67,8 @@ namespace KH.Core.Tests
         public void More_tiers_than_max_tiers_is_an_error()
         {
             var issues = new IssueList();
-            Stacks.Plan(new[] { R(1, "tray", "P", 3000), R(2, "tray", "P", 3300), R(3, "tray", "P", 3600), R(4, "tray", "P", 3900) }, false, L, issues);
+            var three = SupportLimits.From(Data("support_config.json"), null, null).With(new JObject { ["max_tiers"] = 3 });
+            Stacks.Plan(new[] { R(1, "tray", "P", 3000), R(2, "tray", "P", 3300), R(3, "tray", "P", 3600), R(4, "tray", "P", 3900) }, false, three, issues);
             Assert.Equal(1, issues.Errors);
             Assert.Equal("R-05", issues.Items.Single().Rule);
         }
@@ -76,12 +77,27 @@ namespace KH.Core.Tests
         public void A_fourth_tier_is_split_off_not_refused()
         {
             var stack = new[] { 3000.0, 3300, 3600 };
-            Assert.True(Stacks.WouldExceed(stack, 3900, L));                 // tier 4 > max_tiers 3: own supports
-            Assert.False(Stacks.WouldExceed(stack, 3605, L));                // beside on an existing level
-            Assert.False(Stacks.WouldExceed(new[] { 3000.0, 3300 }, 3600, L));
-            var four = SupportLimits.From(Data("support_config.json"), null, null).With(new JObject { ["max_tiers"] = 4 });
+            var three = SupportLimits.From(Data("support_config.json"), null, null).With(new JObject { ["max_tiers"] = 3 });
+            Assert.True(Stacks.WouldExceed(stack, 3900, three));             // tier 4 > max_tiers 3: own supports
+            Assert.False(Stacks.WouldExceed(stack, 3605, three));            // beside on an existing level
+            Assert.False(Stacks.WouldExceed(new[] { 3000.0, 3300 }, 3600, three));
+            var four = SupportLimits.From(Data("support_config.json"), null, null);   // the project default: 4 tiers on one support
             Assert.False(Stacks.WouldExceed(stack, 3900, four));
             Assert.True(Stacks.WouldExceed(new[] { 3000.0, 3300, 3600, 3900 }, 4200, four));   // the families hold 4 at most
+        }
+
+        [Fact]
+        public void A_floor_frame_is_widened_over_a_wider_run_below_it()
+        {
+            // a 300 mm tray on a frame, a 600 mm tray below it (centred): both posts outside the lower tray (+ clearance)
+            var (lo, hi, w) = FloorFrames.Widen(-150, 150, new[] { (-350.0, 350.0) }, 130);
+            Assert.True(w);
+            Assert.Equal(-350, lo);
+            Assert.Equal(350, hi);
+            // a run off to the side, beyond the posts: left alone
+            Assert.False(FloorFrames.Widen(-150, 150, new[] { (400.0, 700.0) }, 130).Widened);
+            // a run right where a post would stand: the frame takes it in
+            Assert.Equal(500, FloorFrames.Widen(-150, 150, new[] { (200.0, 500.0) }, 130).Hi);
         }
 
         [Fact]

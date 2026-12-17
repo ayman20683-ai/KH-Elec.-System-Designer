@@ -277,8 +277,9 @@ def rect_band(z0, z1, t=5):
 def rect_riser(t=5, levels=2):
     """Wall brackets for a vertical rectangle (wall at X = -KH Wall Distance): two levels KH Bracket Spacing apart, or one."""
     parts = []
-    lv = [("0", "50", "-41", "0", "-120", "40"),
-          (BS, plus(BS, 50), plus(BS, -41), BS, plus(BS, -120), plus(BS, 40))][:levels]
+    # the band / ring at the height of the channel arms, beside them (parallel), not on top of them
+    lv = [("-45", "4", "-41", "0", "-120", "40"),
+          (plus(BS, -45), plus(BS, 4), plus(BS, -41), BS, plus(BS, -120), plus(BS, 40))][:levels]
     for b0, b1, a0, a1, p0, p1 in lv:
         parts += rect_band(b0, b1, t)
         arm = box([neg(WD), half(H, 80)], [half(W, t), half(W, t + 41)], [a0, a1])
@@ -289,8 +290,9 @@ def rect_riser(t=5, levels=2):
 
 def round_riser(t=6, levels=2):
     parts = []
-    lv = [("0", "50", "-41", "0", "-120", "40"),
-          (BS, plus(BS, 50), plus(BS, -41), BS, plus(BS, -120), plus(BS, 40))][:levels]
+    # the band / ring at the height of the channel arms, beside them (parallel), not on top of them
+    lv = [("-45", "4", "-41", "0", "-120", "40"),
+          (plus(BS, -45), plus(BS, 4), plus(BS, -41), BS, plus(BS, -120), plus(BS, 40))][:levels]
     for b0, b1, a0, a1, p0, p1 in lv:
         parts.append(ring_z([b0, b1], t, "fixing"))
         arm = box([neg(WD), half(C, 80)], [half(C, t), half(C, t + 41)], [a0, a1])
@@ -536,6 +538,9 @@ def families():
             "Wall-mounted arm with diagonal strut."),
         fam("DT-07", "Floor / Roof Support", dt, ["duct"], "floor", {**DUCT, G: 400}, floor_frame(leg=80, ext=100.5),
             "Frame standing on the floor or roof."),
+        fam("DT-11", "Round Duct Floor Stand", dt, ["duct"], "floor", {D: 315, W: 315, G: 400},
+            floor_frame(leg=80, ext=100.5) + [ring("full", 8, (-20, 20))],
+            "Frame standing on the floor or roof with a band round the round duct.", clamp="duct"),
         fam("DT-08", "Vertical Duct Support", dt, ["duct"], "riser", {**DUCT, WD: 400, BS: 1500}, rect_riser(),
             "Wall brackets with frames for a vertical rectangular duct."),
 
@@ -719,7 +724,7 @@ DEFAULTS = {
     "pipe_group": "PP-04", "pipe_clamp": "PP-13", "pipe_clamp_insulated": "PP-15",
     "tray_stack": "CT-04", "stack": "MS-02", "floor_stack": "MS-04", "mixed_trapeze": "MS-01", "mixed_floor": "MS-03",
     "brace_lateral": "SB-01", "brace_longitudinal": "SB-02",
-    "tray_floor": "CT-05", "duct_floor": "DT-07", "pipe_floor": "PP-09", "conduit_floor": "PP-09", "pipe_floor_group": "PP-16",
+    "tray_floor": "CT-05", "duct_floor": "DT-07", "duct_round_floor": "DT-11", "pipe_floor": "PP-09", "conduit_floor": "PP-09", "pipe_floor_group": "PP-16",
     "tray_riser_slab": "CT-09", "tray_riser_wall": "CT-10", "duct_riser_slab": "DT-09", "duct_riser_wall": "DT-10",
     "duct_round_riser_slab": "PP-19", "duct_round_riser_wall": "PP-20", "pipe_riser_slab": "PP-19",
     "pipe_riser_wall": "PP-20", "conduit_riser_slab": "PP-19", "conduit_riser_wall": "PP-20",
@@ -732,7 +737,7 @@ KEY_MOUNTS = {
     "pipe_large": ["ceiling"], "pipe_insulated": ["ceiling"],
     "tray_wall": ["wall"], "duct_wall": ["wall"], "pipe_wall": ["wall"], "pipe_wall_small": ["wall"], "conduit_wall": ["wall"],
     "conduit_soffit": ["soffit"], "conduit_group": ["ceiling"], "conduit_clamp": ["channel"], "pipe_group": ["ceiling"], "pipe_clamp": ["channel"], "pipe_clamp_insulated": ["channel"],
-    "tray_floor": ["floor"], "duct_floor": ["floor"], "pipe_floor": ["floor"], "conduit_floor": ["floor"],
+    "tray_floor": ["floor"], "duct_floor": ["floor"], "duct_round_floor": ["floor"], "pipe_floor": ["floor"], "conduit_floor": ["floor"],
     "pipe_floor_group": ["floor_frame"],
     "tray_stack": ["ceiling"], "stack": ["ceiling"], "floor_stack": ["floor"], "mixed_trapeze": ["ceiling"], "mixed_floor": ["floor"],
     "brace_lateral": ["bracing"], "brace_longitudinal": ["bracing"],
