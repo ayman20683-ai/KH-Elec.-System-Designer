@@ -759,7 +759,7 @@ namespace KH.Revit.Supports
                     var i0 = inner[0].GetEndPoint(0);
                     var i1 = inner[inner.Length - 1].GetEndPoint(1);
                     var loop = new List<Curve>(outer) { Line.CreateBound(o1, i1) };
-                    loop.AddRange(inner.Reverse().Select(c => c.CreateReversed()));
+                    loop.AddRange(Enumerable.Reverse(inner).Select(c => c.CreateReversed()));
                     loop.Add(Line.CreateBound(i0, o0));
                     caa.Append(Loop(loop));
                 }
