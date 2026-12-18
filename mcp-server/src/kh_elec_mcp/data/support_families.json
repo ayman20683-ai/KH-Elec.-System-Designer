@@ -5890,7 +5890,7 @@
      ],
      "z": [
       "KH Clamp Size / 2 + 1 mm",
-      "KH Clamp Size / 2 + 4 mm"
+      "KH Clamp Size / 2 + (KH Clamp Size / 2 + 3 mm) * 0.07584 + 1 mm"
      ],
      "mat": "steel"
     },
@@ -5906,7 +5906,7 @@
      ],
      "z": [
       "KH Clamp Size / 2 + 1 mm",
-      "KH Clamp Size / 2 + 4 mm"
+      "KH Clamp Size / 2 + (KH Clamp Size / 2 + 3 mm) * 0.07584 + 1 mm"
      ],
      "mat": "steel"
     },
@@ -5921,7 +5921,7 @@
       "20"
      ],
      "z": [
-      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 - (KH Clamp Size / 2 + 3 mm) * 0.07584 - 1 mm",
       "KH Clamp Size / 2 - 1 mm"
      ],
      "mat": "steel"
@@ -5937,7 +5937,7 @@
       "20"
      ],
      "z": [
-      "KH Clamp Size / 2 - 4 mm",
+      "KH Clamp Size / 2 - (KH Clamp Size / 2 + 3 mm) * 0.07584 - 1 mm",
       "KH Clamp Size / 2 - 1 mm"
      ],
      "mat": "steel"
@@ -5953,8 +5953,8 @@
       "5"
      ],
      "z": [
-      "KH Clamp Size / 2 + 4 mm",
-      "KH Clamp Size / 2 + 12 mm"
+      "KH Clamp Size / 2 - (KH Clamp Size / 2 + 3 mm) * 0.07584 - 6 mm",
+      "KH Clamp Size / 2 + (KH Clamp Size / 2 + 3 mm) * 0.07584 + 6 mm"
      ],
      "mat": "fixing"
     },
@@ -5969,8 +5969,8 @@
       "5"
      ],
      "z": [
-      "KH Clamp Size / 2 + 4 mm",
-      "KH Clamp Size / 2 + 12 mm"
+      "KH Clamp Size / 2 - (KH Clamp Size / 2 + 3 mm) * 0.07584 - 6 mm",
+      "KH Clamp Size / 2 + (KH Clamp Size / 2 + 3 mm) * 0.07584 + 6 mm"
      ],
      "mat": "fixing"
     }

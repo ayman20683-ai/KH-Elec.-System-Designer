@@ -242,9 +242,11 @@ def round_duct_stand():
     beam = box([neg(half(C, 81)), half(C, 81)], sym(20.5), ["-41", "0"])
     post = box([half(C, 40), half(C, 81)], sym(20.5), [neg(G), "-41"])
     plate = box([half(C, 10.5), half(C, 110.5)], sym(50), [neg(G), neg(plus(G, -10))], "fixing")
-    ear_top = box([half(C, 3), half(C, 28)], sym(20), [half(C, 1), half(C, 4)])
-    ear_bottom = box([half(C, 3), half(C, 28)], sym(20), [half(C, -4), half(C, -1)])
-    bolt = box([half(C, 12), half(C, 20)], sym(5), [half(C, 4), half(C, 12)], "fixing")
+    # the half bands end 4.35 degrees off the axis (r x 0.07584 above / below it): the ears reach them
+    end = f"({C} / 2 + 3 mm) * 0.07584"
+    ear_top = box([half(C, 3), half(C, 28)], sym(20), [half(C, 1), f"{C} / 2 + {end} + 1 mm"])
+    ear_bottom = box([half(C, 3), half(C, 28)], sym(20), [f"{C} / 2 - {end} - 1 mm", half(C, -1)])
+    bolt = box([half(C, 12), half(C, 20)], sym(5), [f"{C} / 2 - {end} - 6 mm", f"{C} / 2 + {end} + 6 mm"], "fixing")
     return ([beam, ring("top", 3, (-20, 20)), ring("bottom", 3, (-20, 20))]
             + both_x(post) + both_x(plate) + both_x(ear_top) + both_x(ear_bottom) + both_x(bolt))
 
