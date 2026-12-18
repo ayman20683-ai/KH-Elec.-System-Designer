@@ -76,7 +76,7 @@ namespace KH.Revit.Supports
         public const string ReasonParam = "KH_Support_Reason";
 
         /// <summary>Bumped when every family needs rebuilding (new instance parameters).</summary>
-        const string BuildVersion = "r16";
+        const string BuildVersion = "r17";
 
         public static JObject Library() => Catalog.Read("support_families.json");
 
