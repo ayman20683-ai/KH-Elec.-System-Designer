@@ -349,6 +349,23 @@ namespace KH.Revit.Supports
                         foreach (var part in parts.Where(q => (string)q["shape"] == "ring")) Part(part);
                         t.Commit();
                     }
+                    foreach (var (half, hold) in _holds)
+                    {
+                        var collector = new Collector();
+                        using (var t = new Transaction(_doc, "KH clamp ring"))
+                        {
+                            var opts = t.GetFailureHandlingOptions();
+                            opts.SetFailuresPreprocessor(collector);
+                            t.SetFailureHandlingOptions(opts);
+                            t.Start();
+                            try { hold(); }
+                            catch (Exception ex) { collector.Errors.Add(ex.Message); }
+                            if (collector.Errors.Count > 0 && t.GetStatus() == TransactionStatus.Started) t.RollBack();
+                            else t.Commit();
+                        }
+                        if (collector.Errors.Count > 0)
+                            _res.Warnings.Add($"clamp ring ({half}) does not follow KH Clamp Size: " + string.Join("; ", collector.Errors.Distinct().Take(2)));
+                    }
                     Flex();
                     _doc.SaveAs(path, new SaveAsOptions { OverwriteExistingFile = true, MaximumBackups = 1 });
                 }
@@ -687,9 +704,10 @@ namespace KH.Revit.Supports
 
             /// <summary>
             /// One clamp ring: outer and inner arcs drawn at the default size, then held by labelled dimensions in its
-            /// sketch: the radius of each arc (KH Clamp Size / 2 + gap (+ t)), each arc end from the centre plane
-            /// (left / right) and, for a ring that sits on the origin, each arc end above the origin (the axis rises
-            /// with the size). A ring centred on the origin keeps its centre.
+            /// sketch. Each arc end sits at a fixed angle on its circle: its distance from the centre plane is
+            /// r x |cos a| and from the axis plane r x |sin a| (r = KH Clamp Size / 2 + gap (+ t)), and each arc has a
+            /// labelled radius. No end lies on the centre line and no arc is a half circle (both make the sketch
+            /// over-constrained). A ring that sits on the origin has its axis plane held at KH Clamp Size / 2 + z0.
             /// </summary>
             void Ring(JObject part)
             {
@@ -703,54 +721,61 @@ namespace KH.Revit.Supports
                     : ((JArray)part["y"]).Select(c => Coord((string)c, 'z')).ToArray();   // along Y: start / end like Z
                 var z0 = (double?)part["z0"] ?? 0;
                 var onOrigin = !vertical && (string)part["center"] != "origin";
-                var ri = Derived($"KH Clamp Size / 2 + {N(gap)} mm", 'r');
-                var ro = Derived($"KH Clamp Size / 2 + {N(gap + t)} mm", 'r');
-                var cz = onOrigin ? Derived($"KH Clamp Size / 2 + {N(z0)} mm", 'c') : null;
+                var kIn = $"KH Clamp Size / 2 + {N(gap)} mm";
+                var kOut = $"KH Clamp Size / 2 + {N(gap + t)} mm";
+                var ri = Derived(kIn, 'r');
+                var ro = Derived(kOut, 'r');
                 var riFt = Value(ri);
                 var roFt = Value(ro);
                 XYZ center, ax, ay;
                 SketchPlane sk;
-                if (vertical) { center = XYZ.Zero; ax = XYZ.BasisX; ay = XYZ.BasisY; sk = _skZ; }
+                ReferencePlane axis;
+                if (vertical) { center = XYZ.Zero; ax = XYZ.BasisX; ay = XYZ.BasisY; sk = _skZ; axis = _centerY; }
                 else
                 {
-                    center = new XYZ(0, 0, onOrigin ? Value(cz) : Ft(z0));
+                    var czFt = onOrigin ? Value(Derived($"KH Clamp Size / 2 + {N(z0)} mm", 'c')) : Ft(z0);
+                    center = new XYZ(0, 0, czFt);
                     ax = XYZ.BasisX; ay = XYZ.BasisZ; sk = _skY;
+                    axis = AxisPlane(onOrigin ? Derived($"KH Clamp Size / 2 + {N(z0)} mm", 'c') : null, czFt);
                 }
+                // arc ends (degrees): never on the centre line (sin or cos = 0), no arc of 180 degrees
+                var full = half == "full";
+                var angles = full ? new[] { 45.0, 165, 285, 405 }
+                    : half == "top" ? new[] { 3.0, 70, 177 } : new[] { 183.0, 250, 357 };
+                Curve[] Arcs(double r) => angles.Zip(angles.Skip(1), (a0, a1) =>
+                    (Curve)Arc.Create(center, r, a0 * Math.PI / 180, a1 * Math.PI / 180, ax, ay)).ToArray();
+                var outer = Arcs(roFt);
+                var inner = Arcs(riFt);
                 var caa = new CurveArrArray();
-                if (half == "full")
+                if (full)
                 {
-                    caa.Append(Loop(Circle(center, roFt, ax, ay)));
-                    caa.Append(Loop(Circle(center, riFt, ax, ay)));
+                    caa.Append(Loop(outer));
+                    caa.Append(Loop(inner));
                 }
                 else
                 {
-                    // top: angles 0..pi; bottom: pi..2pi (ay is up)
-                    var a0 = half == "top" ? 0 : Math.PI;
-                    var outer = Arc.Create(center, roFt, a0, a0 + Math.PI, ax, ay);
-                    var inner = Arc.Create(center, riFt, a0, a0 + Math.PI, ax, ay);
-                    caa.Append(Loop(new Curve[]
-                    {
-                        outer,
-                        Line.CreateBound(outer.GetEndPoint(1), inner.GetEndPoint(1)),
-                        inner.CreateReversed(),
-                        Line.CreateBound(inner.GetEndPoint(0), outer.GetEndPoint(0)),
-                    }));
+                    var o0 = outer[0].GetEndPoint(0);
+                    var o1 = outer[outer.Length - 1].GetEndPoint(1);
+                    var i0 = inner[0].GetEndPoint(0);
+                    var i1 = inner[inner.Length - 1].GetEndPoint(1);
+                    var loop = new List<Curve>(outer) { Line.CreateBound(o1, i1) };
+                    loop.AddRange(inner.Reverse().Select(c => c.CreateReversed()));
+                    loop.Add(Line.CreateBound(i0, o0));
+                    caa.Append(Loop(loop));
                 }
                 // the sketch plane normal is +Y for horizontal rings: the extrusion runs along +Y
                 var e = _doc.FamilyCreate.NewExtrusion(true, caa, sk, Math.Max(ext[1].Ft - ext[0].Ft, Ft(1)));
                 Extent(e, ext[0], ext[1]);
                 Finish(e, part);
                 _doc.Regenerate();
-                try { HoldRing(e, center, riFt, roFt, ri, ro, cz, vertical); }
-                catch (Exception ex)
-                {
-                    _res.Warnings.Add($"clamp ring ({half}) does not follow KH Clamp Size: {ex.Message}");
-                }
+                // held in a transaction of its own after the family is built: a sketch Revit cannot solve is
+                // rolled back (the ring stays at the default size, with a warning) instead of stopping the build
+                _holds.Add((half, () => HoldRing(e, center, riFt, roFt, kIn, kOut, ri, ro, axis, vertical)));
             }
 
-            /// <summary>Labelled dimensions on the ring's sketch arcs: radius, ends from the centre plane, ends above the origin.</summary>
-            void HoldRing(Extrusion e, XYZ center, double riFt, double roFt, FamilyParameter ri, FamilyParameter ro,
-                          FamilyParameter cz, bool vertical)
+            /// <summary>Labelled dimensions on the ring's sketch arcs: each radius, each end from the centre and axis planes.</summary>
+            void HoldRing(Extrusion e, XYZ center, double riFt, double roFt, string kIn, string kOut,
+                          FamilyParameter ri, FamilyParameter ro, ReferencePlane axis, bool vertical)
             {
                 var view = vertical ? _plan : _front;
                 var arcs = new List<Arc>();
@@ -758,55 +783,70 @@ namespace KH.Revit.Supports
                     foreach (Curve c in loop)
                         if (c is Arc arc) arcs.Add(arc);
                 if (arcs.Count == 0) throw new CommandException("no arcs in the ring sketch");
-                var level = new FilteredElementCollector(_doc).OfClass(typeof(Level)).Cast<Level>()
-                    .FirstOrDefault(l => Math.Abs(l.Elevation) < 1e-6);
-                var floor = cz == null ? null : level?.GetPlaneReference() ?? HorizontalPlane().GetReference();
                 var done = new HashSet<string>();
                 foreach (var arc in arcs)
                 {
-                    var outer = Math.Abs(arc.Radius - roFt) < Math.Abs(arc.Radius - riFt);
-                    var fp = outer ? ro : ri;
-                    // radius
+                    var isOuter = Math.Abs(arc.Radius - roFt) < Math.Abs(arc.Radius - riFt);
+                    var k = isOuter ? kOut : kIn;
                     var mid = arc.Evaluate(0.5, true);
                     var rd = _doc.FamilyCreate.NewRadialDimension(view, arc.Reference, mid + (mid - center).Normalize() * Ft(30));
-                    rd.FamilyLabel = fp;
-                    // ends: from the centre plane (x = +-r) and, for a ring on the origin, above it (z = axis)
+                    rd.FamilyLabel = isOuter ? ro : ri;
                     for (var i = 0; i < 2; i++)
                     {
                         var p = arc.GetEndPoint(i);
-                        var key = (outer ? "o" : "i") + (p.X > 0 ? "+" : "-");
+                        var u = (p.X - center.X) / arc.Radius;                                   // cos a
+                        var w = vertical ? (p.Y - center.Y) / arc.Radius : (p.Z - center.Z) / arc.Radius;   // sin a
+                        var key = (isOuter ? "o" : "i") + Math.Round(Math.Atan2(w, u) * 180 / Math.PI);
                         if (!done.Add(key)) continue;   // an end shared by two arcs is held once
                         var r = arc.GetEndPointReference(i);
-                        var refs = new ReferenceArray();
-                        refs.Append(_centerX.GetReference());
-                        refs.Append(r);
-                        var off = vertical ? new XYZ(0, Ft(outer ? 60 : 40), 0) : new XYZ(0, 0, Ft(outer ? 60 : 40));
-                        var line = Line.CreateBound(new XYZ(0, p.Y, p.Z) + off, new XYZ(p.X, p.Y, p.Z) + off);
-                        var dx = _doc.FamilyCreate.NewDimension(view, line, refs);
-                        dx.FamilyLabel = fp;
-                        if (floor == null) continue;
-                        var refz = new ReferenceArray();
-                        refz.Append(floor);
-                        refz.Append(r);
-                        var lz = Line.CreateBound(new XYZ(p.X + Math.Sign(p.X) * Ft(outer ? 60 : 40), 0, 0),
-                                                  new XYZ(p.X + Math.Sign(p.X) * Ft(outer ? 60 : 40), 0, p.Z));
-                        var dz = _doc.FamilyCreate.NewDimension(view, lz, refz);
-                        dz.FamilyLabel = cz;
+                        var step = Ft(isOuter ? 70 : 45);
+                        // across: from the centre plane
+                        var rx = new ReferenceArray();
+                        rx.Append(_centerX.GetReference());
+                        rx.Append(r);
+                        var offA = vertical ? new XYZ(0, Math.Sign(w) * step, 0) : new XYZ(0, 0, Math.Sign(w) * step);
+                        var dx = _doc.FamilyCreate.NewDimension(view, Line.CreateBound(new XYZ(0, p.Y, p.Z) + offA, p + offA), rx);
+                        dx.FamilyLabel = Derived($"({k}) * {N(Math.Abs(u))}", 'r');
+                        // up / along: from the axis plane
+                        var ry = new ReferenceArray();
+                        ry.Append(axis.GetReference());
+                        ry.Append(r);
+                        var offB = new XYZ(Math.Sign(u) * step, 0, 0);
+                        var foot = vertical ? new XYZ(p.X, center.Y, p.Z) : new XYZ(p.X, p.Y, center.Z);
+                        var dy = _doc.FamilyCreate.NewDimension(view, Line.CreateBound(foot + offB, p + offB), ry);
+                        dy.FamilyLabel = Derived($"({k}) * {N(Math.Abs(w))}", 'r');
                     }
                 }
                 _doc.Regenerate();
             }
 
-            ReferencePlane _floor;
+            readonly List<(string Half, Action Hold)> _holds = new List<(string, Action)>();
+            readonly Dictionary<string, ReferencePlane> _axes = new Dictionary<string, ReferencePlane>();
 
-            /// <summary>A horizontal reference plane at Z = 0 (when the template has no level there).</summary>
-            ReferencePlane HorizontalPlane()
+            /// <summary>A horizontal reference plane at the ring axis: held at cz above the origin when it follows the size.</summary>
+            ReferencePlane AxisPlane(FamilyParameter cz, double czFt)
             {
-                if (_floor != null) return _floor;
-                _floor = _doc.FamilyCreate.NewReferencePlane(new XYZ(-3, 0, 0), new XYZ(3, 0, 0), XYZ.BasisY, _front);
-                _floor.Name = "KH Origin";
+                var key = cz?.Definition.Name ?? N(Mm(czFt));
+                if (_axes.TryGetValue(key, out var rp)) return rp;
+                rp = _doc.FamilyCreate.NewReferencePlane(new XYZ(-3, 0, czFt), new XYZ(3, 0, czFt), XYZ.BasisY, _front);
+                rp.Name = "KH Axis " + _axes.Count;
                 _doc.Regenerate();
-                return _floor;
+                if (cz != null)
+                {
+                    var level = new FilteredElementCollector(_doc).OfClass(typeof(Level)).Cast<Level>()
+                        .FirstOrDefault(l => Math.Abs(l.Elevation) < 1e-6);
+                    var floor = level?.GetPlaneReference()
+                                ?? throw new CommandException("no level at Z = 0 to hold the ring axis");
+                    var refs = new ReferenceArray();
+                    refs.Append(floor);
+                    refs.Append(rp.GetReference());
+                    var x = -2.0 - 0.2 * _axes.Count;
+                    var dim = _doc.FamilyCreate.NewDimension(_front, Line.CreateBound(new XYZ(x, 0, 0), new XYZ(x, 0, czFt)), refs);
+                    _doc.Regenerate();
+                    dim.FamilyLabel = cz;
+                }
+                _axes[key] = rp;
+                return rp;
             }
 
             /// <summary>A round rod, vertical from z[0] to z[1].</summary>
