@@ -76,7 +76,7 @@ namespace KH.Revit.Supports
         public const string ReasonParam = "KH_Support_Reason";
 
         /// <summary>Bumped when every family needs rebuilding (new instance parameters).</summary>
-        const string BuildVersion = "r15";
+        const string BuildVersion = "r16";
 
         public static JObject Library() => Catalog.Read("support_families.json");
 
@@ -271,9 +271,8 @@ namespace KH.Revit.Supports
             readonly Dictionary<string, FamilyParameter> _derived = new Dictionary<string, FamilyParameter>();
             readonly Dictionary<string, ReferencePlane> _planes = new Dictionary<string, ReferencePlane>();
             readonly Dictionary<string, ElementId> _materials = new Dictionary<string, ElementId>();
-            readonly List<FamilyParameter> _visible = new List<FamilyParameter>();
             readonly Dictionary<string, FamilyParameter> _visibleBy = new Dictionary<string, FamilyParameter>();
-            List<double> _clampSizes;
+            bool _clamp;
             int _n;
 
             public Builder(Application app, JObject r, JObject lib, Dictionary<string, ExternalDefinition> shared, Result res,
@@ -438,38 +437,12 @@ namespace KH.Revit.Supports
                 if (_r["clamp"] is JObject clamp)
                 {
                     var source = (string)clamp["source"];
-                    // KH Clamp Size = the service OD itself (no rounding to a catalogue size); the drawn ring is the
-                    // next 5 mm step at or above it, over the range of the family's catalogue list
-                    var catalogue = ((JArray)_lib["clamp_lists"][(string)clamp["list"]]).Select(t => (double)t).ToList();
-                    _clampSizes = RingSteps(catalogue.Min(), catalogue.Max(), (double?)clamp["step"] ?? RingStepMm);
+                    // KH Clamp Size = the service OD itself; each clamp ring is one ring whose radii and centre are held
+                    // by labelled dimensions (no fixed rings per size)
+                    _clamp = true;
                     var fp = Shared("KH Clamp Size", true, GroupTypeId.Geometry);
                     Formula(fp, source);
-                    for (var i = 0; i < _clampSizes.Count; i++)
-                    {
-                        var v = _fm.AddParameter($"kh_ring_{i + 1:00}", GroupTypeId.Graphics, SpecTypeId.Boolean.YesNo, true);
-                        Formula(v, RingVisible(source, _clampSizes, i));
-                        _visible.Add(v);
-                    }
                 }
-            }
-
-            static string Mmv(double v) => N(v) + " mm";
-
-            /// <summary>Ring diameters in RingStepMm steps covering min..max (the drawn clamp: the first step at or above the OD).</summary>
-            internal static List<double> RingSteps(double min, double max, double step = RingStepMm)
-            {
-                var steps = new List<double>();
-                for (var d = Math.Max(step, Math.Ceiling(min / step) * step); d < max + step - 1e-9; d += step) steps.Add(d);
-                return steps;
-            }
-
-            internal const double RingStepMm = 5;
-
-            static string RingVisible(string source, IList<double> sizes, int i)
-            {
-                if (i == 0) return $"not({source} > {Mmv(sizes[0])})";
-                if (i == sizes.Count - 1) return $"{source} > {Mmv(sizes[i - 1])}";
-                return $"and({source} > {Mmv(sizes[i - 1])}, not({source} > {Mmv(sizes[i])}))";
             }
 
             /// <summary>Set a formula; if Revit refuses the ' mm' units in it, try plain numbers (the family is in mm).</summary>
@@ -712,58 +685,128 @@ namespace KH.Revit.Supports
                 return ca;
             }
 
-            /// <summary>One clamp per listed size, made visible by the size that fits.</summary>
+            /// <summary>
+            /// One clamp ring: outer and inner arcs drawn at the default size, then held by labelled dimensions in its
+            /// sketch: the radius of each arc (KH Clamp Size / 2 + gap (+ t)), each arc end from the centre plane
+            /// (left / right) and, for a ring that sits on the origin, each arc end above the origin (the axis rises
+            /// with the size). A ring centred on the origin keeps its centre.
+            /// </summary>
             void Ring(JObject part)
             {
-                if (_clampSizes == null) throw new CommandException("ring without clamp list");
-                var t = Ft((double)part["t"]);
-                var gap = Ft((double?)part["gap"] ?? 0);
+                if (!_clamp) throw new CommandException("ring without clamp");
+                var t = (double)part["t"];
+                var gap = (double?)part["gap"] ?? 0;
                 var vertical = (string)part["axis"] == "z";
                 var half = (string)part["part"] ?? "full";
                 var ext = vertical
                     ? ((JArray)part["z"]).Select(c => Coord((string)c, 'z')).ToArray()
                     : ((JArray)part["y"]).Select(c => Coord((string)c, 'z')).ToArray();   // along Y: start / end like Z
-                var z0 = Ft((double?)part["z0"] ?? 0);
-                for (var i = 0; i < _clampSizes.Count; i++)
+                var z0 = (double?)part["z0"] ?? 0;
+                var onOrigin = !vertical && (string)part["center"] != "origin";
+                var ri = Derived($"KH Clamp Size / 2 + {N(gap)} mm", 'r');
+                var ro = Derived($"KH Clamp Size / 2 + {N(gap + t)} mm", 'r');
+                var cz = onOrigin ? Derived($"KH Clamp Size / 2 + {N(z0)} mm", 'c') : null;
+                var riFt = Value(ri);
+                var roFt = Value(ro);
+                XYZ center, ax, ay;
+                SketchPlane sk;
+                if (vertical) { center = XYZ.Zero; ax = XYZ.BasisX; ay = XYZ.BasisY; sk = _skZ; }
+                else
                 {
-                    var d = Ft(_clampSizes[i]);
-                    var ri = d / 2 + gap;
-                    var ro = ri + t;
-                    XYZ center, ax, ay;
-                    SketchPlane sk;
-                    if (vertical) { center = XYZ.Zero; ax = XYZ.BasisX; ay = XYZ.BasisY; sk = _skZ; }
-                    else
-                    {
-                        // a clamp sits on its origin (bottom of the service), or is centred on it ("center": "origin")
-                        var cz = (string)part["center"] == "origin" ? z0 : d / 2 + z0;
-                        center = new XYZ(0, 0, cz); ax = XYZ.BasisX; ay = XYZ.BasisZ; sk = _skY;
-                    }
-                    var caa = new CurveArrArray();
-                    if (half == "full")
-                    {
-                        caa.Append(Loop(Circle(center, ro, ax, ay)));
-                        caa.Append(Loop(Circle(center, ri, ax, ay)));
-                    }
-                    else
-                    {
-                        // top: angles 0..pi; bottom: pi..2pi (ay is up)
-                        var a0 = half == "top" ? 0 : Math.PI;
-                        var outer = Arc.Create(center, ro, a0, a0 + Math.PI, ax, ay);
-                        var inner = Arc.Create(center, ri, a0, a0 + Math.PI, ax, ay);
-                        caa.Append(Loop(new Curve[]
-                        {
-                            outer,
-                            Line.CreateBound(outer.GetEndPoint(1), inner.GetEndPoint(1)),
-                            inner.CreateReversed(),
-                            Line.CreateBound(inner.GetEndPoint(0), outer.GetEndPoint(0)),
-                        }));
-                    }
-                    // the sketch plane normal is +Y for horizontal rings: the extrusion runs along +Y
-                    var e = _doc.FamilyCreate.NewExtrusion(true, caa, sk, Math.Max(ext[1].Ft - ext[0].Ft, Ft(1)));
-                    Extent(e, ext[0], ext[1]);
-                    Finish(e, part);
-                    _fm.AssociateElementParameterToFamilyParameter(e.get_Parameter(BuiltInParameter.IS_VISIBLE_PARAM), _visible[i]);
+                    center = new XYZ(0, 0, onOrigin ? Value(cz) : Ft(z0));
+                    ax = XYZ.BasisX; ay = XYZ.BasisZ; sk = _skY;
                 }
+                var caa = new CurveArrArray();
+                if (half == "full")
+                {
+                    caa.Append(Loop(Circle(center, roFt, ax, ay)));
+                    caa.Append(Loop(Circle(center, riFt, ax, ay)));
+                }
+                else
+                {
+                    // top: angles 0..pi; bottom: pi..2pi (ay is up)
+                    var a0 = half == "top" ? 0 : Math.PI;
+                    var outer = Arc.Create(center, roFt, a0, a0 + Math.PI, ax, ay);
+                    var inner = Arc.Create(center, riFt, a0, a0 + Math.PI, ax, ay);
+                    caa.Append(Loop(new Curve[]
+                    {
+                        outer,
+                        Line.CreateBound(outer.GetEndPoint(1), inner.GetEndPoint(1)),
+                        inner.CreateReversed(),
+                        Line.CreateBound(inner.GetEndPoint(0), outer.GetEndPoint(0)),
+                    }));
+                }
+                // the sketch plane normal is +Y for horizontal rings: the extrusion runs along +Y
+                var e = _doc.FamilyCreate.NewExtrusion(true, caa, sk, Math.Max(ext[1].Ft - ext[0].Ft, Ft(1)));
+                Extent(e, ext[0], ext[1]);
+                Finish(e, part);
+                _doc.Regenerate();
+                try { HoldRing(e, center, riFt, roFt, ri, ro, cz, vertical); }
+                catch (Exception ex)
+                {
+                    _res.Warnings.Add($"clamp ring ({half}) does not follow KH Clamp Size: {ex.Message}");
+                }
+            }
+
+            /// <summary>Labelled dimensions on the ring's sketch arcs: radius, ends from the centre plane, ends above the origin.</summary>
+            void HoldRing(Extrusion e, XYZ center, double riFt, double roFt, FamilyParameter ri, FamilyParameter ro,
+                          FamilyParameter cz, bool vertical)
+            {
+                var view = vertical ? _plan : _front;
+                var arcs = new List<Arc>();
+                foreach (CurveArray loop in e.Sketch.Profile)
+                    foreach (Curve c in loop)
+                        if (c is Arc arc) arcs.Add(arc);
+                if (arcs.Count == 0) throw new CommandException("no arcs in the ring sketch");
+                var level = new FilteredElementCollector(_doc).OfClass(typeof(Level)).Cast<Level>()
+                    .FirstOrDefault(l => Math.Abs(l.Elevation) < 1e-6);
+                var floor = cz == null ? null : level?.GetPlaneReference() ?? HorizontalPlane().GetReference();
+                var done = new HashSet<string>();
+                foreach (var arc in arcs)
+                {
+                    var outer = Math.Abs(arc.Radius - roFt) < Math.Abs(arc.Radius - riFt);
+                    var fp = outer ? ro : ri;
+                    // radius
+                    var mid = arc.Evaluate(0.5, true);
+                    var rd = _doc.FamilyCreate.NewRadialDimension(view, arc.Reference, mid + (mid - center).Normalize() * Ft(30));
+                    rd.FamilyLabel = fp;
+                    // ends: from the centre plane (x = +-r) and, for a ring on the origin, above it (z = axis)
+                    for (var i = 0; i < 2; i++)
+                    {
+                        var p = arc.GetEndPoint(i);
+                        var key = (outer ? "o" : "i") + (p.X > 0 ? "+" : "-");
+                        if (!done.Add(key)) continue;   // an end shared by two arcs is held once
+                        var r = arc.GetEndPointReference(i);
+                        var refs = new ReferenceArray();
+                        refs.Append(_centerX.GetReference());
+                        refs.Append(r);
+                        var off = vertical ? new XYZ(0, Ft(outer ? 60 : 40), 0) : new XYZ(0, 0, Ft(outer ? 60 : 40));
+                        var line = Line.CreateBound(new XYZ(0, p.Y, p.Z) + off, new XYZ(p.X, p.Y, p.Z) + off);
+                        var dx = _doc.FamilyCreate.NewDimension(view, line, refs);
+                        dx.FamilyLabel = fp;
+                        if (floor == null) continue;
+                        var refz = new ReferenceArray();
+                        refz.Append(floor);
+                        refz.Append(r);
+                        var lz = Line.CreateBound(new XYZ(p.X + Math.Sign(p.X) * Ft(outer ? 60 : 40), 0, 0),
+                                                  new XYZ(p.X + Math.Sign(p.X) * Ft(outer ? 60 : 40), 0, p.Z));
+                        var dz = _doc.FamilyCreate.NewDimension(view, lz, refz);
+                        dz.FamilyLabel = cz;
+                    }
+                }
+                _doc.Regenerate();
+            }
+
+            ReferencePlane _floor;
+
+            /// <summary>A horizontal reference plane at Z = 0 (when the template has no level there).</summary>
+            ReferencePlane HorizontalPlane()
+            {
+                if (_floor != null) return _floor;
+                _floor = _doc.FamilyCreate.NewReferencePlane(new XYZ(-3, 0, 0), new XYZ(3, 0, 0), XYZ.BasisY, _front);
+                _floor.Name = "KH Origin";
+                _doc.Regenerate();
+                return _floor;
             }
 
             /// <summary>A round rod, vertical from z[0] to z[1].</summary>
@@ -941,9 +984,7 @@ namespace KH.Revit.Supports
                     var fp = _fm.get_Parameter(p.Name);
                     if (fp == null) continue;
                     var def = (double)p.Value;
-                    var test = p.Name == "KH Service OD" && _clampSizes != null
-                        ? _clampSizes.FirstOrDefault(s => s > def * 1.6) is double big && big > 0 ? big : def * 1.6
-                        : def * 1.4;
+                    var test = p.Name == "KH Service OD" && _clamp ? def * 1.6 : def * 1.4;
                     var collector = new Collector();
                     using (var t = new Transaction(_doc, "flex " + p.Name))
                     {
