@@ -745,9 +745,8 @@ namespace KH.Revit.Supports
                 double Deg(double c, double sn) => Math.Atan2(sn, c) * 180 / Math.PI;
                 var angles = full
                     ? new[] { Deg(0.6, 0.8), Deg(-0.8, 0.6), Deg(0.28, -0.96) + 360, Deg(0.6, 0.8) + 360 }
-                    : half == "top"
-                        ? new[] { Deg(0.96, 0.28), Deg(0.6, 0.8), Deg(-0.96, 0.28) }
-                        : new[] { Deg(-0.96, -0.28) + 360, Deg(0.6, -0.8) + 360, Deg(0.96, -0.28) + 360 };
+                    // a half ring runs to 1 degree off the axis line, where the ears are (no gap at the bolts)
+                    : half == "top" ? new[] { 1.0, 70, 179 } : new[] { 181.0, 290, 359 };
                 Curve[] Arcs(double r) => angles.Zip(angles.Skip(1), (a0, a1) =>
                     (Curve)Arc.Create(center, r, a0 * Math.PI / 180, a1 * Math.PI / 180, ax, ay)).ToArray();
                 var outer = Arcs(roFt);
@@ -826,13 +825,13 @@ namespace KH.Revit.Supports
                 _doc.Regenerate();
             }
 
-            /// <summary>|cos| or |sin| of a ring end: one of the exact values the ends are placed at.</summary>
+            /// <summary>|cos| or |sin| of a ring end, written exactly enough for the sketch to solve.</summary>
             static string Exact(double v)
             {
                 var a = Math.Abs(v);
                 var exact = new[] { 0.28, 0.6, 0.8, 0.96 }.OrderBy(x => Math.Abs(x - a)).First();
-                if (Math.Abs(exact - a) > 1e-6) throw new CommandException($"ring end off its angle ({a})");
-                return N(exact);
+                // 10 decimals otherwise: the labelled distances must agree with the labelled radius
+                return Math.Abs(exact - a) < 1e-9 ? N(exact) : a.ToString("0.##########", CultureInfo.InvariantCulture);
             }
 
             readonly List<(string Half, Action Hold)> _holds = new List<(string, Action)>();
