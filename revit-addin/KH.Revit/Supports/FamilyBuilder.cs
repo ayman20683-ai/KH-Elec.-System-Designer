@@ -740,8 +740,14 @@ namespace KH.Revit.Supports
                 }
                 // arc ends (degrees): never on the centre line (sin or cos = 0), no arc of 180 degrees
                 var full = half == "full";
-                var angles = full ? new[] { 45.0, 165, 285, 405 }
-                    : half == "top" ? new[] { 3.0, 70, 177 } : new[] { 183.0, 250, 357 };
+                // ends where cos and sin are exact short decimals (3-4-5 and 7-24-25 triangles), so the labelled
+                // distances r x |cos| and r x |sin| agree exactly with the labelled radius at every size
+                double Deg(double c, double sn) => Math.Atan2(sn, c) * 180 / Math.PI;
+                var angles = full
+                    ? new[] { Deg(0.6, 0.8), Deg(-0.8, 0.6), Deg(0.28, -0.96) + 360, Deg(0.6, 0.8) + 360 }
+                    : half == "top"
+                        ? new[] { Deg(0.96, 0.28), Deg(0.6, 0.8), Deg(-0.96, 0.28) }
+                        : new[] { Deg(-0.96, -0.28) + 360, Deg(0.6, -0.8) + 360, Deg(0.96, -0.28) + 360 };
                 Curve[] Arcs(double r) => angles.Zip(angles.Skip(1), (a0, a1) =>
                     (Curve)Arc.Create(center, r, a0 * Math.PI / 180, a1 * Math.PI / 180, ax, ay)).ToArray();
                 var outer = Arcs(roFt);
@@ -806,7 +812,7 @@ namespace KH.Revit.Supports
                         rx.Append(r);
                         var offA = vertical ? new XYZ(0, Math.Sign(w) * step, 0) : new XYZ(0, 0, Math.Sign(w) * step);
                         var dx = _doc.FamilyCreate.NewDimension(view, Line.CreateBound(new XYZ(0, p.Y, p.Z) + offA, p + offA), rx);
-                        dx.FamilyLabel = Derived($"({k}) * {N(Math.Abs(u))}", 'r');
+                        dx.FamilyLabel = Derived($"({k}) * {Exact(u)}", 'r');
                         // up / along: from the axis plane
                         var ry = new ReferenceArray();
                         ry.Append(axis.GetReference());
@@ -814,10 +820,19 @@ namespace KH.Revit.Supports
                         var offB = new XYZ(Math.Sign(u) * step, 0, 0);
                         var foot = vertical ? new XYZ(p.X, center.Y, p.Z) : new XYZ(p.X, p.Y, center.Z);
                         var dy = _doc.FamilyCreate.NewDimension(view, Line.CreateBound(foot + offB, p + offB), ry);
-                        dy.FamilyLabel = Derived($"({k}) * {N(Math.Abs(w))}", 'r');
+                        dy.FamilyLabel = Derived($"({k}) * {Exact(w)}", 'r');
                     }
                 }
                 _doc.Regenerate();
+            }
+
+            /// <summary>|cos| or |sin| of a ring end: one of the exact values the ends are placed at.</summary>
+            static string Exact(double v)
+            {
+                var a = Math.Abs(v);
+                var exact = new[] { 0.28, 0.6, 0.8, 0.96 }.OrderBy(x => Math.Abs(x - a)).First();
+                if (Math.Abs(exact - a) > 1e-6) throw new CommandException($"ring end off its angle ({a})");
+                return N(exact);
             }
 
             readonly List<(string Half, Action Hold)> _holds = new List<(string, Action)>();
@@ -1044,6 +1059,9 @@ namespace KH.Revit.Supports
                         _res.Warnings.Add($"{p.Name} = {N(test)} mm: " + string.Join("; ", collector.Errors.Distinct().Take(2)));
                     using (var t = new Transaction(_doc, "back to default"))
                     {
+                        var back = t.GetFailureHandlingOptions();
+                        back.SetFailuresPreprocessor(new Collector());
+                        t.SetFailureHandlingOptions(back);
                         t.Start();
                         _fm.Set(fp, Ft(def));
                         t.Commit();
