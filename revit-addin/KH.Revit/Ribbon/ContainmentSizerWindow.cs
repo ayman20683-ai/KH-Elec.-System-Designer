@@ -11,6 +11,7 @@ using System.Windows.Data;
 using System.Windows.Media;
 using KH.Revit.Commands;
 using KH.Revit.Sizing;
+using KH.Revit.Ui;
 
 namespace KH.Revit.Ribbon
 {
@@ -67,13 +68,14 @@ namespace KH.Revit.Ribbon
         readonly ComboBox _method = Combo("fill_ratio", "single_layer");
         readonly TextBox _fill = new TextBox { Text = "40", Width = 50 };
         readonly TextBox _spare = new TextBox { Text = "25", Width = 50 };
-        readonly TextBlock _result = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 14, Margin = new Thickness(0, 8, 0, 8) };
-        readonly Button _apply;
+        readonly TextBlock _result = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.5, Margin = new Thickness(0, 4, 0, 0) };
+        readonly TextBlock _size = new TextBlock { Text = "–", FontSize = 22, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap };
+        Button _apply;
         readonly List<UIElement> _trayOnly = new List<UIElement>();
         readonly List<UIElement> _notConduit = new List<UIElement>();
         const string Any = "All";
         readonly ComboBox _fCatalog = FilterCombo(), _fGroup = FilterCombo(), _fCores = FilterCombo(), _fSize = FilterCombo();
-        readonly TextBlock _fCount = new TextBlock { VerticalAlignment = VerticalAlignment.Bottom, Foreground = Brushes.Gray, Margin = new Thickness(10, 0, 0, 4) };
+        readonly TextBlock _fCount = new TextBlock { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(10, 0, 0, 6) };
         // The pick list of every code cell: the catalog codes that pass the filters.
         readonly ListCollectionView _codes = new ListCollectionView(Catalog.Codes.ToList());
         SizeResult _last;
@@ -95,83 +97,77 @@ namespace KH.Revit.Ribbon
             _method.SelectedItem = _defaults.TrayMethod;
             _fill.Text = Pct(system == Systems.Trunking ? _defaults.TrunkingFill : _defaults.TrayFill);
             _spare.Text = Pct(system == Systems.Trunking ? _defaults.TrunkingSpare : _defaults.TraySpare);
-            Title = "KH Containment Sizer";
+            Title = "KH BIM Tools · Containment Sizer";
             _system = system == Systems.Conduit ? Combo(Systems.Conduit) : Combo(Systems.Tray, Systems.Trunking);
             _system.SelectedItem = system;
             _system.IsEnabled = system != Systems.Conduit;
-            Width = 820;
-            Height = 640;
+            Width = 1120;
+            Height = 720;
+            MinWidth = 900;
+            MinHeight = 560;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            FontFamily = new FontFamily("Segoe UI");
+            KhTheme.Apply(this, "sizer");
 
-            var root = new DockPanel { Margin = new Thickness(12) };
+            var dock = new DockPanel();
+            var selection = count + (system == Systems.Conduit ? " conduit(s)" : " cable tray(s)") + " selected" +
+                            (string.IsNullOrEmpty(currentSizes) ? "" : " · now " + currentSizes);
+            var header = KhTheme.Header(this, "sizer", "Containment Sizer", project, selection, ShowHelp);
+            DockPanel.SetDock(header, Dock.Top);
+            dock.Children.Add(header);
 
-            // Header
-            var header = new StackPanel();
-            header.Children.Add(new TextBlock
-            {
- Text = count + (system == Systems.Conduit ? " conduit(s)" : " cable tray(s)") + " selected" + (string.IsNullOrEmpty(currentSizes) ? "" : "   (now: " + currentSizes + ")"),
-                FontWeight = FontWeights.Bold,
-            });
+            // footer: grid buttons on the left, Calculate / Apply / Close on the right
+            var left = new StackPanel { Orientation = Orientation.Horizontal };
+            left.Children.Add(MakeButton("+ Add cable", (s, e) => _rows.Add(new CableRow())));
+            left.Children.Add(MakeButton("− Remove last", (s, e) => { if (_rows.Count > 0) _rows.RemoveAt(_rows.Count - 1); }));
+            var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var close = MakeButton("Close", (s, e) => DialogResult = false);
+            close.Margin = new Thickness(0, 0, 18, 0);
+            right.Children.Add(close);
+            var calc = KhTheme.Btn("Calculate", "KH.Outline");
+            calc.Click += (s, e) => Calculate();
+            right.Children.Add(calc);
+            _apply = KhTheme.Btn("Apply to " + count + " element(s)", "KH.Primary");
+            _apply.Click += (s, e) => { if (Calculate()) DialogResult = true; };
+            _apply.IsEnabled = count > 0;
+            _apply.IsDefault = true;
+            _apply.Margin = new Thickness(0);
+            right.Children.Add(_apply);
+            var bar = new DockPanel();
+            DockPanel.SetDock(right, Dock.Right);
+            bar.Children.Add(right);
+            bar.Children.Add(left);
+            var footer = new Border { Child = bar, Padding = new Thickness(16, 10, 16, 10), BorderThickness = new Thickness(0, 1, 0, 0) };
+            footer.SetResourceReference(Border.BackgroundProperty, KhTheme.Panel);
+            footer.SetResourceReference(Border.BorderBrushProperty, KhTheme.Line);
+            DockPanel.SetDock(footer, Dock.Bottom);
+            dock.Children.Add(footer);
+
+            var body = new Grid { Margin = new Thickness(16, 12, 16, 12) };
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(320) });
+
+            // left: catalogue filters and the cables
+            var main = new DockPanel();
+            var filterCard = KhTheme.Card("Cable catalogue", BuildFilters());
+            DockPanel.SetDock(filterCard, Dock.Top);
+            main.Children.Add(filterCard);
             if (Catalog.Source == "sample")
-                header.Children.Add(new TextBlock
+            {
+                var warn = new TextBlock
                 {
                     Text = "Sample catalog: OD values are approximate. Put the official catalog (cables.json) in " + Catalog.UserDataFolder,
-                    Foreground = Brushes.DarkOrange, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
-                });
-            DockPanel.SetDock(header, Dock.Top);
-            root.Children.Add(header);
-
-            // Filters for the cable code lists (the catalog has thousands of cables)
-            var filters = BuildFilters();
-            DockPanel.SetDock(filters, Dock.Top);
-            root.Children.Add(filters);
-
-            // Bottom: options, result, buttons
-            var bottom = new StackPanel();
-            DockPanel.SetDock(bottom, Dock.Bottom);
-
-            var gridButtons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 6) };
-            gridButtons.Children.Add(MakeButton("+ Add cable", (s, e) => _rows.Add(new CableRow())));
-            gridButtons.Children.Add(MakeButton("− Remove last", (s, e) => { if (_rows.Count > 0) _rows.RemoveAt(_rows.Count - 1); }));
-            bottom.Children.Add(gridButtons);
-
-            var options = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
-            options.Children.Add(MakeLabel("System")); options.Children.Add(_system);
-            AddOption(options, "Formation", _formation, _trayOnly);
-            AddOption(options, "Method", _method, _trayOnly);
-            AddOption(options, "Fill limit %", _fill, _notConduit);
-            AddOption(options, "Spare %", _spare, _notConduit);
-            bottom.Children.Add(options);
-            var conduitNote = new TextBlock
-            {
-                Text = "Conduit fill: 53% for 1 cable, 31% for 2, 40% for 3 or more.",
-                Foreground = Brushes.Gray, Margin = new Thickness(0, 4, 0, 0),
-            };
-            bottom.Children.Add(conduitNote);
-            _system.SelectionChanged += (s, e) => OnSystemChanged(conduitNote);
-            OnSystemChanged(conduitNote);
-
-            bottom.Children.Add(_result);
-
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            buttons.Children.Add(MakeButton("Calculate", (s, e) => Calculate()));
-            _apply = MakeButton("Apply to " + count + " element(s)", (s, e) => { if (Calculate()) DialogResult = true; });
-            _apply.IsEnabled = count > 0;
-            _apply.FontWeight = FontWeights.Bold;
-            buttons.Children.Add(_apply);
-            buttons.Children.Add(MakeButton("Close", (s, e) => DialogResult = false));
-            bottom.Children.Add(buttons);
-            root.Children.Add(bottom);
-
-            // Cables grid
+                    TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10),
+                };
+                warn.SetResourceReference(TextBlock.ForegroundProperty, KhTheme.Amber);
+                DockPanel.SetDock(warn, Dock.Top);
+                main.Children.Add(warn);
+            }
             var grid = new DataGrid
             {
                 ItemsSource = _rows,
                 AutoGenerateColumns = false,
                 CanUserAddRows = false,
-                HeadersVisibility = DataGridHeadersVisibility.Column,
-                Margin = new Thickness(0, 8, 0, 0),
             };
             grid.Columns.Add(TemplateColumn("Cable code (catalog)", "Code", _codes, width: 3));
             grid.Columns.Add(new DataGridTextColumn
@@ -183,9 +179,33 @@ namespace KH.Revit.Ribbon
             });
             grid.Columns.Add(TemplateColumn("or own OD mm", "OdMm", null, width: 1.2));
             grid.Columns.Add(TemplateColumn("Qty", "Qty", null, width: 1));
-            root.Children.Add(grid);
+            main.Children.Add(KhTheme.Card("Cables", grid, new Thickness(0)));
+            body.Children.Add(main);
 
-            Content = root;
+            // right: options and the result
+            var side = new StackPanel();
+            var options = new StackPanel();
+            options.Children.Add(Field("System", _system));
+            AddOption(options, "Formation", _formation, _trayOnly);
+            AddOption(options, "Method", _method, _trayOnly);
+            AddOption(options, "Fill limit %", _fill, _notConduit);
+            AddOption(options, "Spare %", _spare, _notConduit);
+            var conduitNote = KhTheme.MutedText("Conduit fill: 53% for 1 cable, 31% for 2, 40% for 3 or more.");
+            conduitNote.Margin = new Thickness(0, 6, 0, 0);
+            options.Children.Add(conduitNote);
+            side.Children.Add(KhTheme.Card("Options", options));
+            _system.SelectionChanged += (s, e) => OnSystemChanged(conduitNote);
+            OnSystemChanged(conduitNote);
+            var result = new StackPanel();
+            _size.SetResourceReference(TextBlock.ForegroundProperty, KhTheme.Accent);
+            result.Children.Add(_size);
+            result.Children.Add(_result);
+            side.Children.Add(KhTheme.Card("Result", result));
+            Grid.SetColumn(side, 2);
+            body.Children.Add(side);
+            dock.Children.Add(body);
+            Content = dock;
+            _result.Text = "Add the cables, then Calculate.";
 
             try
             {
@@ -213,16 +233,17 @@ namespace KH.Revit.Ribbon
                     case Systems.Trunking: _last = ContainmentSizer.SizeTrunking(Entries, FillLimit / 100, Spare / 100); break;
                     default: _last = ContainmentSizer.SizeTray(Entries, Formation, Method, FillLimit / 100, Spare / 100); break;
                 }
-                _result.Foreground = Brushes.DarkGreen;
-                _result.Text = "Recommended " + SelectedSystem + ": " + _last.Summary +
-                               "\n" + _last.CableCount + " cables, total area " + _last.TotalCableAreaMm2 + " mm², largest OD " + _last.MaxOdMm + " mm" +
+                _result.SetResourceReference(TextBlock.ForegroundProperty, KhTheme.Text);
+                _size.Text = _last.Summary;
+                _result.Text = "Recommended " + SelectedSystem + ".\n" + _last.CableCount + " cables, total area " + _last.TotalCableAreaMm2 + " mm², largest OD " + _last.MaxOdMm + " mm" +
                                (_last.Method == "fill_ratio" || _last.System == Systems.Trunking ? ", spare " + _last.SparePct + "%" : "");
                 return true;
             }
             catch (CommandException ex)
             {
                 _last = null;
-                _result.Foreground = Brushes.Firebrick;
+                _size.Text = "–";
+                _result.SetResourceReference(TextBlock.ForegroundProperty, KhTheme.Red);
                 _result.Text = ex.Message;
                 return false;
             }
@@ -260,7 +281,8 @@ namespace KH.Revit.Ribbon
             Fill(_fCores, cables.Select(c => c.Cores).Where(n => n > 0).Distinct().OrderBy(n => n).Select(n => n.ToString(CultureInfo.InvariantCulture)));
             Fill(_fSize, cables.Select(c => c.SizeMm2).Where(x => x > 0).Distinct().OrderBy(x => x).Select(Mm2));
 
-            var panel = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+            var panel = new WrapPanel();
+            _fCount.SetResourceReference(TextBlock.ForegroundProperty, KhTheme.Muted);
             panel.Children.Add(Labelled("Catalog", _fCatalog, 150));
             panel.Children.Add(Labelled("Type (LV / MV / ELV / FIRE)", _fGroup, 150));
             panel.Children.Add(Labelled("No. of cores", _fCores, 90));
@@ -270,7 +292,7 @@ namespace KH.Revit.Ribbon
                 foreach (var f in new[] { _fCatalog, _fGroup, _fCores, _fSize }) f.SelectedIndex = 0;
             });
             clear.VerticalAlignment = VerticalAlignment.Bottom;
-            clear.Margin = new Thickness(10, 0, 0, 0);
+            clear.Margin = new Thickness(0, 0, 0, 4);
             panel.Children.Add(clear);
             panel.Children.Add(_fCount);
 
@@ -315,8 +337,10 @@ namespace KH.Revit.Ribbon
         static UIElement Labelled(string label, ComboBox combo, double width)
         {
             combo.Width = width;
-            var panel = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
-            panel.Children.Add(new TextBlock { Text = label, Foreground = Brushes.DimGray, Margin = new Thickness(0, 0, 0, 2) });
+            var panel = new StackPanel { Margin = new Thickness(0, 0, 10, 4) };
+            var l = KhTheme.MutedText(label);
+            l.Margin = new Thickness(0, 0, 0, 3);
+            panel.Children.Add(l);
             panel.Children.Add(combo);
             return panel;
         }
@@ -347,12 +371,29 @@ namespace KH.Revit.Ribbon
 
         static void AddOption(Panel panel, string label, UIElement control, List<UIElement> group)
         {
-            var l = MakeLabel(label);
-            panel.Children.Add(l);
-            panel.Children.Add(control);
-            group.Add(l);
-            group.Add(control);
+            var row = Field(label, control);
+            panel.Children.Add(row);
+            group.Add(row);
         }
+
+        /// <summary>A label above its control.</summary>
+        static UIElement Field(string label, UIElement control)
+        {
+            var p = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+            var l = KhTheme.MutedText(label);
+            l.Margin = new Thickness(0, 0, 0, 3);
+            p.Children.Add(l);
+            if (control is FrameworkElement fe) { fe.Width = double.NaN; fe.HorizontalAlignment = HorizontalAlignment.Stretch; }
+            p.Children.Add(control);
+            return p;
+        }
+
+        void ShowHelp() => MessageBox.Show(this,
+            "1. Filter the catalogue (catalog, type, cores, size), then pick a cable code in each row, or type your own OD.\n" +
+            "2. Set the quantity of each cable.\n" +
+            "3. Options: tray formation and method, fill limit and spare (trays and trunking); conduits follow the NEC fill.\n" +
+            "4. Calculate shows the recommended size; Apply writes it to the selected elements.",
+            "KH Containment Sizer - Help", MessageBoxButton.OK, MessageBoxImage.Information);
 
         /// <param name="items">pick list for an editable combo; null = plain text box</param>
         static DataGridTemplateColumn TemplateColumn(string header, string path, System.Collections.IEnumerable items, double width)
@@ -390,12 +431,9 @@ namespace KH.Revit.Ribbon
             return c;
         }
 
-        static TextBlock MakeLabel(string text) =>
-            new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 4, 0) };
-
         static Button MakeButton(string text, RoutedEventHandler onClick)
         {
-            var b = new Button { Content = text, Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(4, 0, 0, 0) };
+            var b = KhTheme.Btn(text);
             b.Click += onClick;
             return b;
         }

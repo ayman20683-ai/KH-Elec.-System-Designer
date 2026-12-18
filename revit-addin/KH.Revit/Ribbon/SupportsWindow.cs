@@ -17,8 +17,8 @@ namespace KH.Revit.Ribbon
         const string SimpleWall = "KH simple wall bracket (Generic Model, no family needed)";
         readonly Autodesk.Revit.UI.UIApplication _uiapp;
         readonly string _project;
-        readonly RadioButton _scopeSel, _scopeView, _scopeAll;
-        readonly Dictionary<string, CheckBox> _systems = new Dictionary<string, CheckBox>();
+        RadioButton _scopeSel, _scopeView, _scopeAll;
+        readonly Dictionary<string, System.Windows.Controls.Primitives.ToggleButton> _systems = new Dictionary<string, System.Windows.Controls.Primitives.ToggleButton>();
         readonly Dictionary<string, ObservableCollection<SupportRule>> _rules = new Dictionary<string, ObservableCollection<SupportRule>>();
         readonly Dictionary<string, ComboBox> _families = new Dictionary<string, ComboBox>();
         readonly Func<List<(string Label, string Value, string Mount)>> _options;
@@ -43,8 +43,8 @@ namespace KH.Revit.Ribbon
             ("conduit_riser_slab", "Conduit riser at a slab"), ("conduit_riser_wall", "Conduit riser on a wall"),
         };
         readonly CheckBox _wall = new CheckBox { Content = "Wall bracket (not a hanger) when a wall is within", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
-        readonly TextBox _wallGap = new TextBox { Text = "0.3", Width = 50 };
-        readonly ComboBox _mount = new ComboBox { Width = 430 };
+        readonly TextBox _wallGap = new TextBox { Text = "0.3", Width = 54, Margin = new Thickness(6, 0, 6, 0) };
+        readonly ComboBox _mount = new ComboBox { Margin = new Thickness(0, 0, 0, 6) };
         static readonly (string Value, string Label)[] Mounts =
         {
             ("auto", "Auto: wall bracket beside a wall, floor stand where the floor is closer, else hanger (default)"),
@@ -52,140 +52,363 @@ namespace KH.Revit.Ribbon
             ("wall", "Always wall brackets (nearest wall within 3 m; hanger where there is none)"),
             ("floor", "Always on the floor / roof below (stands and frames; hanger where there is no floor)"),
         };
-        readonly CheckBox _group = new CheckBox { Content = "Pipes side by side at the same level (gap ≤ 300 mm): one shared trapeze, a clamp per pipe", IsChecked = true };
-        readonly CheckBox _risers = new CheckBox { Content = "Vertical runs (risers): a support on every slab they pass through, wall brackets between floors", IsChecked = true };
-        readonly CheckBox _braces = new CheckBox { Content = "Draw sway braces (R-09); off: the braces are only listed in the report and the quantities", IsChecked = false };
-        readonly CheckBox _stack = new CheckBox { Content = "Trays / ducts stacked above each other: one multi-tier support (common rods, a channel per tier)", IsChecked = true };
-        readonly TextBox _widthParam = new TextBox { Text = "Width", Width = 120 };
-        readonly TextBox _rodParam = new TextBox { Text = "Rod Length", Width = 120 };
+        readonly CheckBox _group = new CheckBox { Content = "Pipes side by side (gap ≤ 300 mm): one shared trapeze, a clamp per pipe", IsChecked = true };
+        readonly CheckBox _risers = new CheckBox { Content = "Risers: a support on every slab, wall brackets between floors", IsChecked = true };
+        readonly CheckBox _braces = new CheckBox { Content = "Draw sway braces (R-09) - off: listed in the report and quantities only", IsChecked = false };
+        readonly CheckBox _stack = new CheckBox { Content = "Stacked trays / ducts: one multi-tier support (a channel per tier)", IsChecked = true };
+        readonly TextBox _widthParam = new TextBox { Text = "Width", Width = 130 };
+        readonly TextBox _rodParam = new TextBox { Text = "Rod Length", Width = 130 };
         readonly CheckBox _links = new CheckBox { Content = "Look for slabs, beams and walls in linked models too", IsChecked = true };
-        readonly CheckBox _allowUnassigned = new CheckBox { Content = "Place even where no catalogue product fits (KH_Product left empty; the report still lists them)", IsChecked = false };
+        readonly CheckBox _allowUnassigned = new CheckBox { Content = "Place even where no catalogue product fits (KH_Product left empty)", IsChecked = false };
         readonly CheckBox _replace = new CheckBox { Content = "Replace the KH supports already on these runs", IsChecked = true };
-        readonly TextBox _maxRod = new TextBox { Text = "6", Width = 50 };
-        readonly TextBlock _result = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8), FontSize = 13 };
-        readonly TabControl _tabs = new TabControl { Height = 190 };
+        readonly TextBox _maxRod = new TextBox { Text = "6", Width = 54, Margin = new Thickness(6, 0, 6, 0) };
+        readonly TextBlock _result = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.5 };
+        readonly TabControl _ruleTabs = new TabControl();
+        readonly ObservableCollection<IssueRow> _issues = new ObservableCollection<IssueRow>();
+        readonly System.Windows.Data.ListCollectionView _issueView;
+        readonly ComboBox _ruleFilter = new ComboBox { Width = 120, Margin = new Thickness(0, 0, 8, 0) };
+        readonly TextBox _search = new TextBox { Width = 180 };
+        readonly Dictionary<string, TextBlock> _stats = new Dictionary<string, TextBlock>();
 
         public JObject Args { get; private set; }
+
+        /// <summary>One line of the R-14 report on the right.</summary>
+        public sealed class IssueRow
+        {
+            public string Severity { get; set; }
+            public string Rule { get; set; }
+            public string Ids { get; set; }
+            public string Message { get; set; }
+        }
+
+        static readonly (string Title, string[] Keys)[] FamilyGroups =
+        {
+            ("Hung from the slab", new[] { "tray", "duct", "duct_round", "pipe", "pipe_large", "pipe_insulated", "conduit", "conduit_soffit" }),
+            ("By a wall", new[] { "tray_wall", "duct_wall", "pipe_wall", "pipe_wall_small", "conduit_wall" }),
+            ("Groups side by side", new[] { "conduit_group", "conduit_clamp", "pipe_group", "pipe_clamp", "pipe_clamp_insulated", "mixed_trapeze" }),
+            ("On the floor", new[] { "tray_floor", "duct_floor", "duct_round_floor", "pipe_floor", "conduit_floor", "pipe_floor_group", "mixed_floor" }),
+            ("Stacked (multi-tier)", new[] { "tray_stack", "stack", "floor_stack" }),
+            ("Risers", new[] { "tray_riser_slab", "tray_riser_wall", "duct_riser_slab", "duct_riser_wall", "duct_round_riser_slab", "duct_round_riser_wall",
+                               "pipe_riser_slab", "pipe_riser_wall", "conduit_riser_slab", "conduit_riser_wall" }),
+            ("Sway bracing (R-09)", new[] { "brace_lateral", "brace_longitudinal" }),
+        };
 
         public SupportsWindow(Autodesk.Revit.UI.UIApplication uiapp, string project, int selected, Func<List<(string Label, string Value, string Mount)>> options)
         {
             _options = options;
             _uiapp = uiapp;
             _project = project;
-            Title = "KH MEP Supports";
-            Width = 820;
-            SizeToContent = SizeToContent.Height;
+            Title = "KH BIM Tools · MEP Supports";
+            Width = 1260;
+            Height = 820;
+            MinWidth = 1000;
+            MinHeight = 600;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            FontFamily = new FontFamily("Segoe UI");
+            KH.Revit.Ui.KhTheme.Apply(this, "supports");
+            _issueView = new System.Windows.Data.ListCollectionView(_issues);
 
-            var root = new StackPanel { Margin = new Thickness(14) };
+            var dock = new DockPanel();
+            var header = KH.Revit.Ui.KhTheme.Header(this, "supports", "MEP Supports", project, SupportRules.Config().RuleVersion, ShowHelp);
+            DockPanel.SetDock(header, Dock.Top);
+            dock.Children.Add(header);
+            var footer = Footer();
+            DockPanel.SetDock(footer, Dock.Bottom);
+            dock.Children.Add(footer);
 
-            // runs
-            _scopeSel = new RadioButton { Content = $"Selected runs ({selected})", IsEnabled = selected > 0, IsChecked = selected > 0, Margin = new Thickness(0, 0, 16, 0) };
-            _scopeView = new RadioButton { Content = "Everything in the active view", IsChecked = selected == 0, Margin = new Thickness(0, 0, 16, 0) };
+            var body = new Grid { Margin = new Thickness(16, 12, 16, 12) };
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(480) });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var tabs = new TabControl();
+            tabs.Items.Add(new TabItem { Header = "Scope", Content = Scroll(ScopeTab(selected)) });
+            tabs.Items.Add(new TabItem { Header = "Rules", Content = Scroll(RulesTab()) });
+            tabs.Items.Add(new TabItem { Header = "Families", Content = Scroll(FamiliesTab()) });
+            tabs.Items.Add(new TabItem { Header = "Options", Content = Scroll(OptionsTab()) });
+            body.Children.Add(tabs);
+            var right = ResultsPanel();
+            Grid.SetColumn(right, 2);
+            body.Children.Add(right);
+            dock.Children.Add(body);
+            Content = dock;
+            FillFamilies();
+            _result.Text = "Choose the runs and options on the left, then Preview. The report and the counts show here.";
+        }
+
+        static ScrollViewer Scroll(UIElement content) =>
+            new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 4, 0) };
+
+        static StackPanel Stack(params UIElement[] items)
+        {
+            var p = new StackPanel();
+            foreach (var i in items) p.Children.Add(i);
+            return p;
+        }
+
+        static TextBlock Label(string text) => new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center };
+
+        // ------------------------------------------------------------ tabs
+
+        UIElement ScopeTab(int selected)
+        {
+            _scopeSel = new RadioButton { Content = $"Selected runs ({selected})", IsEnabled = selected > 0, IsChecked = selected > 0 };
+            _scopeView = new RadioButton { Content = "Everything in the active view", IsChecked = selected == 0 };
             _scopeAll = new RadioButton { Content = "Whole model" };
-            root.Children.Add(Heading("Runs"));
-            root.Children.Add(Row(_scopeSel, _scopeView, _scopeAll));
-            var systems = new[] { ("duct", "Ducts"), ("pipe", "Pipes"), ("tray", "Cable trays"), ("conduit", "Conduits") };
-            var sysRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
-            foreach (var (key, label) in systems)
+            var chips = new WrapPanel();
+            foreach (var (key, label) in Systems)
             {
-                var cb = new CheckBox { Content = label, IsChecked = true, Margin = new Thickness(0, 0, 16, 0) };
-                _systems[key] = cb;
-                sysRow.Children.Add(cb);
+                var t = new System.Windows.Controls.Primitives.ToggleButton { Content = label, IsChecked = true, Style = TryFindResource("KH.Chip") as Style };
+                _systems[key] = t;
+                chips.Children.Add(t);
             }
-            root.Children.Add(sysRow);
+            return Stack(
+                KH.Revit.Ui.KhTheme.Card("Runs", Stack(_scopeSel, _scopeView, _scopeAll)),
+                KH.Revit.Ui.KhTheme.Card("Systems", Stack(chips, Muted("Untick a system to leave its runs out.", 4))),
+                KH.Revit.Ui.KhTheme.Card("Support type", Stack(_mount, Row(_wall, _wallGap, Label("m from the side of the run")))));
+        }
 
-            // rules
-            root.Children.Add(Heading("Maximum spacing (per system and size)"));
-            var all = SupportRules.For(project);
-            foreach (var (key, label) in systems)
+        UIElement RulesTab()
+        {
+            var all = SupportRules.For(_project);
+            foreach (var (key, label) in Systems)
             {
                 _rules[key] = new ObservableCollection<SupportRule>(all[key]);
-                _tabs.Items.Add(new TabItem { Header = label, Content = RulesGrid(_rules[key]) });
+                _ruleTabs.Items.Add(new TabItem { Header = label, Content = RulesGrid(_rules[key]) });
             }
-            root.Children.Add(_tabs);
-            var save = new Button { Content = "Save for this project", Padding = new Thickness(8, 2, 8, 2) };
-            var saveAll = new Button { Content = "Save as my default", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(6, 0, 0, 0) };
-            var reset = new Button { Content = "Back to standard", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(6, 0, 0, 0) };
+            _ruleTabs.Height = 300;
+            var save = KH.Revit.Ui.KhTheme.Btn("Save for this project", "KH.Outline");
+            var saveAll = KH.Revit.Ui.KhTheme.Btn("Save as my default");
+            var reset = KH.Revit.Ui.KhTheme.Btn("Back to standard");
             save.Click += (s, e) => SaveRules(_project);
             saveAll.Click += (s, e) => SaveRules(null);
             reset.Click += (s, e) => ResetRules();
-            root.Children.Add(Row(save, saveAll, reset));
-            root.Children.Add(new TextBlock
-            {
-                Text = "Size = nominal diameter (pipes, conduits, round ducts) or width (rectangular ducts, trays). The first matching row is used; " +
-                       "'Match' limits a row to types whose name contains it (e.g. PVC). Conduits: NEC 2017; trays, ducts and pipes: project defaults, set yours.",
-                TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray, FontSize = 11, Margin = new Thickness(0, 4, 0, 0),
-            });
+            return Stack(KH.Revit.Ui.KhTheme.Card("Maximum spacing (per system and size)", Stack(
+                _ruleTabs, Row(save, saveAll, reset),
+                Muted("Size = nominal diameter (pipes, conduits, round ducts) or width (rectangular ducts, trays). The first matching row is used; " +
+                      "'Match' limits a row to types whose name contains it (e.g. PVC). Conduits: NEC 2017; trays, ducts and pipes: project defaults, set yours.", 8))));
+        }
 
-            // support type
-            root.Children.Add(Heading("Support family per system"));
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            foreach (var (key, label) in FamilyRows)
-            {
-                grid.RowDefinitions.Add(new RowDefinition());
-                var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
-                var combo = new ComboBox { Margin = new Thickness(0, 2, 0, 2) };
-                Grid.SetRow(text, grid.RowDefinitions.Count - 1);
-                Grid.SetRow(combo, grid.RowDefinitions.Count - 1);
-                Grid.SetColumn(combo, 1);
-                grid.Children.Add(text);
-                grid.Children.Add(combo);
-                _families[key] = combo;
-            }
-            root.Children.Add(grid);
-            FillFamilies();
-            var create = new Button { Content = "Create KH support families…", Padding = new Thickness(8, 2, 8, 2) };
+        UIElement FamiliesTab()
+        {
+            var create = KH.Revit.Ui.KhTheme.Btn("Create KH support families…", "KH.Primary");
             create.Click += (s, e) => CreateFamilies();
-            root.Children.Add(Row(create, new TextBlock
+            var labels = FamilyRows.ToDictionary(r => r.Key, r => r.Label);
+            var groups = new StackPanel();
+            var first = true;
+            foreach (var (title, keys) in FamilyGroups)
             {
-                Text = "   Builds the 71 KH families (trapezes, fischer clamps, straps, stands, frames, brackets, bracing, fixings) and loads them.",
-                Foreground = Brushes.Gray, FontSize = 11, VerticalAlignment = VerticalAlignment.Center,
-            }));
-            root.Children.Add(Row(new TextBlock { Text = "Other families - width parameter:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _widthParam,
-                                  new TextBlock { Text = "   Rod length parameter:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _rodParam));
-            root.Children.Add(new TextBlock
-            {
-                Text = "Your own family: origin at the centre of the top of the support bar (underside of the run), X axis across the run. " +
-                       "KH families set their own parameters (KH Width, KH Service OD, KH Rod Length / KH Leg Height).",
-                Foreground = Brushes.Gray, FontSize = 11, TextWrapping = TextWrapping.Wrap,
-            });
+                var grid = new Grid();
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                foreach (var key in keys)
+                {
+                    grid.RowDefinitions.Add(new RowDefinition());
+                    var text = new TextBlock { Text = labels[key], VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+                    var combo = new ComboBox { Margin = new Thickness(0, 2, 0, 2) };
+                    Grid.SetRow(text, grid.RowDefinitions.Count - 1);
+                    Grid.SetRow(combo, grid.RowDefinitions.Count - 1);
+                    Grid.SetColumn(combo, 1);
+                    grid.Children.Add(text);
+                    grid.Children.Add(combo);
+                    _families[key] = combo;
+                }
+                groups.Children.Add(new Expander { Header = $"{title}  ({keys.Length})", Content = grid, IsExpanded = first });
+                first = false;
+            }
+            return Stack(
+                KH.Revit.Ui.KhTheme.Card("KH families", Stack(Row(create),
+                    Muted("Builds the KH families (trapezes, fischer clamps, straps, stands, frames, brackets, bracing, fixings) and loads them. " +
+                          "Place supports builds any default that is missing.", 6))),
+                KH.Revit.Ui.KhTheme.Card("Family per support", groups),
+                KH.Revit.Ui.KhTheme.Card("Your own families", Stack(
+                    Row(Label("Width parameter"), _widthParam), Row(Label("Rod length parameter"), _rodParam),
+                    Muted("Origin at the centre of the top of the support bar (underside of the run), X axis across the run. " +
+                          "KH families set their own parameters (KH Width, KH Service OD, KH Rod Length / KH Leg Height).", 6))));
+        }
+
+        UIElement OptionsTab()
+        {
             foreach (var (value, label) in Mounts) _mount.Items.Add(new ComboBoxItem { Content = label, Tag = value });
             _mount.SelectedIndex = 0;
             _mount.SelectionChanged += (s, e) => _wall.IsEnabled = _wallGap.IsEnabled = (string)((ComboBoxItem)_mount.SelectedItem).Tag == "auto";
-            root.Children.Add(Row(new TextBlock { Text = "Support type:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _mount));
-            root.Children.Add(Row(_links));
-            root.Children.Add(Row(_wall, new TextBlock { Text = " ", VerticalAlignment = VerticalAlignment.Center }, _wallGap,
-                                  new TextBlock { Text = " m of the side of the run (rods are not hung there)", VerticalAlignment = VerticalAlignment.Center }));
-            root.Children.Add(Row(_stack));
-            root.Children.Add(Row(_group));
-            root.Children.Add(Row(_risers));
-            root.Children.Add(Row(_braces));
-            root.Children.Add(Row(new TextBlock { Text = "Longest rod (m):", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, _maxRod,
-                                  new TextBlock { Text = "   " }, _replace));
-
-            root.Children.Add(Row(_allowUnassigned));
-            root.Children.Add(_result);
-            var preview = new Button { Content = "Preview", Padding = new Thickness(14, 4, 14, 4) };
-            var place = new Button { Content = "Place supports", Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0), IsDefault = true };
-            var export = new Button { Content = "Export supports to Excel", Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0) };
-            var report = new Button { Content = "Report to Excel", Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0) };
-            report.Click += (s, e) => Report();
-            var cancel = new Button { Content = "Close", Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0), IsCancel = true };
-            preview.Click += (s, e) => Preview();
-            place.Click += (s, e) => { if (Build() is JObject a) { Args = a; DialogResult = true; } };
-            export.Click += (s, e) => Export();
-            var check = new Button { Content = "Check model", Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0),
-                                     ToolTip = "R-15: checks the KH supports already placed (duplicates, legs, clamp sizes, hangers under frames, upper-tier instances, hydronic pipes)" };
-            check.Click += (s, e) => CheckModel();
-            root.Children.Add(Row(preview, report, place, export, check, cancel));
-            Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 900 };
+            return Stack(
+                KH.Revit.Ui.KhTheme.Card("Layout", Stack(_stack, _group, _risers, _braces)),
+                KH.Revit.Ui.KhTheme.Card("Structure", Stack(_links)),
+                KH.Revit.Ui.KhTheme.Card("Placing", Stack(Row(Label("Longest rod"), _maxRod, Label("m")), _replace, _allowUnassigned)));
         }
 
-        static TextBlock Heading(string text) => new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, FontSize = 14, Margin = new Thickness(0, 12, 0, 4) };
+        // ------------------------------------------------------------ right: counts and report
+
+        UIElement ResultsPanel()
+        {
+            var stats = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 0, -8, 10) };
+            foreach (var (key, label, brush) in new[]
+                     {
+                         ("all", "Supports", KH.Revit.Ui.KhTheme.Text), ("tray", "Trays", KH.Revit.Ui.KhTheme.Accent),
+                         ("duct", "Ducts", KH.Revit.Ui.KhTheme.Purple), ("pipe", "Pipes", KH.Revit.Ui.KhTheme.Green),
+                         ("conduit", "Conduits", KH.Revit.Ui.KhTheme.Muted), ("errors", "Errors", KH.Revit.Ui.KhTheme.Red),
+                         ("warnings", "Warnings", KH.Revit.Ui.KhTheme.Amber),
+                     })
+            {
+                stats.Children.Add(KH.Revit.Ui.KhTheme.Stat(label, brush, out var value));
+                _stats[key] = value;
+            }
+            var panel = new DockPanel();
+            DockPanel.SetDock(stats, Dock.Top);
+            panel.Children.Add(stats);
+            var summary = KH.Revit.Ui.KhTheme.Card("Summary", new ScrollViewer { Content = _result, MaxHeight = 130, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            DockPanel.SetDock(summary, Dock.Top);
+            panel.Children.Add(summary);
+
+            // the report: filter by rule, search, double-click to select the element in Revit
+            _ruleFilter.SelectionChanged += (s, e) => _issueView.Refresh();
+            _search.TextChanged += (s, e) => _issueView.Refresh();
+            _issueView.Filter = o =>
+            {
+                var i = (IssueRow)o;
+                var rule = _ruleFilter.SelectedItem as string;
+                var q = _search.Text.Trim();
+                return (rule == null || rule == "All rules" || i.Rule == rule)
+                       && (q.Length == 0 || (i.Message + " " + i.Ids + " " + i.Rule).IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0);
+            };
+            var grid = new DataGrid { ItemsSource = _issueView, AutoGenerateColumns = false, IsReadOnly = true, SelectionMode = DataGridSelectionMode.Single };
+            grid.Columns.Add(new DataGridTemplateColumn { Header = "Severity", CellTemplate = SeverityPill(), Width = 90 });
+            grid.Columns.Add(new DataGridTextColumn { Header = "Rule", Binding = new System.Windows.Data.Binding("Rule"), Width = 60 });
+            grid.Columns.Add(new DataGridTextColumn { Header = "Element", Binding = new System.Windows.Data.Binding("Ids"), Width = 110 });
+            grid.Columns.Add(new DataGridTextColumn
+            {
+                Header = "Message", Binding = new System.Windows.Data.Binding("Message"), Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+                ElementStyle = new Style(typeof(TextBlock)) { Setters = { new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap) } },
+            });
+            grid.MouseDoubleClick += (s, e) => { if (grid.SelectedItem is IssueRow row) ShowInRevit(row); };
+
+            var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            var tools = new StackPanel { Orientation = Orientation.Horizontal };
+            DockPanel.SetDock(tools, Dock.Right);
+            tools.Children.Add(_ruleFilter);
+            tools.Children.Add(_search);
+            bar.Children.Add(tools);
+            bar.Children.Add(new TextBlock { Text = "REPORT", FontSize = 11.5, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center });
+            var report = new DockPanel();
+            DockPanel.SetDock(bar, Dock.Top);
+            report.Children.Add(bar);
+            var hint = Muted("Double-click a row to select and zoom to the element in Revit.", 6);
+            DockPanel.SetDock(hint, Dock.Bottom);
+            report.Children.Add(hint);
+            report.Children.Add(grid);
+            panel.Children.Add(KH.Revit.Ui.KhTheme.Box(report, new Thickness(12, 10, 12, 10), new Thickness(0)));
+            SetIssues(new List<IssueRow>());
+            return panel;
+        }
+
+        DataTemplate SeverityPill()
+        {
+            var pill = new FrameworkElementFactory(typeof(Border), "pill");
+            pill.SetValue(Border.CornerRadiusProperty, new CornerRadius(9));
+            pill.SetValue(Border.PaddingProperty, new Thickness(7, 1, 7, 2));
+            pill.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Left);
+            pill.SetResourceReference(Border.BackgroundProperty, KH.Revit.Ui.KhTheme.Amber);
+            var text = new FrameworkElementFactory(typeof(TextBlock));
+            text.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("Severity"));
+            text.SetValue(TextBlock.ForegroundProperty, Brushes.White);
+            text.SetValue(TextBlock.FontSizeProperty, 11.0);
+            text.SetValue(TextBlock.FontWeightProperty, FontWeights.SemiBold);
+            pill.AppendChild(text);
+            var t = new DataTemplate { VisualTree = pill };
+            var error = new DataTrigger { Binding = new System.Windows.Data.Binding("Severity"), Value = "Error" };
+            error.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(KH.Revit.Ui.KhTheme.Red), "pill"));
+            t.Triggers.Add(error);
+            return t;
+        }
+
+        void SetIssues(IEnumerable<IssueRow> rows)
+        {
+            _issues.Clear();
+            foreach (var r in rows) _issues.Add(r);
+            var keep = _ruleFilter.SelectedItem as string;
+            var rules = new List<string> { "All rules" };
+            rules.AddRange(_issues.Select(i => i.Rule).Distinct().OrderBy(x => x));
+            _ruleFilter.ItemsSource = rules;
+            _ruleFilter.SelectedItem = rules.Contains(keep) ? keep : rules[0];
+            _issueView.Refresh();
+        }
+
+        void SetStats(JObject r)
+        {
+            foreach (var t in _stats.Values) t.Text = "–";
+            if (r == null) return;
+            _stats["all"].Text = (string)r["supports"] ?? "–";
+            foreach (var key in new[] { "tray", "duct", "pipe", "conduit" })
+                _stats[key].Text = (string)r["by_system"]?[key]?["supports"] ?? "0";
+            _stats["errors"].Text = (string)r["errors"] ?? "0";
+            _stats["warnings"].Text = (string)r["warnings"] ?? "0";
+        }
+
+        void ShowInRevit(IssueRow row)
+        {
+            try
+            {
+                var uidoc = _uiapp.ActiveUIDocument;
+                var ids = row.Ids.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(x => long.TryParse(x, out var v) ? new Autodesk.Revit.DB.ElementId(v) : null)
+                    .Where(id => id != null && uidoc.Document.GetElement(id) != null).ToList();
+                if (ids.Count == 0) { _result.Text = $"Element {row.Ids} is not in this model (or was deleted)."; return; }
+                uidoc.Selection.SetElementIds(ids);
+                uidoc.ShowElements(ids);
+                _result.Text = $"Selected {string.Join(", ", ids.Select(i => i.ToString()))} in Revit.";
+            }
+            catch (Exception ex) { _result.Text = "Cannot show the element: " + ex.Message; }
+        }
+
+        // ------------------------------------------------------------ footer and help
+
+        UIElement Footer()
+        {
+            var preview = KH.Revit.Ui.KhTheme.Btn("Preview", "KH.Outline");
+            var place = KH.Revit.Ui.KhTheme.Btn("Place supports", "KH.Primary");
+            place.IsDefault = true;
+            place.Margin = new Thickness(0);
+            var export = KH.Revit.Ui.KhTheme.Btn("Export supports");
+            var report = KH.Revit.Ui.KhTheme.Btn("Report to Excel");
+            var check = KH.Revit.Ui.KhTheme.Btn("Check model");
+            check.ToolTip = "R-15: checks the KH supports already placed (duplicates, legs, clamp sizes, hangers under frames, upper-tier instances, hydronic pipes)";
+            var close = KH.Revit.Ui.KhTheme.Btn("Close");
+            close.IsCancel = true;
+            close.Margin = new Thickness(0, 0, 18, 0);
+            preview.Click += (s, e) => Preview();
+            report.Click += (s, e) => Report();
+            export.Click += (s, e) => Export();
+            check.Click += (s, e) => CheckModel();
+            place.Click += (s, e) => { if (Build() is JObject a) { Args = a; DialogResult = true; } };
+            var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            foreach (var b in new[] { close, check, report, export, preview, place }) right.Children.Add(b);
+            var bar = new DockPanel();
+            DockPanel.SetDock(right, Dock.Right);
+            bar.Children.Add(right);
+            bar.Children.Add(Muted("KH BIM Tools · KH Elec.", 0));
+            var host = new Border { Child = bar, Padding = new Thickness(16, 10, 16, 10), BorderThickness = new Thickness(0, 1, 0, 0) };
+            host.SetResourceReference(Border.BackgroundProperty, KH.Revit.Ui.KhTheme.Panel);
+            host.SetResourceReference(Border.BorderBrushProperty, KH.Revit.Ui.KhTheme.Line);
+            return host;
+        }
+
+        void ShowHelp() => MessageBox.Show(this,
+            "1. Scope: pick the runs (selection, active view or whole model) and the systems.\n" +
+            "2. Rules: maximum spacing per system and size; save them for the project or as your default.\n" +
+            "3. Families: Create KH support families once, then choose the family for each kind of support.\n" +
+            "4. Options: multi-tier stacks, pipe groups, risers, braces, longest rod.\n" +
+            "5. Preview: the counts and the report (R-14) show on the right. Errors block Place supports;\n" +
+            "   double-click a row to select the element in Revit.\n" +
+            "6. Place supports. Check model (R-15) checks the KH supports already in the model.",
+            "KH MEP Supports - Help", MessageBoxButton.OK, MessageBoxImage.Information);
+
+        static readonly (string Key, string Label)[] Systems = { ("tray", "Cable trays"), ("duct", "Ducts"), ("pipe", "Pipes"), ("conduit", "Conduits") };
+
+        static TextBlock Muted(string text, double top)
+        {
+            var t = KH.Revit.Ui.KhTheme.MutedText(text);
+            t.Margin = new Thickness(0, top, 0, 0);
+            return t;
+        }
 
         static StackPanel Row(params UIElement[] items)
         {
@@ -325,11 +548,14 @@ namespace KH.Revit.Ribbon
                     lines.Add($"  conduit groups: {groups["stations"]} shared support(s), {groups["channels"]} channel(s), {groups["clamps"]} strut clamp(s), {groups["rods"]} rods");
                 lines.Add(errors == 0 && warnings == 0 ? "Report: no errors, no warnings."
                     : $"Report: {errors} Error(s), {warnings} Warning(s)" + ((bool)r["can_place"] ? "" : " - Place supports is blocked until the Errors are fixed") + ":");
-                foreach (var i in r["issues"].Children<JObject>().Take(14))
-                    lines.Add($"  {i["severity"]} | {i["rule"]} | {string.Join(", ", i["ids"].Select(t => (string)t))} | {i["message"]}");
-                var more = r["issues"].Count() - 14 + (int)r["more_issues"];
-                if (more > 0) lines.Add($"  ... {more} more (Report to Excel)");
+                if ((int)r["more_issues"] > 0) lines.Add($"  the report below shows the first {r["issues"].Count()}; {r["more_issues"]} more in Report to Excel");
                 _result.Text = string.Join("\n", lines);
+                SetStats(r);
+                SetIssues(r["issues"].Children<JObject>().Select(i => new IssueRow
+                {
+                    Severity = (string)i["severity"], Rule = (string)i["rule"],
+                    Ids = string.Join(", ", i["ids"].Select(t => (string)t)), Message = (string)i["message"],
+                }));
             }
             catch (CommandException ex) { _result.Text = ex.Message; }
         }

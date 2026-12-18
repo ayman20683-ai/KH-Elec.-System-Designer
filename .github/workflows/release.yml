@@ -49,6 +49,28 @@ jobs:
       - name: Support logic tests (KH.Core)
         run: dotnet test revit-addin/KH.Core.Tests -c Release --nologo
 
+      # ------------------------------------------------------------ KH look (WPF styles parse on Windows)
+      - name: KH theme styles load in WPF
+        shell: powershell
+        run: |
+          $src = Get-Content revit-addin/KH.Revit/Ui/KhTheme.cs -Raw
+          $start = $src.IndexOf('Styles = @"') + 11
+          $xaml = $src.Substring($start, $src.IndexOf('";', $start) - $start).Replace('""', '"')
+          $code = @"
+          using System; using System.Threading; using System.Windows; using System.Windows.Markup;
+          public static class KhStyleCheck {
+            public static string Run(string x) {
+              string err = null;
+              var t = new Thread(() => { try { var d = (ResourceDictionary)XamlReader.Parse(x); foreach (var k in d.Keys) { var v = d[k]; } } catch (Exception e) { err = e.ToString(); } });
+              t.SetApartmentState(ApartmentState.STA); t.Start(); t.Join(); return err;
+            }
+          }
+          "@
+          Add-Type -TypeDefinition $code -ReferencedAssemblies PresentationFramework, PresentationCore, WindowsBase, System.Xaml
+          $err = [KhStyleCheck]::Run($xaml)
+          if ($err) { Write-Error $err; exit 1 }
+          Write-Host "KH theme styles parse"
+
       # ------------------------------------------------------------ MCP server
       - name: MCP server tests
         working-directory: mcp-server
