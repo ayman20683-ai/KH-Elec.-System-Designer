@@ -188,3 +188,13 @@ def test_stacks_are_one_family_with_a_tier_count():
     d = lib["defaults"]
     assert (d["tray_stack"], d["stack"], d["floor_stack"], d["mixed_trapeze"], d["mixed_floor"]) == \
         ("CT-04", "MS-02", "MS-04", "MS-01", "MS-03")
+
+
+def test_straps_reach_the_half_band_ends():
+    """Half clamp rings stop 4.35 degrees off the axis line: the straps / ears / U-bolt legs meeting them reach there."""
+    fams = {f["code"]: f for f in sf.library()["families"]}
+    for code in ("PP-01", "PP-14", "PP-15", "CN-01", "CN-02", "CN-07", "CN-08", "DT-11"):
+        parts = fams[code]["parts"]
+        assert any(p["shape"] == "ring" and p["part"] in ("top", "bottom") for p in parts), code
+        reach = [p for p in parts if p["shape"] in ("box", "rod") and "0.07584" in json.dumps(p.get("z", []))]
+        assert reach, code

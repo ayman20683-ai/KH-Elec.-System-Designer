@@ -35,8 +35,8 @@
    "help": "tier spacing at least the largest OD of the tier below + this clearance (mm)"
   },
   "rod_tail_mm": {
-   "value": 50,
-   "help": "rod below the lowest channel (mm)"
+   "value": 10,
+   "help": "rod below the lowest channel (mm): the nut and washer under the channel, no spare rod (project default, not a code value)"
   },
   "max_tiers": {
    "value": 4,

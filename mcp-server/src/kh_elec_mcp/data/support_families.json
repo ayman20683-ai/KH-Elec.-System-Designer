@@ -1958,7 +1958,7 @@
     "KH Width": 400,
     "KH Rod Length": 1000,
     "KH Channel Height": 41,
-    "KH Rod Tail": 50,
+    "KH Rod Tail": 10,
     "KH Edge Margin": 50,
     "KH Tier 2 Height": 200,
     "KH Tier 3 Height": 400,
@@ -2677,7 +2677,7 @@
       "20"
      ],
      "z": [
-      "KH Clamp Size / 2",
+      "KH Clamp Size / 2 - (KH Clamp Size / 2 + 6 mm) * 0.07584",
       "KH Clamp Size + 30 mm"
      ],
      "mat": "steel"
@@ -2693,7 +2693,7 @@
       "20"
      ],
      "z": [
-      "KH Clamp Size / 2",
+      "KH Clamp Size / 2 - (KH Clamp Size / 2 + 6 mm) * 0.07584",
       "KH Clamp Size + 30 mm"
      ],
      "mat": "steel"
@@ -4235,7 +4235,7 @@
      "y": "0",
      "z": [
       "-55",
-      "KH Clamp Size / 2"
+      "KH Clamp Size / 2 + (KH Clamp Size / 2 + 10 mm) * 0.07584"
      ],
      "d": 10,
      "mat": "steel"
@@ -4246,7 +4246,7 @@
      "y": "0",
      "z": [
       "-55",
-      "KH Clamp Size / 2"
+      "KH Clamp Size / 2 + (KH Clamp Size / 2 + 10 mm) * 0.07584"
      ],
      "d": 10,
      "mat": "steel"
@@ -4382,7 +4382,7 @@
      ],
      "z": [
       "0",
-      "KH Clamp Size / 2"
+      "KH Clamp Size / 2 + (KH Clamp Size / 2 + 2 mm) * 0.07584"
      ],
      "mat": "steel"
     },
@@ -4398,7 +4398,7 @@
      ],
      "z": [
       "0",
-      "KH Clamp Size / 2"
+      "KH Clamp Size / 2 + (KH Clamp Size / 2 + 2 mm) * 0.07584"
      ],
      "mat": "steel"
     },
@@ -6492,7 +6492,7 @@
      ],
      "z": [
       "0",
-      "KH Clamp Size / 2"
+      "KH Clamp Size / 2 + (KH Clamp Size / 2 + 2.5 mm) * 0.07584"
      ],
      "mat": "steel"
     },
@@ -6508,7 +6508,7 @@
      ],
      "z": [
       "0",
-      "KH Clamp Size / 2"
+      "KH Clamp Size / 2 + (KH Clamp Size / 2 + 2.5 mm) * 0.07584"
      ],
      "mat": "steel"
     },
@@ -6593,7 +6593,7 @@
      ],
      "z": [
       "0",
-      "KH Clamp Size / 2"
+      "KH Clamp Size / 2 + (KH Clamp Size / 2 + 2.5 mm) * 0.07584"
      ],
      "mat": "steel"
     },
@@ -6609,7 +6609,7 @@
      ],
      "z": [
       "0",
-      "KH Clamp Size / 2"
+      "KH Clamp Size / 2 + (KH Clamp Size / 2 + 2.5 mm) * 0.07584"
      ],
      "mat": "steel"
     },
@@ -6798,7 +6798,7 @@
     "KH Width": 400,
     "KH Rod Length": 1000,
     "KH Channel Height": 41,
-    "KH Rod Tail": 50,
+    "KH Rod Tail": 10,
     "KH Edge Margin": 50,
     "KH Tier 2 Height": 200,
     "KH Tier 3 Height": 400,
@@ -7229,7 +7229,7 @@
       "12.5"
      ],
      "z": [
-      "KH Clamp Size / 2",
+      "KH Clamp Size / 2 - (KH Clamp Size / 2 + 2 mm) * 0.07584",
       "KH Clamp Size + KH Soffit Gap"
      ],
      "mat": "steel"
@@ -7245,7 +7245,7 @@
       "12.5"
      ],
      "z": [
-      "KH Clamp Size / 2",
+      "KH Clamp Size / 2 - (KH Clamp Size / 2 + 2 mm) * 0.07584",
       "KH Clamp Size + KH Soffit Gap"
      ],
      "mat": "steel"
@@ -7397,7 +7397,7 @@
      ],
      "z": [
       "-(KH Stand Off)",
-      "KH Clamp Size / 2"
+      "KH Clamp Size / 2 + (KH Clamp Size / 2 + 2 mm) * 0.07584"
      ],
      "mat": "steel"
     },
@@ -7413,7 +7413,7 @@
      ],
      "z": [
       "-(KH Stand Off)",
-      "KH Clamp Size / 2"
+      "KH Clamp Size / 2 + (KH Clamp Size / 2 + 2 mm) * 0.07584"
      ],
      "mat": "steel"
     },
@@ -8216,7 +8216,7 @@
     "KH Width": 400,
     "KH Rod Length": 1000,
     "KH Channel Height": 41,
-    "KH Rod Tail": 50,
+    "KH Rod Tail": 10,
     "KH Edge Margin": 50,
     "KH Tier 2 Height": 200,
     "KH Tier 3 Height": 400,
@@ -8474,7 +8474,7 @@
     "KH Width": 600,
     "KH Leg Height": 500,
     "KH Channel Height": 41,
-    "KH Rod Tail": 50,
+    "KH Rod Tail": 10,
     "KH Edge Margin": 100,
     "KH Tier 2 Height": 300,
     "KH Tier 3 Height": 600,

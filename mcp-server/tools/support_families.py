@@ -89,6 +89,13 @@ def plus(p: str, off: float) -> str:
     return p if off == 0 else f"{p} + {off:g} mm" if off > 0 else f"{p} - {-off:g} mm"
 
 
+def band_end(t: float, up: bool = True, gap: float = 0) -> str:
+    """Height of a half clamp band's end: the half rings stop 4.35 degrees off the axis line (r x 0.07584 above or
+    below it, r = the band's outside radius), so a strap or ear meeting the band must reach there."""
+    end = f"({C} / 2 + {gap + t:g} mm) * 0.07584"
+    return f"{C} / 2 + {end}" if up else f"{C} / 2 - {end}"
+
+
 def neg(s: str) -> str:
     s = s.strip()
     try:
@@ -197,7 +204,7 @@ def tier_trapeze(w=W):
     return parts
 
 
-TIER_PARAMS = {W: 400, L: 1000, CH: 41, RT: 50, EM: 50, **{t: 200 * (i + 1) for i, t in enumerate(TIER_HEIGHTS)}}
+TIER_PARAMS = {W: 400, L: 1000, CH: 41, RT: 10, EM: 50, **{t: 200 * (i + 1) for i, t in enumerate(TIER_HEIGHTS)}}
 
 
 def tier_floor_frame(w=W):
@@ -221,7 +228,7 @@ def tier_floor_frame(w=W):
     return parts
 
 
-FLOOR_TIER_PARAMS = {W: 600, G: 500, CH: 41, RT: 50, EM: 100, **{t: 300 * (i + 1) for i, t in enumerate(TIER_HEIGHTS)}}
+FLOOR_TIER_PARAMS = {W: 600, G: 500, CH: 41, RT: 10, EM: 100, **{t: 300 * (i + 1) for i, t in enumerate(TIER_HEIGHTS)}}
 
 
 def floor_frame(w=W, leg=50, ext=100, sec=41, tiers=()):
@@ -243,10 +250,9 @@ def round_duct_stand():
     post = box([half(C, 40), half(C, 81)], sym(20.5), [neg(G), "-41"])
     plate = box([half(C, 10.5), half(C, 110.5)], sym(50), [neg(G), neg(plus(G, -10))], "fixing")
     # the half bands end 4.35 degrees off the axis (r x 0.07584 above / below it): the ears reach them
-    end = f"({C} / 2 + 3 mm) * 0.07584"
-    ear_top = box([half(C, 3), half(C, 28)], sym(20), [half(C, 1), f"{C} / 2 + {end} + 1 mm"])
-    ear_bottom = box([half(C, 3), half(C, 28)], sym(20), [f"{C} / 2 - {end} - 1 mm", half(C, -1)])
-    bolt = box([half(C, 12), half(C, 20)], sym(5), [f"{C} / 2 - {end} - 6 mm", f"{C} / 2 + {end} + 6 mm"], "fixing")
+    ear_top = box([half(C, 3), half(C, 28)], sym(20), [half(C, 1), plus(band_end(3), 1)])
+    ear_bottom = box([half(C, 3), half(C, 28)], sym(20), [plus(band_end(3, up=False), -1), half(C, -1)])
+    bolt = box([half(C, 12), half(C, 20)], sym(5), [plus(band_end(3, up=False), -6), plus(band_end(3), 6)], "fixing")
     return ([beam, ring("top", 3, (-20, 20)), ring("bottom", 3, (-20, 20))]
             + both_x(post) + both_x(plate) + both_x(ear_top) + both_x(ear_bottom) + both_x(bolt))
 
@@ -440,7 +446,7 @@ def families():
 
         fam("PP-01", "Clevis Hanger", pp, ["pipe"], "ceiling", {D: 88.9, **rl},
             [ring("bottom", 6, (-20, 20))]
-            + both_x(box([half(C), half(C, 6)], sym(20), [half(C), plus(C, 30)]))
+            + both_x(box([half(C), half(C, 6)], sym(20), [band_end(6, up=False), plus(C, 30)]))
             + [box([neg(half(C, 6)), half(C, 6)], sym(20), [plus(C, 30), plus(C, 36)]),
                box(sym(10), sym(10), [plus(C, 36), plus(C, 44)], "fixing"),
                rod(z=[plus(C, 44), L])],
@@ -492,7 +498,7 @@ def families():
             "KH Stand Off = channel top to the bottom of the pipe).", clamp="pipe_clamp", product="FRSR"),
         fam("PP-14", "Channel U-Bolt", pp, ["pipe"], "channel", {D: 88.9},
             [ring("top", 10, (-5, 5))]
-            + both_x(rod(half(C, 5), "0", ["-55", half(C)]))
+            + both_x(rod(half(C, 5), "0", ["-55", band_end(10)]))
             + both_x(box([half(C, -3), half(C, 13)], sym(8), ["-55", "-47"], "fixing"))
             + both_x(box([half(C, -3), half(C, 13)], sym(8), ["0", "8"], "fixing")),
             "U-bolt over the pipe through the channel of a shared trapeze (fischer UB50 sizes, p. 157; origin at the "
@@ -500,7 +506,7 @@ def families():
         fam("PP-15", "Insulated Pipe Clamp", pp, ["pipe"], "channel", {D: 88.9, IN: 25},
             [box([neg(half(C)), half(C)], sym(50), ["0", half(C)], "rubber"),
              ring("top", 2, (-12.5, 12.5))]
-            + both_x(box([half(C), half(C, 2)], sym(12.5), ["0", half(C)]))
+            + both_x(box([half(C), half(C, 2)], sym(12.5), ["0", band_end(2)]))
             + both_x(box([half(C, 2), half(C, 30)], sym(12.5), ["0", "2"]))
             + both_x(box([half(C, 12), half(C, 22)], sym(6), ["2", "8"], "fixing")),
             "Insulated pipe on the channel of a shared trapeze: load-bearing insulation block (half its height) and a "
@@ -575,13 +581,13 @@ def families():
 
         fam("CN-01", "One Hole Strap", cn, ["conduit"], "surface", {D: 25},
             [ring("top", 2.5, (-10, 10))]
-            + both_x(box([half(C), half(C, 2.5)], sym(10), ["0", half(C)]))
+            + both_x(box([half(C), half(C, 2.5)], sym(10), ["0", band_end(2.5)]))
             + [box([neg(half(C, 28)), neg(half(C, 2.5))], sym(10), ["0", "2.5"]),
                box([neg(half(C, 20)), neg(half(C, 12))], sym(4), ["-25", "4"], "fixing")],
             "One-hole saddle on the surface (origin at the conduit bottom on the surface).", clamp="conduit"),
         fam("CN-02", "Two Hole Strap", cn, ["conduit"], "surface", {D: 25},
             [ring("top", 2.5, (-10, 10))]
-            + both_x(box([half(C), half(C, 2.5)], sym(10), ["0", half(C)]))
+            + both_x(box([half(C), half(C, 2.5)], sym(10), ["0", band_end(2.5)]))
             + both_x(box([half(C, 2.5), half(C, 28)], sym(10), ["0", "2.5"]))
             + both_x(box([half(C, 12), half(C, 20)], sym(4), ["-25", "4"], "fixing")),
             "Two-hole saddle on the surface.", clamp="conduit"),
@@ -599,7 +605,7 @@ def families():
             "Clamps on wall brackets for a vertical conduit.", clamp="conduit"),
         fam("CN-07", "Ceiling Strap", cn, ["conduit"], "soffit", {D: 25, GP: 0},
             [ring("bottom", 2, (-12.5, 12.5))]
-            + both_x(box([half(C), half(C, 2)], sym(12.5), [half(C), plus(f"{C} + {GP}", 0)]))
+            + both_x(box([half(C), half(C, 2)], sym(12.5), [band_end(2, up=False), plus(f"{C} + {GP}", 0)]))
             + both_x(box([half(C, 2), f"{C} / 2 + if({C} > 72 mm, 48 mm, 30 mm)"], sym(12.5),
                          [plus(f"{C} + {GP}", -2), f"{C} + {GP}"]))
             + both_x(box([half(C, 12), half(C, 24)], sym(6), [plus(f"{C} + {GP}", -8), plus(f"{C} + {GP}", -2)], "fixing"))
@@ -609,7 +615,7 @@ def families():
             clamp="usp", product="USP"),
         fam("CN-08", "Strut Conduit Clamp", cn, ["conduit"], "channel", {D: 25, SO: 0},
             [ring("top", 2, (-12.5, 12.5))]
-            + both_x(box([half(C), half(C, 2)], sym(12.5), [neg(SO), half(C)]))
+            + both_x(box([half(C), half(C, 2)], sym(12.5), [neg(SO), band_end(2)]))
             + both_x(box([half(C, 2), half(C, 14)], sym(12.5), [neg(SO), f"2 mm - {SO}"]))
             + [box(sym(10), sym(10), [f"-8 mm - {SO}", neg(SO)], "fixing")],
             "Two-piece strut clamp over a conduit, bolted into the channel of a shared trapeze (origin at the bottom of "
